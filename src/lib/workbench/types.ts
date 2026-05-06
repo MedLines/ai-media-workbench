@@ -1,4 +1,4 @@
-export type RuntimeMode = 'demo' | 'local';
+export type RuntimeMode = 'demo' | 'local'
 
 export type JobStatus =
   | 'idle'
@@ -6,100 +6,100 @@ export type JobStatus =
   | 'converting'
   | 'transcribing'
   | 'completed'
-  | 'error';
+  | 'error'
 
 export type JobState =
-  | { status: "idle" }
-  | { status: "uploading"; progress: number }
-  | { status: "converting"; progress: number }
-  | { status: "transcribing"; progress: number }
-  | { status: "completed"; progress: 100 }
-  | { status: "error"; error: string; progress: number };
+  | { status: 'idle' }
+  | { status: 'uploading'; progress: number }
+  | { status: 'converting'; progress: number }
+  | { status: 'transcribing'; progress: number }
+  | { status: 'completed'; progress: 100 }
+  | { status: 'error'; error: string; progress: number }
 
 export interface TranscriptSegment {
-  id: string;
-  startMs: number;
-  endMs: number;
-  text: string;
-  speaker?: string;
+  id: string
+  startMs: number
+  endMs: number
+  text: string
+  speaker?: string
 }
 
 export interface SourceRange {
-  segmentId: string;
-  startMs: number;
-  endMs: number;
-  text?: string;
+  segmentId: string
+  startMs: number
+  endMs: number
+  text?: string
 }
 
 export interface SourceCitation {
-  ranges: SourceRange[];
+  ranges: SourceRange[]
 }
 
 export interface ClipExportRequest {
-  projectId: string;
-  ranges: SourceRange[];
-  format: 'mp3' | 'mp4' | 'wav';
+  projectId: string
+  ranges: SourceRange[]
+  format: 'mp3' | 'mp4' | 'wav'
 }
 
 export interface ClipExportResult {
-  success: boolean;
-  url?: string;
-  error?: string;
+  success: boolean
+  url?: string
+  error?: string
 }
 
 export interface AnswerBlock {
-  text: string;
-  citations: SourceCitation;
+  text: string
+  citations: SourceCitation
 }
 
 export interface UserQaMessage {
-  id: string;
-  role: 'user';
-  content: string;
-  timestamp: number;
+  id: string
+  role: 'user'
+  content: string
+  timestamp: number
 }
 
-export type AssistantQaContent = string | AnswerBlock;
+export type AssistantQaContent = string | AnswerBlock
 
 export interface AssistantQaMessage {
-  id: string;
-  role: 'assistant';
-  content: AssistantQaContent;
-  timestamp: number;
+  id: string
+  role: 'assistant'
+  content: AssistantQaContent
+  timestamp: number
 }
 
-export type QaMessage = UserQaMessage | AssistantQaMessage;
+export type QaMessage = UserQaMessage | AssistantQaMessage
 
-export type ExtractedItemType = 'quote' | 'chapter' | 'insight';
+export type ExtractedItemType = 'quote' | 'chapter' | 'insight'
 
 export interface ExtractedItem {
-  id: string;
-  type: ExtractedItemType;
-  title: string;
-  content: string;
-  citations: SourceCitation;
-  timestamp: number;
+  id: string
+  type: ExtractedItemType
+  title: string
+  content: string
+  citations: SourceCitation
+  timestamp: number
 }
 
 export interface Chapter {
-  id: string;
-  title: string;
-  startMs: number;
-  endMs: number;
-  summary: string;
+  id: string
+  title: string
+  startMs: number
+  endMs: number
+  summary: string
 }
 
 export interface MediaProject {
-  id: string;
-  title: string;
-  description: string;
-  durationMs: number;
-  audioUrl?: string;
-  videoUrl?: string;
-  thumbnailUrl?: string;
-  transcript: TranscriptSegment[];
-  jobState: JobState;
-  qaMessages: QaMessage[];
-  extractedItems: ExtractedItem[];
-  chapters: Chapter[];
+  id: string
+  title: string
+  description: string
+  durationMs: number
+  audioUrl?: string
+  videoUrl?: string
+  thumbnailUrl?: string
+  transcript: TranscriptSegment[]
+  jobState: JobState
+  qaMessages: QaMessage[]
+  extractedItems: ExtractedItem[]
+  chapters: Chapter[]
 }
