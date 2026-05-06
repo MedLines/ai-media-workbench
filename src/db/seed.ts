@@ -1,4 +1,5 @@
-import { db, applyMigrations } from './index'
+import { db } from './index'
+import { applyMigrations } from './migrate'
 import { mediaProjects, transcriptSegments } from './schema'
 import { eq } from 'drizzle-orm'
 import { sampleProject } from '../data/sample-project'
