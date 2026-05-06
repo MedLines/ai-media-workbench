@@ -1,8 +1,6 @@
-import type { ExtractedItem, SourceRange } from '@/lib/workbench/types'
+import type { ExtractedItem, ReviewStatus, SourceRange } from '@/lib/workbench/types'
 import { formatTime } from '@/lib/workbench/format-time'
 import { SourceCitationCard } from './source-citation-card'
-
-type ReviewStatus = 'pending' | 'useful' | 'hidden'
 
 interface ReviewItemCardProps {
   item: ExtractedItem
@@ -27,7 +25,7 @@ const statusStyles: Record<ReviewStatus, string> = {
 }
 
 const statusButtonStyles: Record<ReviewStatus, string> = {
-  pending: 'text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-200',
+  pending: '',
   useful: 'text-blue-600 dark:text-blue-400',
   hidden: 'text-zinc-400 dark:text-zinc-500 line-through',
 }

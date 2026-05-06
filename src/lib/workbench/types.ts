@@ -70,6 +70,8 @@ export interface AssistantQaMessage {
 
 export type QaMessage = UserQaMessage | AssistantQaMessage
 
+export type ReviewStatus = 'pending' | 'useful' | 'hidden'
+
 export type ExtractedItemType = 'quote' | 'chapter' | 'insight'
 
 export interface ExtractedItem {

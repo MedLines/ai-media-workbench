@@ -1,10 +1,8 @@
 'use client'
 
 import { useState } from 'react'
-import type { ExtractedItem, SourceRange } from '@/lib/workbench/types'
+import type { ExtractedItem, ReviewStatus, SourceRange } from '@/lib/workbench/types'
 import { ReviewItemCard } from './review-item-card'
-
-type ReviewStatus = 'pending' | 'useful' | 'hidden'
 
 interface ExtractedItemsPanelProps {
   items: ExtractedItem[]
