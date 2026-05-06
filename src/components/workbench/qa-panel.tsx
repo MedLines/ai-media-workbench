@@ -1,6 +1,3 @@
-'use client'
-
-import { useState } from 'react'
 import type { QaMessage, SourceRange } from '@/lib/workbench/types'
 import { QaMessageRow } from './qa-message'
 
@@ -9,15 +6,10 @@ interface QaPanelProps {
   onSelectRange?: (range: SourceRange) => void
 }
 
-export function QaPanel({ messages, onSelectRange }: QaPanelProps) {
-  const [selectedRange, setSelectedRange] = useState<SourceRange | undefined>(
-    undefined,
-  )
+const noop = () => {}
 
-  const handleSelectRange = (range: SourceRange) => {
-    setSelectedRange(range)
-    onSelectRange?.(range)
-  }
+export function QaPanel({ messages, onSelectRange }: QaPanelProps) {
+  const handleSelectRange = onSelectRange ?? noop
 
   return (
     <section>
