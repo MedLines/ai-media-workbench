@@ -8,6 +8,7 @@ import { QaPanel } from '@/components/workbench/qa-panel'
 import { MediaPlayer } from '@/components/workbench/media-player'
 import { UploadSimulator } from '@/components/workbench/upload-simulator'
 import { WorkbenchShell } from '@/components/workbench/workbench-shell'
+import { ExtractedItemsPanel } from '@/components/workbench/extracted-items-panel'
 import type { SourceRange } from '@/lib/workbench/types'
 
 export default function DemoPage() {
@@ -56,6 +57,10 @@ export default function DemoPage() {
             segments={project.transcript}
             selectedSegmentId={selectedSegmentId}
             onSelectSegment={handleSelectSegment}
+          />
+          <ExtractedItemsPanel
+            items={project.extractedItems}
+            onSelectRange={handleSelectRange}
           />
         </>
       }
