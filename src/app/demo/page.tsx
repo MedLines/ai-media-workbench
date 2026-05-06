@@ -1,20 +1,13 @@
 import { sampleProject } from '@/data/sample-project'
 import { formatTime } from '@/lib/workbench/format-time'
+import { MediaHeader } from '@/components/workbench/media-header'
 
 export default function DemoPage() {
   const project = sampleProject
 
   return (
     <div className="mx-auto max-w-3xl px-6 py-12">
-      <h1 className="text-2xl font-semibold text-zinc-900 dark:text-zinc-50">
-        {project.title}
-      </h1>
-      <p className="mt-2 text-zinc-600 dark:text-zinc-400">
-        {project.description}
-      </p>
-      <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-500">
-        Duration: {formatTime(project.durationMs)}
-      </p>
+      <MediaHeader project={project} />
 
       <div className="mt-8">
         <h2 className="text-lg font-medium text-zinc-800 dark:text-zinc-200">
