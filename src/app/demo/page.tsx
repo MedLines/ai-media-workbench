@@ -7,6 +7,7 @@ import { TranscriptViewer } from '@/components/workbench/transcript-viewer'
 import { QaPanel } from '@/components/workbench/qa-panel'
 import { MediaPlayer } from '@/components/workbench/media-player'
 import { UploadSimulator } from '@/components/workbench/upload-simulator'
+import { WorkbenchShell } from '@/components/workbench/workbench-shell'
 import type { SourceRange } from '@/lib/workbench/types'
 
 export default function DemoPage() {
@@ -41,29 +42,29 @@ export default function DemoPage() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl px-6 py-12">
-      <MediaHeader project={project} />
-      <div className="mt-6">
-        <MediaPlayer
-          audioUrl={project.audioUrl}
-          videoUrl={project.videoUrl}
-          seekToMs={seekToMs}
-          seekCount={seekCount}
-        />
-      </div>
-      <div className="mt-8">
-        <TranscriptViewer
-          segments={project.transcript}
-          selectedSegmentId={selectedSegmentId}
-          onSelectSegment={handleSelectSegment}
-        />
-      </div>
-      <div className="mt-10">
+    <WorkbenchShell
+      header={<MediaHeader project={project} />}
+      main={
+        <>
+          <MediaPlayer
+            audioUrl={project.audioUrl}
+            videoUrl={project.videoUrl}
+            seekToMs={seekToMs}
+            seekCount={seekCount}
+          />
+          <TranscriptViewer
+            segments={project.transcript}
+            selectedSegmentId={selectedSegmentId}
+            onSelectSegment={handleSelectSegment}
+          />
+        </>
+      }
+      side={
         <QaPanel
           messages={project.qaMessages}
           onSelectRange={handleSelectRange}
         />
-      </div>
-    </div>
+      }
+    />
   )
 }
