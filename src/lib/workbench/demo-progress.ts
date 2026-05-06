@@ -55,7 +55,7 @@ export function runDemoProgress(
       uploading: { status: 'uploading', progress: startProgress },
       converting: { status: 'converting', progress: startProgress },
       transcribing: { status: 'transcribing', progress: startProgress },
-      indexing: { status: 'transcribing', progress: startProgress },
+      indexing: { status: 'indexing', progress: startProgress },
     }
 
     onStateChange(statusMap[stage] ?? { status: 'uploading', progress: startProgress })
@@ -77,7 +77,7 @@ export function runDemoProgress(
         uploading: { status: 'uploading', progress },
         converting: { status: 'converting', progress },
         transcribing: { status: 'transcribing', progress },
-        indexing: { status: 'transcribing', progress },
+        indexing: { status: 'indexing', progress },
       }
 
       onStateChange(inProgressState[stage] ?? { status: 'uploading', progress })

@@ -5,6 +5,7 @@ export type JobStatus =
   | 'uploading'
   | 'converting'
   | 'transcribing'
+  | 'indexing'
   | 'completed'
   | 'error'
 
@@ -13,6 +14,7 @@ export type JobState =
   | { status: 'uploading'; progress: number }
   | { status: 'converting'; progress: number }
   | { status: 'transcribing'; progress: number }
+  | { status: 'indexing'; progress: number }
   | { status: 'completed'; progress: 100 }
   | { status: 'error'; error: string; progress: number }
 

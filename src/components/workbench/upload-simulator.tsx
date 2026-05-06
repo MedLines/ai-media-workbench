@@ -16,7 +16,7 @@ export function UploadSimulator({ onComplete }: UploadSimulatorProps) {
   const [jobState, setJobState] = useState<JobState>({ status: 'idle' })
   const [started, setStarted] = useState(false)
 
-  const runningStage = jobState.status === 'uploading' || jobState.status === 'converting' || jobState.status === 'transcribing'
+  const runningStage = jobState.status === 'uploading' || jobState.status === 'converting' || jobState.status === 'transcribing' || jobState.status === 'indexing'
     ? jobState.status as DemoStage
     : null
 
