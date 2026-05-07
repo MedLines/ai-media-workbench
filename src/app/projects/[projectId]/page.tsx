@@ -59,7 +59,7 @@ export default async function ProjectDetailPage({
       {project.audioUrl && (
         <div>
           <h2 className="text-sm font-medium mb-2">Media</h2>
-          <audio controls src={project.audioUrl} className="w-full" />
+          <audio controls src={`/projects/${project.id}/media`} className="w-full" />
         </div>
       )}
 
