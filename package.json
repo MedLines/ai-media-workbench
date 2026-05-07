@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "db:seed": "tsx src/db/seed.ts",
     "db:check": "tsx src/db/check-seed.ts",
-    "storage:check": "tsx src/lib/server/check-local-media-storage.ts"
+    "storage:check": "tsx src/lib/server/check-local-media-storage.ts",
+    "project:create-check": "tsx src/lib/server/check-create-local-media-project.ts"
   },
   "dependencies": {
     "better-sqlite3": "^12.9.0",
