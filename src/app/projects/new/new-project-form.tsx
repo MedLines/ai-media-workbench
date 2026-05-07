@@ -1,6 +1,7 @@
 'use client'
 
 import { useActionState } from 'react'
+import Link from 'next/link'
 import { createLocalMediaProjectAction, type CreateLocalMediaProjectActionResult } from '../actions'
 
 const initialState: CreateLocalMediaProjectActionResult | null = null
@@ -26,6 +27,12 @@ export function NewProjectForm() {
           <p className="font-medium text-green-800">Project created</p>
           <p>ID: <code className="text-green-700">{result.projectId}</code></p>
           <p>Path: <code className="text-green-700">{result.mediaPath}</code></p>
+          <Link
+            href={`/projects/${result.projectId}`}
+            className="inline-block mt-2 text-blue-600 hover:underline"
+          >
+            View project
+          </Link>
         </div>
       )}
 
