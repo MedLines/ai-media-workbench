@@ -1,5 +1,9 @@
 import { applyMigrations } from '@/db/migrate'
 import { getMediaProjectById } from '@/db/queries/get-media-project'
+import { createMediaProject, updateMediaProjectJobState } from '@/db/queries/update-media-project'
+import { db } from '@/db/index'
+import { mediaProjects } from '@/db/schema'
+import { eq } from 'drizzle-orm'
 import { sampleProject } from '@/data/sample-project'
 
 applyMigrations()
@@ -48,6 +52,8 @@ async function check() {
     console.log('First chapter:', firstChapter.id, '-', firstChapter.title)
   }
 
+  console.log('Job state:', project.jobState.status, 'progress:', project.jobState.progress)
+
   if (project.transcript.length !== 40) {
     console.error(
       `Expected 40 segments, got ${project.transcript.length}`,
@@ -75,6 +81,47 @@ async function check() {
     )
     process.exit(1)
   }
+
+  // Test mutation helpers with a temporary project
+  console.log('\n--- Mutation helper tests ---')
+
+  const testId = 'proj-test-mutation'
+
+  const created = await createMediaProject({
+    id: testId,
+    title: 'Mutation Test Project',
+    description: 'Temporary project for testing mutations',
+    mediaPath: '/test/audio.mp3',
+    durationMs: 5000,
+    runtimeMode: 'local',
+    jobState: { status: 'idle', progress: 0 },
+  })
+  console.log('Created project:', created.id, '- jobState:', created.jobState)
+
+  const afterUpload = await updateMediaProjectJobState(testId, { status: 'uploading', progress: 50 })
+  console.log('After upload update:', afterUpload?.id, '- jobState:', afterUpload?.jobState)
+
+  const afterComplete = await updateMediaProjectJobState(testId, { status: 'completed', progress: 100 })
+  console.log('After complete update:', afterComplete?.id, '- jobState:', afterComplete?.jobState)
+
+  const afterError = await updateMediaProjectJobState(testId, { status: 'error', error: 'test error', progress: 30 })
+  console.log('After error update:', afterError?.id, '- jobState:', afterError?.jobState)
+
+  // Verify the updates via read query
+  const reloaded = await getMediaProjectById(testId)
+  if (!reloaded) {
+    console.error('Failed to reload test project after mutations')
+    process.exit(1)
+  }
+  if (reloaded.jobState.status !== 'error' || reloaded.jobState.error !== 'test error') {
+    console.error('Job state mismatch after mutations:', reloaded.jobState)
+    process.exit(1)
+  }
+  console.log('Reloaded project job state verified:', reloaded.jobState.status, reloaded.jobState.error)
+
+  // Clean up
+  await db.delete(mediaProjects).where(eq(mediaProjects.id, testId))
+  console.log('Deleted test project:', testId)
 }
 
 check().catch((err) => {
