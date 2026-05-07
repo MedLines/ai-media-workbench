@@ -6,6 +6,8 @@ export const mediaProjects = sqliteTable('media_projects', {
   title: text('title').notNull(),
   description: text('description').notNull().default(''),
   mediaPath: text('media_path'),
+  videoPath: text('video_path'),
+  thumbnailPath: text('thumbnail_path'),
   durationMs: integer('duration_ms').notNull().default(0),
   runtimeMode: text('runtime_mode', { enum: ['demo', 'local'] }).notNull().default('local'),
   jobState: text('job_state').notNull().default('{"status":"idle"}'),

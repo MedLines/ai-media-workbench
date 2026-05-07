@@ -18,6 +18,10 @@ async function check() {
   console.log('Q&A message count:', project.qaMessages.length)
   console.log('Chapter count:', project.chapters.length)
 
+  console.log('Audio URL:', project.audioUrl ?? '(none)')
+  console.log('Video URL:', project.videoUrl ?? '(none)')
+  console.log('Thumbnail URL:', project.thumbnailUrl ?? '(none)')
+
   const first = project.transcript[0]
   if (first) {
     console.log('First segment:', first.id, '-', first.text.slice(0, 60) + '...')

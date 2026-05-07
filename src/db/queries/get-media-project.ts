@@ -110,6 +110,8 @@ export async function getMediaProjectById(projectId: string) {
     title: project.title,
     description: project.description,
     audioUrl: project.mediaPath ?? undefined,
+    videoUrl: project.videoPath ?? undefined,
+    thumbnailUrl: project.thumbnailPath ?? undefined,
     durationMs: project.durationMs,
     runtimeMode: project.runtimeMode,
     jobState,

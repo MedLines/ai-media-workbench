@@ -1,6 +1,5 @@
 import { notFound } from 'next/navigation'
 import { getMediaProjectById } from '@/db/queries/media-projects'
-import { sampleProject } from '@/data/sample-project'
 import { DemoWorkbenchClient } from './demo-workbench-client'
 
 export default async function DemoPage() {
@@ -10,11 +9,5 @@ export default async function DemoPage() {
     notFound()
   }
 
-  const fullProject = {
-    ...project,
-    videoUrl: sampleProject.videoUrl,
-    thumbnailUrl: sampleProject.thumbnailUrl,
-  }
-
-  return <DemoWorkbenchClient project={fullProject} />
+  return <DemoWorkbenchClient project={project} />
 }
