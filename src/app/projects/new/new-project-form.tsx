@@ -74,6 +74,9 @@ export function NewProjectForm() {
             accept=".mp3,.mp4,.wav,.ogg,.flac,.m4a,.webm,.mkv,.avi,.mov"
             className="w-full text-sm"
           />
+          <p className="text-xs text-gray-500 mt-1">
+            Local test upload limit: 50 MB
+          </p>
         </div>
 
         <button

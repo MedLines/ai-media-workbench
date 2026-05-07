@@ -48,8 +48,7 @@ export async function createLocalMediaProjectAction(
       fileData: buffer,
     })
     return { success: true, projectId: result.projectId, mediaPath: result.mediaPath }
-  } catch (err) {
-    const message = err instanceof Error ? err.message : 'Failed to create project.'
-    return { success: false, error: message }
+  } catch {
+    return { success: false, error: 'Failed to create project. Please try again.' }
   }
 }
