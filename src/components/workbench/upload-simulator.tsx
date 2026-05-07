@@ -13,7 +13,7 @@ const stageIndex = (stage: DemoStage): number =>
   DEMO_PROGRESS_STEPS.findIndex((s) => s.stage === stage)
 
 export function UploadSimulator({ onComplete }: UploadSimulatorProps) {
-  const [jobState, setJobState] = useState<JobState>({ status: 'idle' })
+  const [jobState, setJobState] = useState<JobState>({ status: 'idle', progress: 0 })
   const [started, setStarted] = useState(false)
 
   const runningStage = jobState.status === 'uploading' || jobState.status === 'converting' || jobState.status === 'transcribing' || jobState.status === 'indexing'
@@ -26,7 +26,7 @@ export function UploadSimulator({ onComplete }: UploadSimulatorProps) {
       ? DEMO_PROGRESS_STEPS.length - 1
       : -1
 
-  const progress = 'progress' in jobState ? jobState.progress : 0
+  const progress = jobState.progress
 
   const handleStart = useCallback(() => {
     setStarted(true)

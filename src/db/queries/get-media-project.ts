@@ -2,7 +2,6 @@ import { db } from '@/db/index'
 import { mediaProjects, transcriptSegments, extractedItems, qaMessages, chapters } from '@/db/schema'
 import { eq, asc } from 'drizzle-orm'
 import type {
-  JobState,
   TranscriptSegment,
   ExtractedItem,
   SourceCitation,
@@ -11,6 +10,7 @@ import type {
   Chapter,
   ReviewStatus,
 } from '@/lib/workbench/types'
+import { parseJobState } from '@/lib/workbench/parse-job-state'
 
 export async function getMediaProjectById(projectId: string) {
   const [project] = await db
@@ -44,12 +44,7 @@ export async function getMediaProjectById(projectId: string) {
     .where(eq(chapters.projectId, projectId))
     .orderBy(asc(chapters.position))
 
-  let jobState: JobState
-  try {
-    jobState = JSON.parse(project.jobState) as JobState
-  } catch {
-    jobState = { status: 'idle' }
-  }
+  const jobState = parseJobState(project.jobState)
 
   const transcript: TranscriptSegment[] = segments.map((seg) => ({
     id: seg.id,

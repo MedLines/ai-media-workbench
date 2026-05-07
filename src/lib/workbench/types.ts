@@ -1,22 +1,15 @@
 export type RuntimeMode = 'demo' | 'local'
 
-export type JobStatus =
-  | 'idle'
-  | 'uploading'
-  | 'converting'
-  | 'transcribing'
-  | 'indexing'
-  | 'completed'
-  | 'error'
-
 export type JobState =
-  | { status: 'idle' }
+  | { status: 'idle'; progress: 0 }
   | { status: 'uploading'; progress: number }
   | { status: 'converting'; progress: number }
   | { status: 'transcribing'; progress: number }
   | { status: 'indexing'; progress: number }
   | { status: 'completed'; progress: 100 }
   | { status: 'error'; error: string; progress: number }
+
+export type JobStatus = JobState['status']
 
 export interface TranscriptSegment {
   id: string

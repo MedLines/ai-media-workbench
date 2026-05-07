@@ -10,7 +10,7 @@ export const mediaProjects = sqliteTable('media_projects', {
   thumbnailPath: text('thumbnail_path'),
   durationMs: integer('duration_ms').notNull().default(0),
   runtimeMode: text('runtime_mode', { enum: ['demo', 'local'] }).notNull().default('local'),
-  jobState: text('job_state').notNull().default('{"status":"idle"}'),
+  jobState: text('job_state').notNull().default('{"status":"idle","progress":0}'),
   createdAt: integer('created_at', { mode: 'timestamp' }).notNull().$defaultFn(() => new Date()),
   updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull().$defaultFn(() => new Date()),
 })
