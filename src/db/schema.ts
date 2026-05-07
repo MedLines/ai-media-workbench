@@ -26,8 +26,23 @@ export const transcriptSegments = sqliteTable('transcript_segments', {
   createdAt: integer('created_at', { mode: 'timestamp' }).notNull().$defaultFn(() => new Date()),
 })
 
+export const extractedItems = sqliteTable('extracted_items', {
+  id: text('id').primaryKey(),
+  projectId: text('project_id')
+    .notNull()
+    .references(() => mediaProjects.id, { onDelete: 'cascade' }),
+  type: text('type', { enum: ['quote', 'chapter', 'insight'] }).notNull(),
+  title: text('title').notNull(),
+  content: text('content').notNull(),
+  timestamp: integer('timestamp').notNull(),
+  citationsJson: text('citations_json').notNull(),
+  position: integer('position').notNull(),
+  createdAt: integer('created_at', { mode: 'timestamp' }).notNull().$defaultFn(() => new Date()),
+})
+
 export const mediaProjectsRelations = relations(mediaProjects, ({ many }) => ({
   transcriptSegments: many(transcriptSegments),
+  extractedItems: many(extractedItems),
 }))
 
 export const transcriptSegmentsRelations = relations(transcriptSegments, ({ one }) => ({
@@ -37,7 +52,16 @@ export const transcriptSegmentsRelations = relations(transcriptSegments, ({ one 
   }),
 }))
 
+export const extractedItemsRelations = relations(extractedItems, ({ one }) => ({
+  project: one(mediaProjects, {
+    fields: [extractedItems.projectId],
+    references: [mediaProjects.id],
+  }),
+}))
+
 export type SelectMediaProject = typeof mediaProjects.$inferSelect
 export type InsertMediaProject = typeof mediaProjects.$inferInsert
 export type SelectTranscriptSegment = typeof transcriptSegments.$inferSelect
 export type InsertTranscriptSegment = typeof transcriptSegments.$inferInsert
+export type SelectExtractedItem = typeof extractedItems.$inferSelect
+export type InsertExtractedItem = typeof extractedItems.$inferInsert

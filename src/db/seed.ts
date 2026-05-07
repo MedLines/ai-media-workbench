@@ -1,6 +1,6 @@
 import { db } from './index'
 import { applyMigrations } from './migrate'
-import { mediaProjects, transcriptSegments } from './schema'
+import { mediaProjects, transcriptSegments, extractedItems } from './schema'
 import { eq } from 'drizzle-orm'
 import { sampleProject } from '../data/sample-project'
 
@@ -9,6 +9,9 @@ applyMigrations()
 async function seed() {
   const project = sampleProject
 
+  await db
+    .delete(extractedItems)
+    .where(eq(extractedItems.projectId, project.id))
   await db
     .delete(transcriptSegments)
     .where(eq(transcriptSegments.projectId, project.id))
@@ -36,8 +39,21 @@ async function seed() {
     })),
   )
 
+  await db.insert(extractedItems).values(
+    project.extractedItems.map((item, index) => ({
+      id: item.id,
+      projectId: project.id,
+      type: item.type,
+      title: item.title,
+      content: item.content,
+      timestamp: item.timestamp,
+      citationsJson: JSON.stringify(item.citations),
+      position: index,
+    })),
+  )
+
   console.log(
-    `Seeded project ${project.id} with ${project.transcript.length} segments`,
+    `Seeded project ${project.id} with ${project.transcript.length} segments and ${project.extractedItems.length} extracted items`,
   )
 }
 

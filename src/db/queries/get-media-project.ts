@@ -1,7 +1,12 @@
 import { db } from '@/db/index'
-import { mediaProjects, transcriptSegments } from '@/db/schema'
+import { mediaProjects, transcriptSegments, extractedItems } from '@/db/schema'
 import { eq, asc } from 'drizzle-orm'
-import type { JobState, TranscriptSegment } from '@/lib/workbench/types'
+import type {
+  JobState,
+  TranscriptSegment,
+  ExtractedItem,
+  SourceCitation,
+} from '@/lib/workbench/types'
 
 export async function getMediaProjectById(projectId: string) {
   const [project] = await db
@@ -16,6 +21,12 @@ export async function getMediaProjectById(projectId: string) {
     .from(transcriptSegments)
     .where(eq(transcriptSegments.projectId, projectId))
     .orderBy(asc(transcriptSegments.position))
+
+  const items = await db
+    .select()
+    .from(extractedItems)
+    .where(eq(extractedItems.projectId, projectId))
+    .orderBy(asc(extractedItems.position))
 
   let jobState: JobState
   try {
@@ -32,6 +43,22 @@ export async function getMediaProjectById(projectId: string) {
     endMs: seg.endMs,
   }))
 
+  const extractedItemsList: ExtractedItem[] = items.map((item) => {
+    let citations: SourceCitation = { ranges: [] }
+    try {
+      citations = JSON.parse(item.citationsJson) as SourceCitation
+    } catch {}
+
+    return {
+      id: item.id,
+      type: item.type as ExtractedItem['type'],
+      title: item.title,
+      content: item.content,
+      citations,
+      timestamp: item.timestamp,
+    }
+  })
+
   return {
     id: project.id,
     title: project.title,
@@ -41,5 +68,6 @@ export async function getMediaProjectById(projectId: string) {
     runtimeMode: project.runtimeMode,
     jobState,
     transcript,
+    extractedItems: extractedItemsList,
   }
 }

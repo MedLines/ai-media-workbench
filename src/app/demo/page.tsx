@@ -15,7 +15,6 @@ export default async function DemoPage() {
     videoUrl: sampleProject.videoUrl,
     thumbnailUrl: sampleProject.thumbnailUrl,
     qaMessages: sampleProject.qaMessages,
-    extractedItems: sampleProject.extractedItems,
     chapters: sampleProject.chapters,
   }
 

@@ -24,4 +24,6 @@ export type {
   InsertMediaProject,
   SelectTranscriptSegment,
   InsertTranscriptSegment,
+  SelectExtractedItem,
+  InsertExtractedItem,
 } from './schema'
