@@ -26,6 +26,19 @@ export const transcriptSegments = sqliteTable('transcript_segments', {
   createdAt: integer('created_at', { mode: 'timestamp' }).notNull().$defaultFn(() => new Date()),
 })
 
+export const chapters = sqliteTable('chapters', {
+  id: text('id').primaryKey(),
+  projectId: text('project_id')
+    .notNull()
+    .references(() => mediaProjects.id, { onDelete: 'cascade' }),
+  title: text('title').notNull(),
+  summary: text('summary').notNull(),
+  startMs: integer('start_ms').notNull(),
+  endMs: integer('end_ms').notNull(),
+  position: integer('position').notNull(),
+  createdAt: integer('created_at', { mode: 'timestamp' }).notNull().$defaultFn(() => new Date()),
+})
+
 export const qaMessages = sqliteTable('qa_messages', {
   id: text('id').primaryKey(),
   projectId: text('project_id')
@@ -56,6 +69,7 @@ export const mediaProjectsRelations = relations(mediaProjects, ({ many }) => ({
   transcriptSegments: many(transcriptSegments),
   extractedItems: many(extractedItems),
   qaMessages: many(qaMessages),
+  chapters: many(chapters),
 }))
 
 export const transcriptSegmentsRelations = relations(transcriptSegments, ({ one }) => ({
@@ -79,6 +93,13 @@ export const qaMessagesRelations = relations(qaMessages, ({ one }) => ({
   }),
 }))
 
+export const chaptersRelations = relations(chapters, ({ one }) => ({
+  project: one(mediaProjects, {
+    fields: [chapters.projectId],
+    references: [mediaProjects.id],
+  }),
+}))
+
 export type SelectMediaProject = typeof mediaProjects.$inferSelect
 export type InsertMediaProject = typeof mediaProjects.$inferInsert
 export type SelectTranscriptSegment = typeof transcriptSegments.$inferSelect
@@ -87,3 +108,5 @@ export type SelectExtractedItem = typeof extractedItems.$inferSelect
 export type InsertExtractedItem = typeof extractedItems.$inferInsert
 export type SelectQaMessage = typeof qaMessages.$inferSelect
 export type InsertQaMessage = typeof qaMessages.$inferInsert
+export type SelectChapter = typeof chapters.$inferSelect
+export type InsertChapter = typeof chapters.$inferInsert

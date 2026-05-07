@@ -14,7 +14,6 @@ export default async function DemoPage() {
     ...project,
     videoUrl: sampleProject.videoUrl,
     thumbnailUrl: sampleProject.thumbnailUrl,
-    chapters: sampleProject.chapters,
   }
 
   return <DemoWorkbenchClient project={fullProject} />

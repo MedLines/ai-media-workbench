@@ -1,5 +1,5 @@
 import { db } from '@/db/index'
-import { mediaProjects, transcriptSegments, extractedItems, qaMessages } from '@/db/schema'
+import { mediaProjects, transcriptSegments, extractedItems, qaMessages, chapters } from '@/db/schema'
 import { eq, asc } from 'drizzle-orm'
 import type {
   JobState,
@@ -8,6 +8,7 @@ import type {
   SourceCitation,
   QaMessage,
   AssistantQaContent,
+  Chapter,
 } from '@/lib/workbench/types'
 
 export async function getMediaProjectById(projectId: string) {
@@ -35,6 +36,12 @@ export async function getMediaProjectById(projectId: string) {
     .from(qaMessages)
     .where(eq(qaMessages.projectId, projectId))
     .orderBy(asc(qaMessages.position))
+
+  const chaptersRows = await db
+    .select()
+    .from(chapters)
+    .where(eq(chapters.projectId, projectId))
+    .orderBy(asc(chapters.position))
 
   let jobState: JobState
   try {
@@ -90,6 +97,14 @@ export async function getMediaProjectById(projectId: string) {
     }
   })
 
+  const chaptersList: Chapter[] = chaptersRows.map((ch) => ({
+    id: ch.id,
+    title: ch.title,
+    summary: ch.summary,
+    startMs: ch.startMs,
+    endMs: ch.endMs,
+  }))
+
   return {
     id: project.id,
     title: project.title,
@@ -101,5 +116,6 @@ export async function getMediaProjectById(projectId: string) {
     transcript,
     extractedItems: extractedItemsList,
     qaMessages: qaMessagesList,
+    chapters: chaptersList,
   }
 }

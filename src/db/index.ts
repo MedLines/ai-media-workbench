@@ -28,4 +28,6 @@ export type {
   InsertExtractedItem,
   SelectQaMessage,
   InsertQaMessage,
+  SelectChapter,
+  InsertChapter,
 } from './schema'

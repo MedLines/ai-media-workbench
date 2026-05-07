@@ -16,6 +16,7 @@ async function check() {
   console.log('Transcript segment count:', project.transcript.length)
   console.log('Extracted item count:', project.extractedItems.length)
   console.log('Q&A message count:', project.qaMessages.length)
+  console.log('Chapter count:', project.chapters.length)
 
   const first = project.transcript[0]
   if (first) {
@@ -30,6 +31,11 @@ async function check() {
   const firstMsg = project.qaMessages[0]
   if (firstMsg) {
     console.log('First Q&A message:', firstMsg.id, '-', firstMsg.role)
+  }
+
+  const firstChapter = project.chapters[0]
+  if (firstChapter) {
+    console.log('First chapter:', firstChapter.id, '-', firstChapter.title)
   }
 
   if (project.transcript.length !== 40) {
@@ -49,6 +55,13 @@ async function check() {
   if (project.qaMessages.length !== sampleProject.qaMessages.length) {
     console.error(
       `Expected ${sampleProject.qaMessages.length} Q&A messages, got ${project.qaMessages.length}`,
+    )
+    process.exit(1)
+  }
+
+  if (project.chapters.length !== sampleProject.chapters.length) {
+    console.error(
+      `Expected ${sampleProject.chapters.length} chapters, got ${project.chapters.length}`,
     )
     process.exit(1)
   }
