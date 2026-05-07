@@ -1,0 +1,1 @@
+ALTER TABLE `extracted_items` ADD `review_status` text DEFAULT 'pending' NOT NULL;

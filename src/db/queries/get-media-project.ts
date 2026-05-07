@@ -9,6 +9,7 @@ import type {
   QaMessage,
   AssistantQaContent,
   Chapter,
+  ReviewStatus,
 } from '@/lib/workbench/types'
 
 export async function getMediaProjectById(projectId: string) {
@@ -71,6 +72,7 @@ export async function getMediaProjectById(projectId: string) {
       content: item.content,
       citations,
       timestamp: item.timestamp,
+      reviewStatus: item.reviewStatus as ReviewStatus,
     }
   })
 

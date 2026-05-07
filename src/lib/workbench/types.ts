@@ -83,6 +83,7 @@ export interface ExtractedItem {
   content: string
   citations: SourceCitation
   timestamp: number
+  reviewStatus: ReviewStatus
 }
 
 export interface Chapter {

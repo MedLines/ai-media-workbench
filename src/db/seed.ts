@@ -56,6 +56,7 @@ async function seed() {
       content: item.content,
       timestamp: item.timestamp,
       citationsJson: JSON.stringify(item.citations),
+      reviewStatus: 'pending' as const,
       position: index,
     })),
   )

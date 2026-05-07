@@ -1,8 +1,9 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useTransition } from 'react'
 import type { ExtractedItem, ReviewStatus, SourceRange } from '@/lib/workbench/types'
 import { ReviewItemCard } from './review-item-card'
+import { setExtractedItemReviewStatus } from '@/app/demo/actions'
 
 interface ExtractedItemsPanelProps {
   items: ExtractedItem[]
@@ -13,10 +14,12 @@ export function ExtractedItemsPanel({
   items,
   onSelectRange,
 }: ExtractedItemsPanelProps) {
-  const [statuses, setStatuses] = useState<Record<string, ReviewStatus>>({})
+  const [localOverrides, setLocalOverrides] = useState<Record<string, ReviewStatus>>({})
+  const [, startTransition] = useTransition()
 
   const handleStatus = (id: string, status: ReviewStatus) => {
-    setStatuses((prev) => ({ ...prev, [id]: status }))
+    setLocalOverrides((prev) => ({ ...prev, [id]: status }))
+    startTransition(() => setExtractedItemReviewStatus(id, status))
   }
 
   const chapters = items.filter((item) => item.type === 'chapter')
@@ -36,7 +39,7 @@ export function ExtractedItemsPanel({
             <ReviewItemCard
               key={item.id}
               item={item}
-              status={statuses[item.id] ?? 'pending'}
+              status={localOverrides[item.id] ?? item.reviewStatus}
               onStatusChange={(status) => handleStatus(item.id, status)}
               onSelectRange={onSelectRange}
             />
@@ -52,7 +55,7 @@ export function ExtractedItemsPanel({
             <ReviewItemCard
               key={item.id}
               item={item}
-              status={statuses[item.id] ?? 'pending'}
+              status={localOverrides[item.id] ?? item.reviewStatus}
               onStatusChange={(status) => handleStatus(item.id, status)}
               onSelectRange={onSelectRange}
             />

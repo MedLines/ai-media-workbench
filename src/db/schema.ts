@@ -63,6 +63,7 @@ export const extractedItems = sqliteTable('extracted_items', {
   content: text('content').notNull(),
   timestamp: integer('timestamp').notNull(),
   citationsJson: text('citations_json').notNull(),
+  reviewStatus: text('review_status', { enum: ['pending', 'useful', 'hidden'] }).notNull().default('pending'),
   position: integer('position').notNull(),
   createdAt: integer('created_at', { mode: 'timestamp' }).notNull().$defaultFn(() => new Date()),
 })

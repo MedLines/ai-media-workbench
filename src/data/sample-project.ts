@@ -467,6 +467,7 @@ const extractedItems: ExtractedItem[] = [
       ],
     },
     timestamp: 240240,
+    reviewStatus: 'pending',
   },
   {
     id: 'item-02',
@@ -485,6 +486,7 @@ const extractedItems: ExtractedItem[] = [
       ],
     },
     timestamp: 259200,
+    reviewStatus: 'pending',
   },
   {
     id: 'item-03',
@@ -509,6 +511,7 @@ const extractedItems: ExtractedItem[] = [
       ],
     },
     timestamp: 49040,
+    reviewStatus: 'pending',
   },
   {
     id: 'item-04',
@@ -533,6 +536,7 @@ const extractedItems: ExtractedItem[] = [
       ],
     },
     timestamp: 107040,
+    reviewStatus: 'pending',
   },
   {
     id: 'item-05',
@@ -557,6 +561,7 @@ const extractedItems: ExtractedItem[] = [
       ],
     },
     timestamp: 162080,
+    reviewStatus: 'pending',
   },
   {
     id: 'item-06',
@@ -587,6 +592,7 @@ const extractedItems: ExtractedItem[] = [
       ],
     },
     timestamp: 204160,
+    reviewStatus: 'pending',
   },
 ]
 

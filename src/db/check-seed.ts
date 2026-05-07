@@ -29,7 +29,13 @@ async function check() {
 
   const firstItem = project.extractedItems[0]
   if (firstItem) {
-    console.log('First extracted item:', firstItem.id, '-', firstItem.title)
+    console.log('First extracted item:', firstItem.id, '-', firstItem.title, '- status:', firstItem.reviewStatus)
+  }
+
+  const allPending = project.extractedItems.every((item) => item.reviewStatus === 'pending')
+  if (!allPending) {
+    console.error('Expected all extracted items to have reviewStatus "pending"')
+    process.exit(1)
   }
 
   const firstMsg = project.qaMessages[0]
