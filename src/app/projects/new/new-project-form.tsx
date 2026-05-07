@@ -75,7 +75,7 @@ export function NewProjectForm() {
             className="w-full text-sm"
           />
           <p className="text-xs text-gray-500 mt-1">
-            Local test upload limit: 50 MB
+            Local test upload limit: 200 MB
           </p>
         </div>
 
