@@ -26,4 +26,6 @@ export type {
   InsertTranscriptSegment,
   SelectExtractedItem,
   InsertExtractedItem,
+  SelectQaMessage,
+  InsertQaMessage,
 } from './schema'

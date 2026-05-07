@@ -1,11 +1,13 @@
 import { db } from '@/db/index'
-import { mediaProjects, transcriptSegments, extractedItems } from '@/db/schema'
+import { mediaProjects, transcriptSegments, extractedItems, qaMessages } from '@/db/schema'
 import { eq, asc } from 'drizzle-orm'
 import type {
   JobState,
   TranscriptSegment,
   ExtractedItem,
   SourceCitation,
+  QaMessage,
+  AssistantQaContent,
 } from '@/lib/workbench/types'
 
 export async function getMediaProjectById(projectId: string) {
@@ -27,6 +29,12 @@ export async function getMediaProjectById(projectId: string) {
     .from(extractedItems)
     .where(eq(extractedItems.projectId, projectId))
     .orderBy(asc(extractedItems.position))
+
+  const messages = await db
+    .select()
+    .from(qaMessages)
+    .where(eq(qaMessages.projectId, projectId))
+    .orderBy(asc(qaMessages.position))
 
   let jobState: JobState
   try {
@@ -59,6 +67,29 @@ export async function getMediaProjectById(projectId: string) {
     }
   })
 
+  const qaMessagesList: QaMessage[] = messages.map((msg) => {
+    let parsedContent: AssistantQaContent = ''
+    try {
+      parsedContent = JSON.parse(msg.contentJson) as AssistantQaContent
+    } catch {}
+
+    if (msg.role === 'user') {
+      return {
+        id: msg.id,
+        role: 'user' as const,
+        content: typeof parsedContent === 'string' ? parsedContent : '',
+        timestamp: msg.timestamp,
+      }
+    }
+
+    return {
+      id: msg.id,
+      role: 'assistant' as const,
+      content: parsedContent,
+      timestamp: msg.timestamp,
+    }
+  })
+
   return {
     id: project.id,
     title: project.title,
@@ -69,5 +100,6 @@ export async function getMediaProjectById(projectId: string) {
     jobState,
     transcript,
     extractedItems: extractedItemsList,
+    qaMessages: qaMessagesList,
   }
 }

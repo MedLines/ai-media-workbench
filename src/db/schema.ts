@@ -26,6 +26,18 @@ export const transcriptSegments = sqliteTable('transcript_segments', {
   createdAt: integer('created_at', { mode: 'timestamp' }).notNull().$defaultFn(() => new Date()),
 })
 
+export const qaMessages = sqliteTable('qa_messages', {
+  id: text('id').primaryKey(),
+  projectId: text('project_id')
+    .notNull()
+    .references(() => mediaProjects.id, { onDelete: 'cascade' }),
+  role: text('role', { enum: ['user', 'assistant'] }).notNull(),
+  contentJson: text('content_json').notNull(),
+  timestamp: integer('timestamp').notNull(),
+  position: integer('position').notNull(),
+  createdAt: integer('created_at', { mode: 'timestamp' }).notNull().$defaultFn(() => new Date()),
+})
+
 export const extractedItems = sqliteTable('extracted_items', {
   id: text('id').primaryKey(),
   projectId: text('project_id')
@@ -43,6 +55,7 @@ export const extractedItems = sqliteTable('extracted_items', {
 export const mediaProjectsRelations = relations(mediaProjects, ({ many }) => ({
   transcriptSegments: many(transcriptSegments),
   extractedItems: many(extractedItems),
+  qaMessages: many(qaMessages),
 }))
 
 export const transcriptSegmentsRelations = relations(transcriptSegments, ({ one }) => ({
@@ -59,9 +72,18 @@ export const extractedItemsRelations = relations(extractedItems, ({ one }) => ({
   }),
 }))
 
+export const qaMessagesRelations = relations(qaMessages, ({ one }) => ({
+  project: one(mediaProjects, {
+    fields: [qaMessages.projectId],
+    references: [mediaProjects.id],
+  }),
+}))
+
 export type SelectMediaProject = typeof mediaProjects.$inferSelect
 export type InsertMediaProject = typeof mediaProjects.$inferInsert
 export type SelectTranscriptSegment = typeof transcriptSegments.$inferSelect
 export type InsertTranscriptSegment = typeof transcriptSegments.$inferInsert
 export type SelectExtractedItem = typeof extractedItems.$inferSelect
 export type InsertExtractedItem = typeof extractedItems.$inferInsert
+export type SelectQaMessage = typeof qaMessages.$inferSelect
+export type InsertQaMessage = typeof qaMessages.$inferInsert
