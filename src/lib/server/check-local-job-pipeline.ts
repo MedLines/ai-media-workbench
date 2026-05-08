@@ -12,7 +12,6 @@ async function check() {
   let projectId: string | undefined
 
   try {
-    // Step 1: create a temp project
     console.log('1. Creating temp local project...')
     const result = await createLocalMediaProject({
       title: 'Pipeline Test Project',
@@ -22,7 +21,6 @@ async function check() {
     projectId = result.projectId
     console.log('   Created:', projectId)
 
-    // Step 2: run the fake pipeline with no delay
     console.log('2. Running fake job pipeline (no delay)...')
     const pipelineResult = await runFakeLocalJobPipeline(projectId, { delayMs: 0 })
 
@@ -33,7 +31,6 @@ async function check() {
     console.log('   Pipeline result:', pipelineResult.success ? 'success' : 'failure')
     console.log('   Final state:', JSON.stringify(pipelineResult.finalState))
 
-    // Step 3: verify final project state in DB
     console.log('3. Verifying final project state in DB...')
     const project = await getMediaProjectById(projectId)
     if (!project) {
@@ -48,8 +45,32 @@ async function check() {
     console.log('   jobState.status:', jobState.status)
     console.log('   jobState.progress:', 'progress' in jobState ? jobState.progress : 'N/A')
 
-    // Cleanup
-    console.log('\n4. Cleaning up...')
+    console.log('4. Verifying transcript segments...')
+    if (project.transcript.length === 0) {
+      console.error('   FAIL: expected transcript segments, got 0')
+      process.exit(1)
+    }
+    console.log('   Transcript count:', project.transcript.length)
+
+    const firstSeg = project.transcript[0]
+    if (firstSeg.text !== 'Welcome to this episode of the show.') {
+      console.error('   FAIL: unexpected first segment text:', firstSeg.text)
+      process.exit(1)
+    }
+    if (firstSeg.startMs !== 0 || firstSeg.endMs !== 3500) {
+      console.error('   FAIL: unexpected first segment timestamps:', firstSeg.startMs, firstSeg.endMs)
+      process.exit(1)
+    }
+    console.log('   First segment:', firstSeg.text, `${firstSeg.startMs}-${firstSeg.endMs}ms`, firstSeg.speaker ?? '(no speaker)')
+
+    const secondSeg = project.transcript[1]
+    if (secondSeg.speaker !== 'Host') {
+      console.error('   FAIL: expected second segment speaker to be Host, got:', secondSeg.speaker)
+      process.exit(1)
+    }
+    console.log('   Second segment:', secondSeg.text, `${secondSeg.startMs}-${secondSeg.endMs}ms`, secondSeg.speaker)
+
+    console.log('\n5. Cleaning up...')
     await db.delete(mediaProjects).where(eq(mediaProjects.id, projectId))
     console.log('   Deleted DB row:', projectId)
     deleteProjectMediaDirectory(projectId)
