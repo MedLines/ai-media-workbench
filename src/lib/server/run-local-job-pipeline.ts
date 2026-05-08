@@ -15,9 +15,9 @@ const STEPS: JobState[] = [
 ]
 
 const MOCK_TRANSCRIPT = [
-  { id: 'seg-mock-01', text: 'Welcome to this episode of the show.', startMs: 0, endMs: 3500 },
-  { id: 'seg-mock-02', text: 'Today we are exploring the boundaries of machine creativity.', startMs: 3500, endMs: 8200, speaker: 'Host' },
-  { id: 'seg-mock-03', text: 'Can a machine truly be creative, or is it just recombining patterns?', startMs: 8200, endMs: 14500, speaker: 'Host' },
+  { text: 'Welcome to this episode of the show.', startMs: 0, endMs: 3500 },
+  { text: 'Today we are exploring the boundaries of machine creativity.', startMs: 3500, endMs: 8200, speaker: 'Host' },
+  { text: 'Can a machine truly be creative, or is it just recombining patterns?', startMs: 8200, endMs: 14500, speaker: 'Host' },
 ]
 
 export async function runFakeLocalJobPipeline(

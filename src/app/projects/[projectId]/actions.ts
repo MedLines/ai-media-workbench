@@ -16,7 +16,7 @@ export type StartProcessingResult = StartProcessingSuccess | StartProcessingErro
 
 export async function startFakeProcessing(projectId: string): Promise<StartProcessingResult> {
   try {
-    const result = await runFakeLocalJobPipeline(projectId)
+    const result = await runFakeLocalJobPipeline(projectId, { delayMs: 800 })
 
     revalidatePath(`/projects/${projectId}`)
 

@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import { getMediaProjectById } from '@/db/queries/media-projects'
 import { formatTime } from '@/lib/workbench/format-time'
-import { StartProcessingButton } from './start-processing-button'
+import { ProjectProcessingPanel } from './project-processing-panel'
 
 export default async function ProjectDetailPage({
   params,
@@ -32,35 +32,11 @@ export default async function ProjectDetailPage({
         <p className="text-sm text-gray-600">{project.description}</p>
       )}
 
-      <div className="border rounded p-4 space-y-2 text-sm">
-        <div className="flex justify-between">
-          <span className="text-gray-500">Runtime mode</span>
-          <span>{project.runtimeMode}</span>
-        </div>
-        <div className="flex justify-between">
-          <span className="text-gray-500">Job status</span>
-          <span>{project.jobState.status}</span>
-        </div>
-        <div className="flex justify-between">
-          <span className="text-gray-500">Progress</span>
-          <span>{project.jobState.progress}%</span>
-        </div>
-        {'error' in project.jobState && project.jobState.error && (
-          <div className="text-red-600">
-            Error: {project.jobState.error}
-          </div>
-        )}
-        {project.durationMs > 0 && (
-          <div className="flex justify-between">
-            <span className="text-gray-500">Duration</span>
-            <span>{project.durationMs} ms</span>
-          </div>
-        )}
-      </div>
-
-      {project.runtimeMode === 'local' && project.jobState.status !== 'completed' && (
-        <StartProcessingButton projectId={project.id} />
-      )}
+      <ProjectProcessingPanel
+        projectId={project.id}
+        initialJobState={project.jobState}
+        runtimeMode={project.runtimeMode}
+      />
 
       {project.audioUrl && (
         <div>
