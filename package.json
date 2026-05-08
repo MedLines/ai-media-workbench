@@ -12,7 +12,8 @@
     "db:check": "tsx src/db/check-seed.ts",
     "storage:check": "tsx src/lib/server/check-local-media-storage.ts",
     "project:create-check": "tsx src/lib/server/check-create-local-media-project.ts",
-    "job:pipeline-check": "tsx src/lib/server/check-local-job-pipeline.ts"
+    "job:pipeline-check": "tsx src/lib/server/check-local-job-pipeline.ts",
+    "transcript:check": "tsx src/lib/server/check-transcript-segments.ts"
   },
   "dependencies": {
     "better-sqlite3": "^12.9.0",
