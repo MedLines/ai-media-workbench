@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Local Whisper venv (not project source):
+    ".venv-whisper/**",
   ]),
 ]);
 

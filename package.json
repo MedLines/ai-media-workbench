@@ -13,7 +13,8 @@
     "storage:check": "tsx src/lib/server/check-local-media-storage.ts",
     "project:create-check": "tsx src/lib/server/check-create-local-media-project.ts",
     "job:pipeline-check": "tsx src/lib/server/check-local-job-pipeline.ts",
-    "transcript:check": "tsx src/lib/server/check-transcript-segments.ts"
+    "transcript:check": "tsx src/lib/server/check-transcript-segments.ts",
+    "transcription:check": "tsx src/lib/server/transcription/check-local-whisper-provider.ts"
   },
   "dependencies": {
     "better-sqlite3": "^12.9.0",
