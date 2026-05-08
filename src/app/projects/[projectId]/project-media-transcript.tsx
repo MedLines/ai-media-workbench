@@ -48,7 +48,7 @@ export function ProjectMediaTranscript({
               }`}
             >
               <span className="text-gray-400 tabular-nums shrink-0">
-                {formatTime(seg.startMs)}
+                {formatTime(seg.startMs)} – {formatTime(seg.endMs)}
               </span>
               {seg.speaker && (
                 <span className="text-blue-600 shrink-0">{seg.speaker}:</span>
