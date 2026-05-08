@@ -1,4 +1,4 @@
-import { db } from '@/db/index'
+import { db, sqlite } from '@/db/index'
 import { transcriptSegments } from '@/db/schema'
 import { eq } from 'drizzle-orm'
 import crypto from 'node:crypto'
@@ -33,9 +33,8 @@ export async function replaceProjectTranscriptSegments(
     }
   }
 
-  await db.delete(transcriptSegments).where(eq(transcriptSegments.projectId, projectId))
-
   if (segments.length === 0) {
+    await db.delete(transcriptSegments).where(eq(transcriptSegments.projectId, projectId))
     return { success: true, insertedCount: 0 }
   }
 
@@ -49,7 +48,12 @@ export async function replaceProjectTranscriptSegments(
     position: index,
   }))
 
-  await db.insert(transcriptSegments).values(rows)
+  const deleteAndInsert = sqlite.transaction(() => {
+    db.delete(transcriptSegments).where(eq(transcriptSegments.projectId, projectId)).run()
+    db.insert(transcriptSegments).values(rows).run()
+  })
+
+  deleteAndInsert()
 
   return { success: true, insertedCount: rows.length }
 }

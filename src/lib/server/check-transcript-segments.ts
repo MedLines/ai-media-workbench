@@ -122,7 +122,49 @@ async function check() {
       }
     }
 
-    console.log('\n6. Cleaning up...')
+    console.log('6. Testing transaction safety (failed replacement preserves existing rows)...')
+    await replaceProjectTranscriptSegments(projectId, [
+      { id: 'seg-safe-01', text: 'Original segment that should survive.', startMs: 0, endMs: 5000 },
+      { id: 'seg-safe-02', text: 'Another original segment.', startMs: 5000, endMs: 10000 },
+    ])
+    const beforeFail = await getMediaProjectById(projectId)
+    if (!beforeFail || beforeFail.transcript.length !== 2) {
+      console.error('   FAIL: setup for safety check failed, expected 2 segments')
+      process.exit(1)
+    }
+    console.log('   Set up 2 segments for safety test.')
+
+    try {
+      await replaceProjectTranscriptSegments(projectId, [
+        { text: 'This replacement should fail.', startMs: 100, endMs: 500 },
+        { text: '', startMs: 500, endMs: 1000 },
+      ])
+      console.error('   FAIL: invalid replacement should have thrown')
+      process.exit(1)
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err)
+      console.log('   Invalid replacement threw (expected):', msg)
+    }
+
+    const afterFail = await getMediaProjectById(projectId)
+    if (!afterFail) {
+      console.error('   FAIL: project not found after failed replacement')
+      process.exit(1)
+    }
+    if (afterFail.transcript.length !== 2) {
+      console.error('   FAIL: expected 2 segments after failed replacement, got', afterFail.transcript.length)
+      console.error('   SEGMENTS:', afterFail.transcript.map((s) => s.text))
+      process.exit(1)
+    }
+    if (afterFail.transcript[0].text !== 'Original segment that should survive.') {
+      console.error('   FAIL: first segment text changed after failed replacement:', afterFail.transcript[0].text)
+      process.exit(1)
+    }
+    console.log('   Original segments preserved after failed replacement.')
+    console.log('   Segment 0:', afterFail.transcript[0].text)
+    console.log('   Segment 1:', afterFail.transcript[1].text)
+
+    console.log('\n7. Cleaning up...')
     await db.delete(mediaProjects).where(eq(mediaProjects.id, projectId!))
     console.log('   Deleted DB row:', projectId)
     deleteProjectMediaDirectory(projectId!)
