@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import { getMediaProjectById } from '@/db/queries/media-projects'
+import { StartProcessingButton } from './start-processing-button'
 
 export default async function ProjectDetailPage({
   params,
@@ -55,6 +56,10 @@ export default async function ProjectDetailPage({
           </div>
         )}
       </div>
+
+      {project.runtimeMode === 'local' && project.jobState.status !== 'completed' && (
+        <StartProcessingButton projectId={project.id} />
+      )}
 
       {project.audioUrl && (
         <div>
