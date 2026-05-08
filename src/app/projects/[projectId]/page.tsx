@@ -1,8 +1,8 @@
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import { getMediaProjectById } from '@/db/queries/media-projects'
-import { formatTime } from '@/lib/workbench/format-time'
 import { ProjectProcessingPanel } from './project-processing-panel'
+import { ProjectMediaTranscript } from './project-media-transcript'
 
 export default async function ProjectDetailPage({
   params,
@@ -15,6 +15,9 @@ export default async function ProjectDetailPage({
   if (!project) {
     notFound()
   }
+
+  const hasMediaWithTranscript =
+    !!project.audioUrl && project.transcript.length > 0
 
   return (
     <div className="max-w-2xl mx-auto mt-12 space-y-6">
@@ -38,11 +41,34 @@ export default async function ProjectDetailPage({
         runtimeMode={project.runtimeMode}
       />
 
-      {project.audioUrl && (
-        <div>
-          <h2 className="text-sm font-medium mb-2">Media</h2>
-          <audio controls src={`/projects/${project.id}/media`} className="w-full" />
-        </div>
+      {hasMediaWithTranscript ? (
+        <ProjectMediaTranscript
+          projectId={project.id}
+          segments={project.transcript}
+          mediaSrc={`/projects/${project.id}/media`}
+        />
+      ) : (
+        <>
+          {project.audioUrl && (
+            <div>
+              <h2 className="text-sm font-medium mb-2">Media</h2>
+              <audio
+                controls
+                src={`/projects/${project.id}/media`}
+                className="w-full"
+              />
+            </div>
+          )}
+          {project.transcript.length > 0 ? (
+            <p className="text-sm text-gray-500 italic">
+              Transcript exists but no media available for playback.
+            </p>
+          ) : (
+            <p className="text-sm text-gray-500 italic">
+              No transcript yet. Start processing to generate one.
+            </p>
+          )}
+        </>
       )}
 
       <div className="border rounded p-4 space-y-2 text-sm">
@@ -64,29 +90,6 @@ export default async function ProjectDetailPage({
           <span>{project.chapters.length}</span>
         </div>
       </div>
-
-      {project.transcript.length > 0 ? (
-        <div className="border rounded p-4 space-y-2">
-          <h2 className="text-sm font-medium">Transcript</h2>
-          <ol className="space-y-1 text-sm">
-            {project.transcript.map((seg) => (
-              <li key={seg.id} className="flex gap-2">
-                <span className="text-gray-400 tabular-nums shrink-0">
-                  {formatTime(seg.startMs)}
-                </span>
-                {seg.speaker && (
-                  <span className="text-blue-600 shrink-0">{seg.speaker}:</span>
-                )}
-                <span>{seg.text}</span>
-              </li>
-            ))}
-          </ol>
-        </div>
-      ) : (
-        <p className="text-sm text-gray-500 italic">
-          No transcript yet. Transcription pipeline is not implemented yet.
-        </p>
-      )}
     </div>
   )
 }
