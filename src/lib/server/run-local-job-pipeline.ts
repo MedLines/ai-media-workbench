@@ -1,7 +1,7 @@
 import { getMediaProjectById } from '@/db/queries/get-media-project'
 import { updateMediaProjectJobState } from '@/db/queries/update-media-project'
 import { replaceProjectTranscriptSegments } from '@/db/queries/update-transcript-segments'
-import { mockTranscriptionProvider } from '@/lib/server/transcription/mock-transcription-provider'
+import { getTranscriptionProvider } from '@/lib/server/transcription/get-transcription-provider'
 import type { JobState } from '@/lib/workbench/types'
 
 export interface RunFakeLocalJobPipelineOptions {
@@ -41,8 +41,9 @@ export async function runFakeLocalJobPipeline(
     }
 
     if (step.status === 'transcribing') {
+      const provider = getTranscriptionProvider()
       const mediaPath = project.audioUrl ?? ''
-      const transcriptionResult = await mockTranscriptionProvider.transcribe({
+      const transcriptionResult = await provider.transcribe({
         projectId,
         mediaPath,
       })
