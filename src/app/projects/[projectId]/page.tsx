@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { getMediaProjectById } from '@/db/queries/media-projects'
 import { ProjectProcessingPanel } from './project-processing-panel'
 import { ProjectMediaTranscript } from './project-media-transcript'
+import { DeleteProjectButton } from './delete-project-button'
 
 export default async function ProjectDetailPage({
   params,
@@ -95,6 +96,8 @@ export default async function ProjectDetailPage({
               <span>{project.chapters.length}</span>
             </div>
           </div>
+
+          <DeleteProjectButton projectId={project.id} projectTitle={project.title} />
         </aside>
       </div>
     </div>

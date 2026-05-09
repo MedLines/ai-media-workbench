@@ -1,7 +1,9 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
+import { redirect } from 'next/navigation'
 import { runFakeLocalJobPipeline } from '@/lib/server/run-local-job-pipeline'
+import { deleteLocalMediaProject } from '@/lib/server/delete-local-media-project'
 
 export interface StartProcessingSuccess {
   success: true
@@ -29,4 +31,15 @@ export async function startFakeProcessing(projectId: string): Promise<StartProce
     const message = err instanceof Error ? err.message : 'Processing failed.'
     return { success: false, error: message }
   }
+}
+
+export async function deleteProjectAction(projectId: string): Promise<void> {
+  const result = await deleteLocalMediaProject(projectId)
+
+  if (!result.success) {
+    throw new Error(result.error)
+  }
+
+  revalidatePath('/projects')
+  redirect('/projects')
 }
