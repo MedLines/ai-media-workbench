@@ -20,9 +20,14 @@ export default async function ProjectDetailPage({
     !!project.audioUrl && project.transcript.length > 0
 
   return (
-    <div className="max-w-2xl mx-auto mt-12 space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-semibold">{project.title}</h1>
+    <div className="mx-auto max-w-6xl mt-8 px-4">
+      <div className="flex items-center justify-between mb-6">
+        <div>
+          <h1 className="text-xl font-semibold">{project.title}</h1>
+          {project.description && (
+            <p className="text-sm text-gray-600 mt-1">{project.description}</p>
+          )}
+        </div>
         <Link
           href="/projects/new"
           className="text-sm text-blue-600 hover:underline"
@@ -31,64 +36,66 @@ export default async function ProjectDetailPage({
         </Link>
       </div>
 
-      {project.description && (
-        <p className="text-sm text-gray-600">{project.description}</p>
-      )}
-
-      <ProjectProcessingPanel
-        projectId={project.id}
-        initialJobState={project.jobState}
-        runtimeMode={project.runtimeMode}
-      />
-
-      {hasMediaWithTranscript ? (
-        <ProjectMediaTranscript
-          projectId={project.id}
-          segments={project.transcript}
-          mediaSrc={`/projects/${project.id}/media`}
-        />
-      ) : (
-        <>
-          {project.audioUrl && (
-            <div>
-              <h2 className="text-sm font-medium mb-2">Media</h2>
-              <audio
-                controls
-                src={`/projects/${project.id}/media`}
-                className="w-full"
-              />
-            </div>
-          )}
-          {project.transcript.length > 0 ? (
-            <p className="text-sm text-gray-500 italic">
-              Transcript exists but no media available for playback.
-            </p>
+      <div className="grid grid-cols-1 lg:grid-cols-[1fr_280px] gap-6">
+        <div className="min-w-0 space-y-4">
+          {hasMediaWithTranscript ? (
+            <ProjectMediaTranscript
+              projectId={project.id}
+              segments={project.transcript}
+              mediaSrc={`/projects/${project.id}/media`}
+            />
           ) : (
-            <p className="text-sm text-gray-500 italic">
-              No transcript yet. Start processing to generate one.
-            </p>
+            <>
+              {project.audioUrl && (
+                <div>
+                  <h2 className="text-sm font-medium mb-2">Media</h2>
+                  <audio
+                    controls
+                    src={`/projects/${project.id}/media`}
+                    className="w-full"
+                  />
+                </div>
+              )}
+              {project.transcript.length > 0 ? (
+                <p className="text-sm text-gray-500 italic">
+                  Transcript exists but no media available for playback.
+                </p>
+              ) : (
+                <p className="text-sm text-gray-500 italic">
+                  No transcript yet. Start processing to generate one.
+                </p>
+              )}
+            </>
           )}
-        </>
-      )}
+        </div>
 
-      <div className="border rounded p-4 space-y-2 text-sm">
-        <h2 className="font-medium mb-2">Content counts</h2>
-        <div className="flex justify-between">
-          <span className="text-gray-500">Transcript segments</span>
-          <span>{project.transcript.length}</span>
-        </div>
-        <div className="flex justify-between">
-          <span className="text-gray-500">Extracted items</span>
-          <span>{project.extractedItems.length}</span>
-        </div>
-        <div className="flex justify-between">
-          <span className="text-gray-500">Q&A messages</span>
-          <span>{project.qaMessages.length}</span>
-        </div>
-        <div className="flex justify-between">
-          <span className="text-gray-500">Chapters</span>
-          <span>{project.chapters.length}</span>
-        </div>
+        <aside className="space-y-4">
+          <ProjectProcessingPanel
+            projectId={project.id}
+            initialJobState={project.jobState}
+            runtimeMode={project.runtimeMode}
+          />
+
+          <div className="border rounded p-4 space-y-2 text-sm">
+            <h2 className="font-medium mb-2">Content counts</h2>
+            <div className="flex justify-between">
+              <span className="text-gray-500">Transcript segments</span>
+              <span>{project.transcript.length}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-gray-500">Extracted items</span>
+              <span>{project.extractedItems.length}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-gray-500">Q&A messages</span>
+              <span>{project.qaMessages.length}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-gray-500">Chapters</span>
+              <span>{project.chapters.length}</span>
+            </div>
+          </div>
+        </aside>
       </div>
     </div>
   )
