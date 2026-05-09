@@ -6,7 +6,7 @@ export default async function ProjectsPage() {
   const projects = await listMediaProjects()
 
   return (
-    <div className="max-w-3xl mx-auto mt-12 px-4">
+    <div className="max-w-3xl mx-auto mt-8 px-4">
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-xl font-semibold">Projects</h1>
         <Link

@@ -15,7 +15,7 @@ export function NewProjectForm() {
   )
 
   return (
-    <div className="max-w-md mx-auto mt-12 space-y-6">
+    <div className="max-w-md mx-auto mt-8 space-y-6">
       <h1 className="text-xl font-semibold">New Project</h1>
 
       {result && !result.success && (

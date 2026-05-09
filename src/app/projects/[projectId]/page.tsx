@@ -20,7 +20,7 @@ export default async function ProjectDetailPage({
     !!project.audioUrl && project.transcript.length > 0
 
   return (
-    <div className="mx-auto max-w-6xl mt-8 px-4">
+    <div className="mx-auto max-w-6xl mt-6 px-4">
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-xl font-semibold">{project.title}</h1>
