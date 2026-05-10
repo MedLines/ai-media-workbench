@@ -97,6 +97,15 @@ export default async function ProjectDetailPage({
             </div>
           </div>
 
+          {project.transcript.length > 0 && (
+            <a
+              href={`/projects/${project.id}/transcript`}
+              className="block text-center text-sm border rounded px-3 py-2 text-blue-600 hover:bg-blue-50"
+            >
+              Download transcript
+            </a>
+          )}
+
           <DeleteProjectButton projectId={project.id} projectTitle={project.title} />
         </aside>
       </div>
