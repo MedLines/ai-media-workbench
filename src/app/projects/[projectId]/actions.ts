@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { runFakeLocalJobPipeline } from '@/lib/server/run-local-job-pipeline'
 import { deleteLocalMediaProject } from '@/lib/server/delete-local-media-project'
+import { generateExtractedItems } from '@/lib/server/generate-extracted-items'
 
 export interface StartProcessingSuccess {
   success: true
@@ -42,4 +43,29 @@ export async function deleteProjectAction(projectId: string): Promise<void> {
 
   revalidatePath('/projects')
   redirect('/projects')
+}
+
+export interface GenerateItemsSuccess {
+  success: true
+  count: number
+}
+
+export interface GenerateItemsError {
+  success: false
+  error: string
+}
+
+export type GenerateItemsResult = GenerateItemsSuccess | GenerateItemsError
+
+export async function generateExtractedItemsAction(projectId: string): Promise<GenerateItemsResult> {
+  try {
+    const result = await generateExtractedItems(projectId)
+
+    revalidatePath(`/projects/${projectId}`)
+
+    return result
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Failed to generate extracted items.'
+    return { success: false, error: message }
+  }
 }

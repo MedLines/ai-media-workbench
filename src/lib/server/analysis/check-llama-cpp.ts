@@ -78,7 +78,7 @@ async function check() {
   }
 
   let completionPayload: {
-    choices?: { message?: { content?: string } }[]
+    choices?: { message?: { content?: string; reasoning_content?: string }; finish_reason?: string }[]
   }
   try {
     completionPayload = await completionResponse.json()
@@ -87,10 +87,22 @@ async function check() {
     process.exit(1)
   }
 
-  const content = completionPayload.choices?.[0]?.message?.content
-  if (!content) {
+  const choice = completionPayload.choices?.[0]
+  const content = choice?.message?.content
+  const reasoningContent = choice?.message?.reasoning_content
+  const finishReason = choice?.finish_reason
+
+  if (!content || content.trim().length === 0) {
     console.error('   FAIL: No content in completion response')
-    console.error(`   Response: ${JSON.stringify(completionPayload)}`)
+    if (reasoningContent && reasoningContent.length > 0) {
+      console.error('   Note: model produced reasoning_content but no assistant content.')
+      console.error('   This typically happens with Qwen reasoning models.')
+      console.error('   Start llama.cpp with --reasoning-budget 0 or use a non-reasoning model.')
+    }
+    if (finishReason) {
+      console.error(`   finish_reason: ${finishReason}`)
+    }
+    console.error(`   Response: ${JSON.stringify(completionPayload).substring(0, 500)}`)
     process.exit(1)
   }
 

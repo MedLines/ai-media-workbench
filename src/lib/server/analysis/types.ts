@@ -3,6 +3,7 @@ export interface AnalysisInput {
   userPrompt: string
   temperature?: number
   maxTokens?: number
+  responseMode?: 'text' | 'json'
 }
 
 export interface AnalysisSuccess {
@@ -10,9 +11,16 @@ export interface AnalysisSuccess {
   text: string
 }
 
+export interface AnalysisProviderErrorDetails {
+  finishReason?: string
+  hasReasoningContent?: boolean
+  emptyContent?: boolean
+}
+
 export interface AnalysisError {
   success: false
   error: string
+  details?: AnalysisProviderErrorDetails
 }
 
 export type AnalysisOutcome = AnalysisSuccess | AnalysisError

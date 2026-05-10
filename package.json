@@ -17,7 +17,8 @@
     "transcription:check": "tsx src/lib/server/transcription/check-local-whisper-provider.ts",
     "project:delete-check": "tsx src/lib/server/check-delete-local-media-project.ts",
     "llama:check": "tsx src/lib/server/analysis/check-llama-cpp.ts",
-    "analysis:check": "tsx src/lib/server/analysis/check-analysis-provider.ts"
+    "analysis:check": "tsx src/lib/server/analysis/check-analysis-provider.ts",
+    "extracted-items:check": "tsx src/lib/server/check-extracted-items.ts"
   },
   "dependencies": {
     "better-sqlite3": "^12.9.0",
