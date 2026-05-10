@@ -2,10 +2,9 @@ import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import { getMediaProjectById } from '@/db/queries/media-projects'
 import { ProjectProcessingPanel } from './project-processing-panel'
-import { ProjectMediaTranscript } from './project-media-transcript'
+import { ProjectWorkbench } from './project-workbench'
 import { DeleteProjectButton } from './delete-project-button'
 import { GenerateExtractedItemsButton } from './generate-extracted-items-button'
-import { formatTime } from '@/lib/workbench/format-time'
 
 export default async function ProjectDetailPage({
   params,
@@ -42,9 +41,9 @@ export default async function ProjectDetailPage({
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_280px] gap-6">
         <div className="min-w-0 space-y-4">
           {hasMediaWithTranscript ? (
-            <ProjectMediaTranscript
-              projectId={project.id}
+            <ProjectWorkbench
               segments={project.transcript}
+              extractedItems={project.extractedItems}
               mediaSrc={`/projects/${project.id}/media`}
             />
           ) : (
@@ -69,38 +68,6 @@ export default async function ProjectDetailPage({
                 </p>
               )}
             </>
-          )}
-
-          {project.extractedItems.length > 0 && (
-            <div className="space-y-3">
-              <h2 className="text-sm font-medium">Extracted items</h2>
-              {project.extractedItems.map((item) => (
-                <div key={item.id} className="border rounded p-3 space-y-1">
-                  <div className="flex items-center gap-2">
-                    <span className="bg-gray-100 text-gray-600 text-xs font-medium px-1.5 py-0.5 rounded">
-                      {item.type}
-                    </span>
-                    <span className="text-xs tabular-nums text-gray-400">
-                      {formatTime(item.timestamp)}
-                    </span>
-                  </div>
-                  <h3 className="text-sm font-medium">{item.title}</h3>
-                  <p className="text-sm text-gray-600">{item.content}</p>
-                  {item.citations.ranges.length > 0 && (
-                    <div className="flex flex-wrap gap-1 mt-1">
-                      {item.citations.ranges.map((range, rangeIndex) => (
-                        <span
-                          key={`${range.segmentId}-${rangeIndex}`}
-                          className="text-xs bg-gray-50 text-gray-500 px-1.5 py-0.5 rounded"
-                        >
-                          {formatTime(range.startMs)} – {formatTime(range.endMs)}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
           )}
         </div>
 

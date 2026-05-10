@@ -1,21 +1,23 @@
 'use client'
 
 import { useMemo, useRef, useState } from 'react'
-import type { TranscriptSegment } from '@/lib/workbench/types'
+import type { ExtractedItem, TranscriptSegment } from '@/lib/workbench/types'
 import { formatTime } from '@/lib/workbench/format-time'
 
-interface ProjectMediaTranscriptProps {
-  projectId: string
+interface ProjectWorkbenchProps {
   segments: TranscriptSegment[]
+  extractedItems: ExtractedItem[]
   mediaSrc: string
 }
 
-export function ProjectMediaTranscript({
+export function ProjectWorkbench({
   segments,
+  extractedItems,
   mediaSrc,
-}: ProjectMediaTranscriptProps) {
+}: ProjectWorkbenchProps) {
   const audioRef = useRef<HTMLAudioElement>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [highlightedSegmentId, setHighlightedSegmentId] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
 
   const normalizedQuery = searchQuery.trim().toLowerCase()
@@ -32,14 +34,25 @@ export function ProjectMediaTranscript({
     return matches
   }, [segments, normalizedQuery])
 
-  function handleSegmentClick(seg: TranscriptSegment) {
+  function seekTo(startMs: number) {
     const audio = audioRef.current
     if (!audio) return
-    audio.currentTime = seg.startMs / 1000
+    audio.currentTime = startMs / 1000
     if (audio.paused) {
       audio.play().catch(() => {})
     }
+  }
+
+  function handleSegmentClick(seg: TranscriptSegment) {
+    seekTo(seg.startMs)
     setSelectedId(seg.id)
+    setHighlightedSegmentId(null)
+  }
+
+  function handleCitationClick(startMs: number, segmentId: string) {
+    seekTo(startMs)
+    setHighlightedSegmentId(segmentId)
+    setSelectedId(null)
   }
 
   return (
@@ -69,6 +82,7 @@ export function ProjectMediaTranscript({
           {segments.map((seg) => {
             const isMatch = matchSet ? matchSet.has(seg.id) : true
             const isSelected = selectedId === seg.id
+            const isHighlighted = highlightedSegmentId === seg.id
             return (
               <li
                 key={seg.id}
@@ -76,9 +90,11 @@ export function ProjectMediaTranscript({
                 className={`flex gap-2 cursor-pointer rounded px-1 -mx-1 ${
                   isSelected
                     ? 'bg-blue-50 outline outline-1 outline-blue-300'
-                    : isMatch
-                      ? 'hover:bg-gray-50'
-                      : 'text-gray-300 hover:bg-gray-50'
+                    : isHighlighted
+                      ? 'bg-yellow-50 outline outline-1 outline-yellow-300'
+                      : isMatch
+                        ? 'hover:bg-gray-50'
+                        : 'text-gray-300 hover:bg-gray-50'
                 }`}
               >
                 <span
@@ -103,6 +119,41 @@ export function ProjectMediaTranscript({
           })}
         </ol>
       </div>
+
+      {extractedItems.length > 0 && (
+        <div className="space-y-3">
+          <h2 className="text-sm font-medium">Extracted items</h2>
+          {extractedItems.map((item) => (
+            <div key={item.id} className="border rounded p-3 space-y-1">
+              <div className="flex items-center gap-2">
+                <span className="bg-gray-100 text-gray-600 text-xs font-medium px-1.5 py-0.5 rounded">
+                  {item.type}
+                </span>
+                <span className="text-xs tabular-nums text-gray-400">
+                  {formatTime(item.timestamp)}
+                </span>
+              </div>
+              <h3 className="text-sm font-medium">{item.title}</h3>
+              <p className="text-sm text-gray-600">{item.content}</p>
+              {item.citations.ranges.length > 0 && (
+                <div className="flex flex-wrap gap-1 mt-1">
+                  {item.citations.ranges.map((range, rangeIndex) => (
+                    <button
+                      key={`${range.segmentId}-${rangeIndex}`}
+                      type="button"
+                      onClick={() => handleCitationClick(range.startMs, range.segmentId)}
+                      className="text-xs bg-blue-50 text-blue-600 px-1.5 py-0.5 rounded hover:bg-blue-100 cursor-pointer"
+                      aria-label={`Seek to ${formatTime(range.startMs)} – ${formatTime(range.endMs)}`}
+                    >
+                      {formatTime(range.startMs)} – {formatTime(range.endMs)}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
