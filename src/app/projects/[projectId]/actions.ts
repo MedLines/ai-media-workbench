@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation'
 import { runFakeLocalJobPipeline } from '@/lib/server/run-local-job-pipeline'
 import { deleteLocalMediaProject } from '@/lib/server/delete-local-media-project'
 import { generateExtractedItems } from '@/lib/server/generate-extracted-items'
+import { generateChapters } from '@/lib/server/generate-chapters'
 
 export interface StartProcessingSuccess {
   success: true
@@ -66,6 +67,31 @@ export async function generateExtractedItemsAction(projectId: string): Promise<G
     return result
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Failed to generate extracted items.'
+    return { success: false, error: message }
+  }
+}
+
+export interface GenerateChaptersSuccess {
+  success: true
+  count: number
+}
+
+export interface GenerateChaptersError {
+  success: false
+  error: string
+}
+
+export type GenerateChaptersResult = GenerateChaptersSuccess | GenerateChaptersError
+
+export async function generateChaptersAction(projectId: string): Promise<GenerateChaptersResult> {
+  try {
+    const result = await generateChapters(projectId)
+
+    revalidatePath(`/projects/${projectId}`)
+
+    return result
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Failed to generate chapters.'
     return { success: false, error: message }
   }
 }

@@ -5,6 +5,7 @@ import { ProjectProcessingPanel } from './project-processing-panel'
 import { ProjectWorkbench } from './project-workbench'
 import { DeleteProjectButton } from './delete-project-button'
 import { GenerateExtractedItemsButton } from './generate-extracted-items-button'
+import { GenerateChaptersButton } from './generate-chapters-button'
 
 export default async function ProjectDetailPage({
   params,
@@ -44,6 +45,7 @@ export default async function ProjectDetailPage({
             <ProjectWorkbench
               segments={project.transcript}
               extractedItems={project.extractedItems}
+              chapters={project.chapters}
               mediaSrc={`/projects/${project.id}/media`}
             />
           ) : (
@@ -120,6 +122,10 @@ export default async function ProjectDetailPage({
 
           {project.transcript.length > 0 && (
             <GenerateExtractedItemsButton projectId={project.id} />
+          )}
+
+          {project.transcript.length > 0 && (
+            <GenerateChaptersButton projectId={project.id} />
           )}
 
           <DeleteProjectButton projectId={project.id} projectTitle={project.title} />

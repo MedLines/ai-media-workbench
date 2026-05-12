@@ -455,4 +455,4 @@ export async function generateExtractedItems(projectId: string): Promise<Generat
   }
 }
 
-export { extractJsonStr, parseExtractedItemsModelOutput }
+export { extractJsonStr, findBalancedJson, parseExtractedItemsModelOutput }

@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useRef, useState } from 'react'
-import type { ExtractedItem, TranscriptSegment } from '@/lib/workbench/types'
+import type { Chapter, ExtractedItem, TranscriptSegment } from '@/lib/workbench/types'
 import { formatTime } from '@/lib/workbench/format-time'
 
 const extractedItemTypeLabel: Record<ExtractedItem['type'], string> = {
@@ -13,12 +13,14 @@ const extractedItemTypeLabel: Record<ExtractedItem['type'], string> = {
 interface ProjectWorkbenchProps {
   segments: TranscriptSegment[]
   extractedItems: ExtractedItem[]
+  chapters: Chapter[]
   mediaSrc: string
 }
 
 export function ProjectWorkbench({
   segments,
   extractedItems,
+  chapters,
   mediaSrc,
 }: ProjectWorkbenchProps) {
   const audioRef = useRef<HTMLAudioElement>(null)
@@ -158,6 +160,33 @@ export function ProjectWorkbench({
               )}
             </div>
           ))}
+        </div>
+      )}
+
+      {chapters.length > 0 && (
+        <div className="space-y-2">
+          <h2 className="text-sm font-medium">Chapters</h2>
+          <ol className="space-y-1">
+            {chapters.map((ch) => (
+              <li
+                key={ch.id}
+                className="border rounded p-3 space-y-1 cursor-pointer hover:bg-gray-50"
+                onClick={() => {
+                  seekTo(ch.startMs)
+                  setHighlightedSegmentId(null)
+                  setSelectedId(null)
+                }}
+              >
+                <div className="flex items-center gap-2">
+                  <span className="text-xs tabular-nums text-gray-400">
+                    {formatTime(ch.startMs)} – {formatTime(ch.endMs)}
+                  </span>
+                </div>
+                <h3 className="text-sm font-medium">{ch.title}</h3>
+                <p className="text-sm text-gray-600">{ch.summary}</p>
+              </li>
+            ))}
+          </ol>
         </div>
       )}
     </div>

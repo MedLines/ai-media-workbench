@@ -18,7 +18,8 @@
     "project:delete-check": "tsx src/lib/server/check-delete-local-media-project.ts",
     "llama:check": "tsx src/lib/server/analysis/check-llama-cpp.ts",
     "analysis:check": "tsx src/lib/server/analysis/check-analysis-provider.ts",
-    "extracted-items:check": "tsx src/lib/server/check-extracted-items.ts"
+    "extracted-items:check": "tsx src/lib/server/check-extracted-items.ts",
+    "chapters:check": "tsx src/lib/server/check-chapters.ts"
   },
   "dependencies": {
     "better-sqlite3": "^12.9.0",

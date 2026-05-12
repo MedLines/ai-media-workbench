@@ -8,3 +8,4 @@ export { createMediaProject, updateMediaProjectJobState } from './update-media-p
 export { replaceProjectTranscriptSegments } from './update-transcript-segments'
 export { replaceProjectExtractedItems } from './update-extracted-items'
 export { getProjectStatus } from './get-project-status'
+export { replaceProjectChapters } from './update-chapters'
