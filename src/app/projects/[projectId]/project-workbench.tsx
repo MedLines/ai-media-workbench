@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState } from 'react'
 import type { Chapter, ExtractedItem, TranscriptSegment } from '@/lib/workbench/types'
 import { formatTime } from '@/lib/workbench/format-time'
+import { AskQuestionPanel } from './ask-question-panel'
 
 const extractedItemTypeLabel: Record<ExtractedItem['type'], string> = {
   quote: 'Quote',
@@ -11,6 +12,7 @@ const extractedItemTypeLabel: Record<ExtractedItem['type'], string> = {
 }
 
 interface ProjectWorkbenchProps {
+  projectId: string
   segments: TranscriptSegment[]
   extractedItems: ExtractedItem[]
   chapters: Chapter[]
@@ -18,6 +20,7 @@ interface ProjectWorkbenchProps {
 }
 
 export function ProjectWorkbench({
+  projectId,
   segments,
   extractedItems,
   chapters,
@@ -127,6 +130,13 @@ export function ProjectWorkbench({
           })}
         </ol>
       </div>
+
+      {segments.length > 0 && (
+        <AskQuestionPanel
+          projectId={projectId}
+          onCitationClick={handleCitationClick}
+        />
+      )}
 
       {extractedItems.length > 0 && (
         <div className="space-y-3">

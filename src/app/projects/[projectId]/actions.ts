@@ -6,6 +6,7 @@ import { runFakeLocalJobPipeline } from '@/lib/server/run-local-job-pipeline'
 import { deleteLocalMediaProject } from '@/lib/server/delete-local-media-project'
 import { generateExtractedItems } from '@/lib/server/generate-extracted-items'
 import { generateChapters } from '@/lib/server/generate-chapters'
+import { answerProjectQuestion } from '@/lib/server/answer-project-question'
 
 export interface StartProcessingSuccess {
   success: true
@@ -92,6 +93,41 @@ export async function generateChaptersAction(projectId: string): Promise<Generat
     return result
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Failed to generate chapters.'
+    return { success: false, error: message }
+  }
+}
+
+export interface AskProjectQuestionSuccess {
+  success: true
+  answer: string
+  citations: Array<{ segmentId: string; startMs: number; endMs: number; text?: string }>
+}
+
+export interface AskProjectQuestionError {
+  success: false
+  error: string
+}
+
+export type AskProjectQuestionResult = AskProjectQuestionSuccess | AskProjectQuestionError
+
+export async function askProjectQuestionAction(
+  projectId: string,
+  question: string,
+): Promise<AskProjectQuestionResult> {
+  try {
+    const result = await answerProjectQuestion(projectId, question)
+
+    if (!result.success) {
+      return { success: false, error: result.error }
+    }
+
+    return {
+      success: true,
+      answer: result.result.answer,
+      citations: result.result.citations,
+    }
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Failed to answer question.'
     return { success: false, error: message }
   }
 }

@@ -43,6 +43,7 @@ export default async function ProjectDetailPage({
         <div className="min-w-0 space-y-4">
           {hasMediaWithTranscript ? (
             <ProjectWorkbench
+              projectId={project.id}
               segments={project.transcript}
               extractedItems={project.extractedItems}
               chapters={project.chapters}
