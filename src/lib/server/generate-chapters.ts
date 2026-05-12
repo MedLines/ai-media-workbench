@@ -19,8 +19,19 @@ type GenerateResult = GenerateChaptersResult | GenerateChaptersError
 
 const ANALYSIS_MAX_TOKENS = parseInt(process.env.ANALYSIS_MAX_TOKENS ?? '2048', 10)
 const MAX_TOKENS_CAP = 6144
+const MAX_CHAPTERS = 6
 
 type TranscriptSeg = { id: string; startMs: number; endMs: number; text: string; speaker?: string }
+
+function acceptableChapterRange(transcript: TranscriptSeg[]): { min: number; max: number } {
+  const lastEndMs = transcript.length > 0 ? transcript[transcript.length - 1].endMs : 0
+  const durationSec = lastEndMs / 1000
+
+  if (durationSec < 120) return { min: 1, max: 3 }
+  if (durationSec < 300) return { min: 1, max: 4 }
+  if (durationSec < 600) return { min: 2, max: 5 }
+  return { min: 2, max: MAX_CHAPTERS }
+}
 
 const SYSTEM_PROMPT = `You are a precise transcript analysis assistant. You divide transcripts into chapters that represent real topic shifts.
 
@@ -31,6 +42,8 @@ CRITICAL RULES:
 - Return ONLY a valid JSON object. No markdown, no code fences, no commentary.
 - The JSON object must have a "chapters" array.
 - Do NOT return a bare array. Do NOT return a single chapter object.
+- The number of chapters should match the transcript length. Short or single-topic recordings may need only 1 chapter. Longer recordings with clear topic shifts may need 3-6.
+- Do NOT invent extra chapters just to reach a fixed count.
 /no_think`
 
 const JSON_EXAMPLE = `{"chapters":[{"title":"Introduction","summary":"The speakers introduce the topic.","startMs":0,"endMs":15000},{"title":"Main discussion","summary":"They explore the core arguments.","startMs":15000,"endMs":45000},{"title":"Conclusion","summary":"Key takeaways and final thoughts.","startMs":45000,"endMs":60000}]}`
@@ -41,14 +54,20 @@ function buildLlamaPrompt(transcript: TranscriptSeg[]): string {
     .join('\n')
 
   const lastEndMs = transcript.length > 0 ? transcript[transcript.length - 1].endMs : 0
+  const range = acceptableChapterRange(transcript)
 
-  return `Divide this transcript into 3-6 chapters that cover most or all of the audio. Each chapter should represent a real topic shift. Return ONLY a valid JSON object with a "chapters" array.
+  const countGuidance = range.min === 1
+    ? `${range.min}-${range.max} chapters (short transcripts may only need 1 chapter)`
+    : `${range.min}-${range.max} chapters`
+
+  return `Divide this transcript into ${countGuidance} that cover most or all of the audio. Each chapter should represent a real topic shift. Short or single-topic audio can be a single chapter. Return ONLY a valid JSON object with a "chapters" array.
 
 Required shape:
 ${JSON_EXAMPLE}
 
 Rules:
-- Return an object with a "chapters" array containing 3-6 chapters.
+- Return an object with a "chapters" array.
+- The number of chapters should reflect actual topic shifts, not a fixed count.
 - Each chapter has: title (short, specific), summary (1 sentence), startMs (milliseconds), endMs (milliseconds).
 - startMs and endMs must use timestamps from the transcript segments.
 - endMs must be greater than startMs.
@@ -58,7 +77,7 @@ Rules:
 - The last chapter should end near ${lastEndMs}ms.
 - Do NOT create extracted items, quotes, insights, or key moments. Only chapters.
 
-Do NOT return a single chapter. Do NOT return a bare array. Return ONLY the JSON object. No thinking. /no_think
+Do NOT return a single chapter object. Do NOT return a bare array. Return ONLY the JSON object. No thinking. /no_think
 
 Transcript:
 ${transcriptText}`
@@ -70,13 +89,14 @@ function buildRepairPrompt(transcript: TranscriptSeg[]): string {
     .join('\n')
 
   const lastEndMs = transcript.length > 0 ? transcript[transcript.length - 1].endMs : 0
+  const range = acceptableChapterRange(transcript)
 
-  return `[ERROR: Your previous response did not match the required format. You must return ONLY a valid JSON object with a "chapters" array. The chapters array must contain 3-6 chapter objects. Do NOT return a bare array. Do NOT return a single chapter. Do NOT include markdown, prose, comments, or reasoning.]
+  return `[ERROR: Your previous response did not match the required format. You must return ONLY a valid JSON object with a "chapters" array. Do NOT return a bare array. Do NOT return a single chapter object. Do NOT include markdown, prose, comments, or reasoning.]
 
 Return ONLY this shape:
 ${JSON_EXAMPLE}
 
-Now divide this transcript into 3-6 chapters (from 0ms to ${lastEndMs}ms). Each chapter: title, summary (1 sentence), startMs, endMs. Use timestamps from the transcript. /no_think
+Now divide this transcript into ${range.min}-${range.max} chapters (from 0ms to ${lastEndMs}ms). Each chapter: title, summary (1 sentence), startMs, endMs (> startMs). Use timestamps from the transcript. /no_think
 
 Transcript:
 ${transcriptText}`
@@ -87,9 +107,11 @@ function buildReasoningRetryPrompt(transcript: TranscriptSeg[]): string {
     .map((seg) => `[${seg.id}] ${seg.startMs}-${seg.endMs}ms${seg.speaker ? ` (${seg.speaker})` : ''}: ${seg.text}`)
     .join('\n')
 
+  const range = acceptableChapterRange(transcript)
+
   return `[IMPORTANT: Your previous response produced only reasoning/thinking content with no final answer. You MUST output ONLY the JSON object below. No reasoning. No thinking. No explanation. Return ONLY {"chapters": [...]} /no_think]
 
-Return ONLY a JSON object with a "chapters" array of 3-6 chapters from this transcript. No thinking. No explanation. /no_think
+Return ONLY a JSON object with a "chapters" array of ${range.min}-${range.max} chapters from this transcript. No thinking. No explanation. /no_think
 
 Fields per chapter: title (short), summary (1 sentence), startMs (ms), endMs (ms > startMs).
 
@@ -129,7 +151,7 @@ function parseChaptersModelOutput(
   } else if (Array.isArray(parsed)) {
     rawChapters = parsed
   } else if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed) && !('chapters' in parsed)) {
-    return { chapters: [], error: 'Model returned a single chapter object instead of {"chapters": [...]}. Must return 3-6 chapters in a "chapters" array.', retryReason: 'single_object' }
+    return { chapters: [], error: 'Model returned a single chapter object instead of {"chapters": [...]}. Must return a chapters array.', retryReason: 'single_object' }
   } else {
     return { chapters: [], error: 'Model output is not a recognized JSON format (expected {"chapters": [...]}).', retryReason: 'unknown_format' }
   }
@@ -187,13 +209,15 @@ function parseChaptersModelOutput(
 
   chapters.sort((a, b) => a.startMs - b.startMs)
 
-  if (chapters.length > 6) {
-    chapters = chapters.slice(0, 6)
+  if (chapters.length > MAX_CHAPTERS) {
+    chapters = chapters.slice(0, MAX_CHAPTERS)
   }
 
-  if (chapters.length < 3) {
+  const range = acceptableChapterRange(transcript)
+
+  if (chapters.length < range.min) {
     const parts: string[] = []
-    parts.push(`expected 3-6 chapters, got ${chapters.length}`)
+    parts.push(`expected ${range.min}-${range.max} chapters for this transcript duration, got ${chapters.length}`)
     if (skippedReasons.length > 0) parts.push(`skipped: ${skippedReasons.join('; ')}`)
     return { chapters, error: parts.join('. ') + '.', retryReason: 'wrong_count' }
   }
@@ -207,13 +231,14 @@ function parseChaptersModelOutput(
   if (firstStartMs !== 0 || lastEndMs > 0) {
     const firstChapterStart = chapters[0].startMs
     const lastChapterEnd = chapters[chapters.length - 1].endMs
-    if (firstChapterStart > firstStartMs + 5000) {
-      if (chapters.length < 6) {
+    const gapThreshold = Math.max(5000, lastEndMs * 0.05)
+    if (firstChapterStart > firstStartMs + gapThreshold) {
+      if (chapters.length < MAX_CHAPTERS) {
         chapters.unshift({ title: 'Opening', summary: 'The conversation begins.', startMs: firstStartMs, endMs: firstChapterStart })
       }
     }
-    if (lastChapterEnd < lastEndMs - 5000) {
-      if (chapters.length < 6) {
+    if (lastChapterEnd < lastEndMs - gapThreshold) {
+      if (chapters.length < MAX_CHAPTERS) {
         chapters.push({ title: 'Closing', summary: 'Final remarks and wrap-up.', startMs: lastChapterEnd, endMs: lastEndMs })
       }
     }
@@ -229,48 +254,37 @@ function buildMockChapters(
   if (transcript.length === 0) return []
 
   const lastEndMs = transcript[transcript.length - 1].endMs
+  const range = acceptableChapterRange(transcript)
 
-  if (transcript.length < 3) {
-    return [{
-      title: 'Full recording',
-      summary: 'The entire segment of the recording.',
-      startMs: transcript[0].startMs,
-      endMs: lastEndMs,
-    }]
+  if (transcript.length < 3 || range.min === 1) {
+    if (range.max <= 2) {
+      return [{
+        title: 'Full recording',
+        summary: 'The entire segment of the recording.',
+        startMs: transcript[0].startMs,
+        endMs: lastEndMs,
+      }]
+    }
   }
 
-  const third = Math.floor(transcript.length / 3)
-  const boundaries = [
-    transcript[0].startMs,
-    transcript[third].startMs,
-    transcript[third * 2].startMs,
-  ]
-  const ends = [
-    transcript[third - 1].endMs,
-    transcript[third * 2 - 1].endMs,
-    lastEndMs,
-  ]
+  const chapterCount = Math.min(range.max, Math.max(range.min, transcript.length < 6 ? 2 : 3))
+  const segmentPerChapter = Math.floor(transcript.length / chapterCount)
+  const chapters: ReplaceChapterInput[] = []
 
-  return [
-    {
-      title: 'Opening',
-      summary: 'Introduction and early discussion.',
-      startMs: boundaries[0],
-      endMs: ends[0],
-    },
-    {
-      title: 'Main discussion',
-      summary: 'Core topic exploration.',
-      startMs: boundaries[1],
-      endMs: ends[1],
-    },
-    {
-      title: 'Closing',
-      summary: 'Summary and final thoughts.',
-      startMs: boundaries[2],
-      endMs: ends[2],
-    },
-  ]
+  for (let i = 0; i < chapterCount; i++) {
+    const startSegIdx = i * segmentPerChapter
+    const endSegIdx = i === chapterCount - 1 ? transcript.length - 1 : (i + 1) * segmentPerChapter - 1
+    const isLast = i === chapterCount - 1
+
+    chapters.push({
+      title: i === 0 ? 'Opening' : isLast ? 'Closing' : `Part ${i + 1}`,
+      summary: i === 0 ? 'Introduction and early discussion.' : isLast ? 'Summary and final thoughts.' : 'Continuing the discussion.',
+      startMs: transcript[startSegIdx].startMs,
+      endMs: transcript[endSegIdx].endMs,
+    })
+  }
+
+  return chapters
 }
 
 function isRetryableEmptyContent(details: AnalysisProviderErrorDetails | undefined): boolean {
@@ -297,6 +311,7 @@ export async function generateChapters(projectId: string): Promise<GenerateResul
     chapterInputs = buildMockChapters(projectId, project.transcript)
   } else {
     const maxTokens = Math.min(ANALYSIS_MAX_TOKENS, MAX_TOKENS_CAP)
+    const range = acceptableChapterRange(project.transcript)
 
     const result = await provider.generate({
       systemPrompt: SYSTEM_PROMPT,
@@ -348,7 +363,7 @@ export async function generateChapters(projectId: string): Promise<GenerateResul
 
         if (repairResult.success) {
           const repairParsed = parseChaptersModelOutput(repairResult.text, project.transcript)
-          if (repairParsed.chapters.length >= 3) {
+          if (repairParsed.chapters.length >= range.min) {
             chapterInputs = repairParsed.chapters
             try {
               const replaceResult = await replaceProjectChapters(projectId, chapterInputs)
@@ -358,7 +373,39 @@ export async function generateChapters(projectId: string): Promise<GenerateResul
               return { success: false, error: message }
             }
           }
-          return { success: false, error: repairParsed.error ?? 'Repair attempt also failed to parse model output.' }
+          return { success: false, error: repairParsed.error ?? 'Repair attempt also failed to produce valid chapters.' }
+        }
+        return { success: false, error: `Analysis provider failed on repair attempt: ${repairResult.error}` }
+      }
+      return { success: false, error: parsed.error }
+    }
+
+    if (parsed.chapters.length > 0 && parsed.chapters.length < range.min && parsed.error) {
+      if (parsed.retryReason) {
+        console.log(`[generateChapters] Chapter count too low (${parsed.chapters.length} < ${range.min}): ${parsed.error}. Retrying with repair prompt.`)
+        const repairMaxTokens = Math.min(maxTokens * 2, MAX_TOKENS_CAP)
+
+        const repairResult = await provider.generate({
+          systemPrompt: SYSTEM_PROMPT,
+          userPrompt: buildRepairPrompt(project.transcript),
+          temperature: 0.1,
+          maxTokens: repairMaxTokens,
+          responseMode: 'json',
+        })
+
+        if (repairResult.success) {
+          const repairParsed = parseChaptersModelOutput(repairResult.text, project.transcript)
+          if (repairParsed.chapters.length >= range.min) {
+            chapterInputs = repairParsed.chapters
+            try {
+              const replaceResult = await replaceProjectChapters(projectId, chapterInputs)
+              return { success: true, count: replaceResult.insertedCount }
+            } catch (err) {
+              const message = err instanceof Error ? err.message : 'Failed to save chapters'
+              return { success: false, error: message }
+            }
+          }
+          return { success: false, error: repairParsed.error ?? `Repair attempt produced ${repairParsed.chapters.length} chapters, need at least ${range.min}.` }
         }
         return { success: false, error: `Analysis provider failed on repair attempt: ${repairResult.error}` }
       }
@@ -377,4 +424,4 @@ export async function generateChapters(projectId: string): Promise<GenerateResul
   }
 }
 
-export { parseChaptersModelOutput }
+export { parseChaptersModelOutput, acceptableChapterRange }

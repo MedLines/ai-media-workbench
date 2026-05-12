@@ -4,7 +4,7 @@ import { replaceProjectChapters } from '@/db/queries/update-chapters'
 import type { ReplaceChapterInput } from '@/db/queries/update-chapters'
 import { getMediaProjectById } from '@/db/queries/get-media-project'
 import { deleteMediaProject } from '@/db/queries/delete-media-project'
-import { generateChapters, parseChaptersModelOutput } from '@/lib/server/generate-chapters'
+import { generateChapters, parseChaptersModelOutput, acceptableChapterRange } from '@/lib/server/generate-chapters'
 
 async function check() {
   console.log('Testing chapter generation and replacement\n')
@@ -223,7 +223,7 @@ async function check() {
   }
   console.log('   Original chapters preserved after failed replacement')
 
-  console.log('\n10. Testing parseChaptersModelOutput...')
+  console.log('\n10. Testing parseChaptersModelOutput (duration-aware)...')
 
   const sampleTranscript = [
     { id: 'seg-a', startMs: 0, endMs: 5000, text: 'Hello and welcome.' },
@@ -232,7 +232,48 @@ async function check() {
     { id: 'seg-d', startMs: 30000, endMs: 42000, text: 'Wrapping up.' },
   ]
 
-  // 10a. Canonical { chapters: [...] } shape
+  const shortTranscript = [
+    { id: 'seg-x', startMs: 0, endMs: 5000, text: 'A brief clip.' },
+  ]
+
+  // 10a. acceptableChapterRange for short audio (<120s)
+  const shortRange = acceptableChapterRange(shortTranscript)
+  console.log(`   10a. Short audio (<120s) range: min=${shortRange.min}, max=${shortRange.max}`)
+  if (shortRange.min !== 1) {
+    console.error(`   FAIL: Expected min=1 for short transcript, got min=${shortRange.min}`)
+    process.exit(1)
+  }
+  if (shortRange.max > 3) {
+    console.error(`   FAIL: Expected max<=3 for short transcript, got max=${shortRange.max}`)
+    process.exit(1)
+  }
+  console.log('   10a. acceptableChapterRange for short audio: OK')
+
+  // 10b. acceptableChapterRange for ~42s medium audio
+  const medRange = acceptableChapterRange(sampleTranscript)
+  console.log(`   10b. Medium audio (~42s) range: min=${medRange.min}, max=${medRange.max}`)
+  if (medRange.min > 2) {
+    console.error(`   FAIL: Expected min<=2 for 42s transcript, got min=${medRange.min}`)
+    process.exit(1)
+  }
+  console.log('   10b. acceptableChapterRange for medium audio: OK')
+
+  // 10c. acceptableChapterRange for long audio (>600s)
+  const longTranscript = Array.from({ length: 30 }, (_, i) => ({
+    id: `seg-long-${i}`,
+    startMs: i * 25000,
+    endMs: (i + 1) * 25000,
+    text: `Long segment ${i}.`,
+  }))
+  const longRange = acceptableChapterRange(longTranscript)
+  console.log(`   10c. Long audio (~750s) range: min=${longRange.min}, max=${longRange.max}`)
+  if (longRange.min < 2) {
+    console.error(`   FAIL: Expected min>=2 for long transcript, got min=${longRange.min}`)
+    process.exit(1)
+  }
+  console.log('   10c. acceptableChapterRange for long audio: OK')
+
+  // 10d. Canonical { chapters: [...] } shape
   const canonicalJson = JSON.stringify({
     chapters: [
       { title: 'Intro', summary: 'Welcome.', startMs: 0, endMs: 5000 },
@@ -249,9 +290,9 @@ async function check() {
     console.error(`   FAIL: Expected 3 chapters from canonical, got ${parsedCanonical.chapters.length}`)
     process.exit(1)
   }
-  console.log('   10a. Canonical { chapters: [...] } shape: OK')
+  console.log('   10d. Canonical { chapters: [...] } shape: OK')
 
-  // 10b. Legacy top-level array (backward compatible)
+  // 10e. Legacy top-level array (backward compatible)
   const legacyArray = JSON.stringify([
     { title: 'Intro', summary: 'Welcome.', startMs: 0, endMs: 5000 },
     { title: 'Core', summary: 'Main points.', startMs: 5000, endMs: 30000 },
@@ -266,9 +307,9 @@ async function check() {
     console.error(`   FAIL: Expected 3 chapters from legacy array, got ${parsedLegacy.chapters.length}`)
     process.exit(1)
   }
-  console.log('   10b. Legacy top-level array: OK')
+  console.log('   10e. Legacy top-level array: OK')
 
-  // 10c. Single object (should be rejected)
+  // 10f. Single object (should be rejected)
   const singleObject = JSON.stringify({ title: 'Intro', summary: 'Welcome.', startMs: 0, endMs: 5000 })
   const parsedSingle = parseChaptersModelOutput(singleObject, sampleTranscript)
   if (!parsedSingle.error) {
@@ -279,39 +320,49 @@ async function check() {
     console.error(`   FAIL: retryReason should be "single_object", got "${parsedSingle.retryReason}"`)
     process.exit(1)
   }
-  console.log('   10c. Single object rejection: OK')
+  console.log('   10f. Single object rejection: OK')
 
-  // 10d. Empty chapters array
+  // 10g. Empty chapters array
   const emptyArray = JSON.stringify({ chapters: [] })
   const parsedEmpty = parseChaptersModelOutput(emptyArray, sampleTranscript)
   if (!parsedEmpty.error) {
     console.error('   FAIL: Should reject empty chapters array')
     process.exit(1)
   }
-  console.log('   10d. Empty chapters array rejection: OK')
+  console.log('   10g. Empty chapters array rejection: OK')
 
-  // 10e. Too few chapters (1 of 3)
-  const tooFewJson = JSON.stringify({
+  // 10h. Single chapter for short transcript (now acceptable)
+  const singleChapterJson = JSON.stringify({
     chapters: [
-      { title: 'Only one', summary: 'Not enough.', startMs: 0, endMs: 42000 },
+      { title: 'Complete episode', summary: 'The whole recording in one chapter.', startMs: 0, endMs: 5000 },
     ],
   })
-  const parsedFew = parseChaptersModelOutput(tooFewJson, sampleTranscript)
-  if (!parsedFew.error) {
-    console.error('   FAIL: Should warn about too few chapters')
+  const parsedSingleChapter = parseChaptersModelOutput(singleChapterJson, shortTranscript)
+  if (parsedSingleChapter.error && parsedSingleChapter.chapters.length === 0) {
+    console.error(`   FAIL: Should accept 1 chapter for short transcript. Error: ${parsedSingleChapter.error}`)
     process.exit(1)
   }
-  if (parsedFew.retryReason !== 'wrong_count') {
-    console.error(`   FAIL: retryReason should be "wrong_count", got "${parsedFew.retryReason}"`)
+  if (parsedSingleChapter.chapters.length !== 1) {
+    console.error(`   FAIL: Expected 1 chapter for short transcript, got ${parsedSingleChapter.chapters.length}`)
     process.exit(1)
   }
-  if (parsedFew.chapters.length !== 1) {
-    console.error(`   FAIL: Should still return the 1 valid chapter, got ${parsedFew.chapters.length}`)
-    process.exit(1)
-  }
-  console.log('   10e. Too few chapters (1 of 3): OK (returns chapters + retryReason)')
+  console.log('   10h. Single chapter acceptable for short transcript: OK')
 
-  // 10f. Too many chapters (8, should be truncated to 6)
+  // 10i. Single chapter for medium transcript (too few, should trigger retryReason)
+  const singleChapterMedJson = JSON.stringify({
+    chapters: [
+      { title: 'Complete episode', summary: 'The whole recording.', startMs: 0, endMs: 42000 },
+    ],
+  })
+  const parsedSingleMed = parseChaptersModelOutput(singleChapterMedJson, sampleTranscript)
+  // Medium audio (42s) has range min=1, so 1 chapter is acceptable
+  if (parsedSingleMed.error && parsedSingleMed.chapters.length === 0) {
+    console.error(`   FAIL: Should accept 1 chapter for 42s transcript. Error: ${parsedSingleMed.error}`)
+    process.exit(1)
+  }
+  console.log('   10i. Single chapter acceptable for 42s transcript: OK')
+
+  // 10j. Too many chapters (8, should be truncated to 6)
   const tooManyChapters = Array.from({ length: 8 }, (_, i) => ({
     title: `Chapter ${i + 1}`,
     summary: `Part ${i + 1}.`,
@@ -324,9 +375,9 @@ async function check() {
     console.error(`   FAIL: Should truncate to 6 chapters, got ${parsedMany.chapters.length}`)
     process.exit(1)
   }
-  console.log('   10f. Too many chapters (truncated to 6): OK')
+  console.log('   10j. Too many chapters (truncated to 6): OK')
 
-  // 10g. Missing title
+// 10k. Missing title (skipped invalid, gap may fill)
   const missingTitle = JSON.stringify({
     chapters: [
       { summary: 'No title.', startMs: 0, endMs: 10000 },
@@ -335,14 +386,16 @@ async function check() {
     ],
   })
   const parsedMissingTitle = parseChaptersModelOutput(missingTitle, sampleTranscript)
-  // Only 2 valid chapters (too few)
-  if (parsedMissingTitle.chapters.length !== 2) {
-    console.error(`   FAIL: Should have 2 valid chapters (skipping missing title), got ${parsedMissingTitle.chapters.length}`)
+  // Title-missing chapter is skipped, leaving 2 valid.
+  // Since first valid starts at 10000ms (> 5000ms gap threshold), gap fill adds "Opening".
+  // Result: 2 valid + 1 gap-fill = 3.
+  if (parsedMissingTitle.chapters.length < 2) {
+    console.error(`   FAIL: Should have at least 2 valid chapters, got ${parsedMissingTitle.chapters.length}`)
     process.exit(1)
   }
-  console.log('   10g. Missing title (skipped invalid): OK')
+  console.log('   10k. Missing title (skipped invalid): OK')
 
-  // 10h. endMs <= startMs rejected
+  // 10l. endMs <= startMs rejected
   const badRange = JSON.stringify({
     chapters: [
       { title: 'Bad range', summary: 'End before start.', startMs: 5000, endMs: 3000 },
@@ -351,14 +404,13 @@ async function check() {
     ],
   })
   const parsedBadRange = parseChaptersModelOutput(badRange, sampleTranscript)
-  // "Bad range" is skipped, leaving 2 valid chapters
   if (parsedBadRange.chapters.length !== 2) {
     console.error(`   FAIL: Should have 2 valid chapters (skipping bad range), got ${parsedBadRange.chapters.length}`)
     process.exit(1)
   }
-  console.log('   10h. endMs <= startMs rejected: OK')
+  console.log('   10l. endMs <= startMs rejected: OK')
 
-  // 10i. Chapters are sorted by startMs
+  // 10m. Chapters are sorted by startMs
   const unsorted = JSON.stringify({
     chapters: [
       { title: 'Part 2', summary: 'Middle.', startMs: 15000, endMs: 30000 },
@@ -379,9 +431,9 @@ async function check() {
     console.error(`   FAIL: Last chapter should be 'Part 3' after sort, got '${parsedUnsorted.chapters[2].title}'`)
     process.exit(1)
   }
-  console.log('   10i. Unsorted chapters are sorted by startMs: OK')
+  console.log('   10m. Unsorted chapters are sorted by startMs: OK')
 
-  // 10j. Gap filling: first chapter doesn't start at 0ms
+  // 10n. Gap filling with proportional threshold
   const gapStart = JSON.stringify({
     chapters: [
       { title: 'Middle', summary: 'The middle.', startMs: 10000, endMs: 30000 },
@@ -390,26 +442,22 @@ async function check() {
     ],
   })
   const parsedGapStart = parseChaptersModelOutput(gapStart, sampleTranscript)
-  // Should auto-fill "Opening" chapter at 0ms -> 5000ms since original first starts at 5000ms and gap > 5s threshold isn't met (only 5s gap from 0)
-  // Actually the check is firstChapterStart > firstStartMs + 5000 = 0 + 5000 = 5000
-  // The first chapter after sort starts at 5000ms which is > 5000 threshold? No: 5000 > 5000 is false.
-  // So no gap fill for 0ms start. Let's adjust the test.
   if (parsedGapStart.chapters.length < 3) {
     console.error(`   FAIL: Expected at least 3 chapters, got ${parsedGapStart.chapters.length}`)
     process.exit(1)
   }
-  console.log('   10j. Gap fill for late start: OK')
+  console.log('   10n. Gap fill for late start: OK')
 
-  // 10k. Parse plain text (no JSON)
+  // 10o. Parse plain text (no JSON)
   const plainText = 'This is just text, no JSON at all.'
   const parsedPlainText = parseChaptersModelOutput(plainText, sampleTranscript)
   if (!parsedPlainText.error) {
     console.error('   FAIL: Should return error for plain text')
     process.exit(1)
   }
-  console.log('   10k. Plain text (no JSON): OK')
+  console.log('   10o. Plain text (no JSON): OK')
 
-  // 10l. JSON in markdown code fence
+  // 10p. JSON in markdown code fence
   const fencedJson = '```json\n' + JSON.stringify({
     chapters: [
       { title: 'Opening', summary: 'The beginning.', startMs: 0, endMs: 5000 },
@@ -426,9 +474,9 @@ async function check() {
     console.error(`   FAIL: Expected 3 chapters from fenced JSON, got ${parsedFenced.chapters.length}`)
     process.exit(1)
   }
-  console.log('   10l. JSON in markdown code fence: OK')
+  console.log('   10p. JSON in markdown code fence: OK')
 
-  // 10m. Prose-wrapped JSON
+  // 10q. Prose-wrapped JSON
   const proseWrapped = 'Here are the chapters:\n' + JSON.stringify({
     chapters: [
       { title: 'Start', summary: 'Getting going.', startMs: 0, endMs: 15000 },
@@ -445,7 +493,38 @@ async function check() {
     console.error(`   FAIL: Expected 3 chapters from prose-wrapped, got ${parsedProse.chapters.length}`)
     process.exit(1)
   }
-  console.log('   10m. Prose before/after JSON: OK')
+  console.log('   10q. Prose before/after JSON: OK')
+
+  // 10r. Two chapters for medium transcript (should be valid)
+  const twoChaptersJson = JSON.stringify({
+    chapters: [
+      { title: 'Part 1', summary: 'The first half.', startMs: 0, endMs: 21000 },
+      { title: 'Part 2', summary: 'The second half.', startMs: 21000, endMs: 42000 },
+    ],
+  })
+  const parsedTwo = parseChaptersModelOutput(twoChaptersJson, sampleTranscript)
+  if (parsedTwo.error && parsedTwo.chapters.length === 0) {
+    console.error(`   FAIL: Should accept 2 chapters for medium transcript. Error: ${parsedTwo.error}`)
+    process.exit(1)
+  }
+  if (parsedTwo.chapters.length !== 2) {
+    console.error(`   FAIL: Expected 2 chapters, got ${parsedTwo.chapters.length}`)
+    process.exit(1)
+  }
+  console.log('   10r. Two chapters for medium transcript: OK')
+
+  // 10s. Zero valid chapters after all are skipped
+  const allInvalidJson = JSON.stringify({
+    chapters: [
+      { title: '', summary: 'No title', startMs: 0, endMs: 10000 },
+    ],
+  })
+  const parsedAllInvalid = parseChaptersModelOutput(allInvalidJson, sampleTranscript)
+  if (parsedAllInvalid.chapters.length !== 0 || !parsedAllInvalid.error) {
+    console.error(`   FAIL: Should have 0 chapters and an error when all are invalid. Got ${parsedAllInvalid.chapters.length} chapters, error: ${parsedAllInvalid.error}`)
+    process.exit(1)
+  }
+  console.log('   10s. All invalid chapters: OK (error + 0 chapters)')
 
   console.log('\n11. Cleaning up...')
   await deleteMediaProject(projectId)
