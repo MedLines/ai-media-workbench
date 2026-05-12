@@ -4,6 +4,12 @@ import { useMemo, useRef, useState } from 'react'
 import type { ExtractedItem, TranscriptSegment } from '@/lib/workbench/types'
 import { formatTime } from '@/lib/workbench/format-time'
 
+const extractedItemTypeLabel: Record<ExtractedItem['type'], string> = {
+  quote: 'Quote',
+  insight: 'Insight',
+  key_moment: 'Key moment',
+}
+
 interface ProjectWorkbenchProps {
   segments: TranscriptSegment[]
   extractedItems: ExtractedItem[]
@@ -127,7 +133,7 @@ export function ProjectWorkbench({
             <div key={item.id} className="border rounded p-3 space-y-1">
               <div className="flex items-center gap-2">
                 <span className="bg-gray-100 text-gray-600 text-xs font-medium px-1.5 py-0.5 rounded">
-                  {item.type}
+                  {extractedItemTypeLabel[item.type]}
                 </span>
                 <span className="text-xs tabular-nums text-gray-400">
                   {formatTime(item.timestamp)}
