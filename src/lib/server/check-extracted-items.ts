@@ -190,7 +190,7 @@ async function check() {
     items: [
       { type: 'quote', title: 'Test quote', content: 'Hello', timestamp: 0, segment_id: 'seg-a' },
       { type: 'insight', title: 'Key insight', content: 'An insight', timestamp: 3500, segment_id: 'seg-b' },
-      { type: 'chapter', title: 'Opening', content: 'Starts with', timestamp: 0, segment_id: 'seg-a' },
+      { type: 'key_moment', title: 'Turning point', content: 'Starts with', timestamp: 0, segment_id: 'seg-a' },
     ],
   })
   const parsedCanonical = parseExtractedItemsModelOutput(canonicalJson, sampleTranscript)
@@ -208,7 +208,7 @@ async function check() {
   const legacyArray = JSON.stringify([
     { type: 'quote', title: 'Test quote', content: 'Hello', timestamp: 0, segment_id: 'seg-a' },
     { type: 'insight', title: 'Key insight', content: 'An insight', timestamp: 3500, segment_id: 'seg-b' },
-    { type: 'chapter', title: 'Opening', content: 'Starts with', timestamp: 0, segment_id: 'seg-a' },
+    { type: 'key_moment', title: 'Turning point', content: 'Starts with', timestamp: 0, segment_id: 'seg-a' },
   ])
   const parsedLegacy = parseExtractedItemsModelOutput(legacyArray, sampleTranscript)
   if (parsedLegacy.error && parsedLegacy.items.length === 0) {
@@ -237,7 +237,7 @@ async function check() {
   // 10d. JSON in markdown code fence
   const fencedJson = '```json\n' + JSON.stringify({
     items: [
-      { type: 'chapter', title: 'Chapter 1', content: 'Opening', timestamp: 0, segment_id: 'seg-a' },
+      { type: 'key_moment', title: 'Key moment 1', content: 'Opening', timestamp: 0, segment_id: 'seg-a' },
       { type: 'quote', title: 'A quote', content: 'Quote here', timestamp: 3500, segment_id: 'seg-b' },
       { type: 'insight', title: 'Main idea', content: 'The idea', timestamp: 8200, segment_id: 'seg-c' },
     ],
@@ -259,7 +259,7 @@ async function check() {
     items: [
       { type: 'quote', title: 'Quote1', content: 'C1', timestamp: 0, segment_id: 'seg-a' },
       { type: 'insight', title: 'Insight1', content: 'C2', timestamp: 3500, segment_id: 'seg-b' },
-      { type: 'chapter', title: 'Ch1', content: 'C3', timestamp: 8200, segment_id: 'seg-c' },
+      { type: 'key_moment', title: 'KM1', content: 'C3', timestamp: 8200, segment_id: 'seg-c' },
     ],
   }) + '\nThat is all.'
   const parsedProse = parseExtractedItemsModelOutput(proseWrapped, sampleTranscript)
@@ -318,7 +318,7 @@ async function check() {
     items: [
       { type: 'quote', title: 'Q1', content: 'C1', timestamp: 0, segment_id: 'seg-a' },
       { type: 'insight', title: 'I1', content: 'C2', timestamp: 3500, segment_id: 'seg-b' },
-      { type: 'chapter', title: 'Ch1', content: 'C3', timestamp: 8200, segment_id: 'seg-c' },
+      { type: 'key_moment', title: 'KM1', content: 'C3', timestamp: 8200, segment_id: 'seg-c' },
       { type: 'quote', title: 'Q2', content: 'C4', timestamp: 0, segment_id: 'seg-a' },
       { type: 'insight', title: 'I2', content: 'C5', timestamp: 3500, segment_id: 'seg-b' },
     ],
@@ -339,17 +339,17 @@ async function check() {
     items: [
       { type: 'quote', content: 'Has content', timestamp: 0, segment_id: 'seg-a' },
       { type: 'insight', title: 'Has title', timestamp: 3500, segment_id: 'seg-b' },
-      { type: 'chapter', title: 'Ch', content: 'OK', timestamp: 8200, segment_id: 'seg-c' },
+      { type: 'key_moment', title: 'KM', content: 'OK', timestamp: 8200, segment_id: 'seg-c' },
     ],
   })
   const parsedMissing = parseExtractedItemsModelOutput(missingFields, sampleTranscript)
-  // Items without title or content are skipped; only chapter survives
+  // Items without title or content are skipped; only key_moment survives
   if (parsedMissing.error && parsedMissing.items.length === 0) {
     console.error(`   FAIL: Should still parse items with missing fields. Error: ${parsedMissing.error}`)
     process.exit(1)
   }
   if (parsedMissing.items.length > 1) {
-    console.error(`   FAIL: Should only have 1 valid item (chapter), got ${parsedMissing.items.length}`)
+    console.error(`   FAIL: Should only have 1 valid item (key_moment), got ${parsedMissing.items.length}`)
     process.exit(1)
   }
   console.log('   10i. Missing fields (skipped invalid items): OK')
@@ -417,7 +417,7 @@ async function check() {
     items: [
       { type: 'quote', title: 'Q', content: 'C', timestamp: 0, segment_id: 'seg-a' },
       { type: 'insight', title: 'I', content: 'I2', timestamp: 3500, segment_id: 'seg-b' },
-      { type: 'chapter', title: 'Ch', content: 'C3', timestamp: 8200, segment_id: 'seg-c' },
+      { type: 'key_moment', title: 'KM', content: 'C3', timestamp: 8200, segment_id: 'seg-c' },
     ],
   }) + '\n```'
   const parsedFencedCanonical = parseExtractedItemsModelOutput(fencedCanonical, sampleTranscript)
@@ -431,12 +431,12 @@ async function check() {
   }
   console.log('   10n. Canonical { items } inside markdown fence: OK')
 
-  // 10o. Type coverage: valid mix quote/insight/chapter passes
+  // 10o. Type coverage: valid mix quote/insight/key_moment passes
   const validMixJson = JSON.stringify({
     items: [
       { type: 'quote', title: 'A quote', content: 'C1', timestamp: 0, segment_id: 'seg-a' },
       { type: 'insight', title: 'An insight', content: 'C2', timestamp: 3500, segment_id: 'seg-b' },
-      { type: 'chapter', title: 'Opening', content: 'C3', timestamp: 8200, segment_id: 'seg-c' },
+      { type: 'key_moment', title: 'A moment', content: 'C3', timestamp: 8200, segment_id: 'seg-c' },
     ],
   })
   const parsedValidMix = parseExtractedItemsModelOutput(validMixJson, sampleTranscript)
@@ -448,7 +448,7 @@ async function check() {
     console.error(`   FAIL: Expected 3 items for valid mix, got ${parsedValidMix.items.length}`)
     process.exit(1)
   }
-  console.log('   10o. Valid type mix (quote/insight/chapter): OK')
+  console.log('   10o. Valid type mix (quote/insight/key_moment): OK')
 
   // 10p. Type coverage: quote/quote/quote fails
   const allQuoteJson = JSON.stringify({
@@ -473,7 +473,7 @@ async function check() {
   }
   console.log('   10p. All-quote mix rejected: OK')
 
-  // 10q. Type coverage: quote/insight/insight fails
+  // 10q. Type coverage: quote/insight/insight fails (missing key_moment)
   const duplicateInsightJson = JSON.stringify({
     items: [
       { type: 'quote', title: 'Q1', content: 'C1', timestamp: 0, segment_id: 'seg-a' },
@@ -486,35 +486,35 @@ async function check() {
     console.error('   FAIL: quote/insight/insight mix should fail type coverage')
     process.exit(1)
   }
-  if (!parsedDupInsight.error.includes('missing') || !parsedDupInsight.error.includes('duplicated')) {
-    console.error(`   FAIL: Error should mention missing chapter and duplicated insight. Got: ${parsedDupInsight.error}`)
+  if (!parsedDupInsight.error.includes('missing') || !parsedDupInsight.error.includes('key_moment')) {
+    console.error(`   FAIL: Error should mention missing key_moment and duplicated insight. Got: ${parsedDupInsight.error}`)
     process.exit(1)
   }
   console.log('   10q. Duplicate insight type rejected: OK')
 
-  // 10r. Type coverage: missing chapter
-  const missingChapterJson = JSON.stringify({
+  // 10r. Type coverage: missing key_moment
+  const missingKeyMomentJson = JSON.stringify({
     items: [
       { type: 'quote', title: 'Q1', content: 'C1', timestamp: 0, segment_id: 'seg-a' },
       { type: 'insight', title: 'I1', content: 'C2', timestamp: 3500, segment_id: 'seg-b' },
     ],
   })
-  const parsedMissingChapter = parseExtractedItemsModelOutput(missingChapterJson, sampleTranscript)
-  if (!parsedMissingChapter.error) {
-    console.error('   FAIL: Missing chapter should fail type coverage')
+  const parsedMissingKeyMoment = parseExtractedItemsModelOutput(missingKeyMomentJson, sampleTranscript)
+  if (!parsedMissingKeyMoment.error) {
+    console.error('   FAIL: Missing key_moment should fail type coverage')
     process.exit(1)
   }
-  if (!parsedMissingChapter.error.includes('missing') || !parsedMissingChapter.error.includes('chapter')) {
-    console.error(`   FAIL: Error should mention missing chapter. Got: ${parsedMissingChapter.error}`)
+  if (!parsedMissingKeyMoment.error.includes('missing') || !parsedMissingKeyMoment.error.includes('key_moment')) {
+    console.error(`   FAIL: Error should mention missing key_moment. Got: ${parsedMissingKeyMoment.error}`)
     process.exit(1)
   }
-  console.log('   10r. Missing chapter rejected: OK')
+  console.log('   10r. Missing key_moment rejected: OK')
 
   // 10s. Type coverage: missing quote
   const missingQuoteJson = JSON.stringify({
     items: [
       { type: 'insight', title: 'I1', content: 'C1', timestamp: 0, segment_id: 'seg-a' },
-      { type: 'chapter', title: 'Ch1', content: 'C2', timestamp: 3500, segment_id: 'seg-b' },
+      { type: 'key_moment', title: 'KM1', content: 'C2', timestamp: 3500, segment_id: 'seg-b' },
     ],
   })
   const parsedMissingQuote = parseExtractedItemsModelOutput(missingQuoteJson, sampleTranscript)
@@ -532,7 +532,7 @@ async function check() {
   const missingInsightJson = JSON.stringify({
     items: [
       { type: 'quote', title: 'Q1', content: 'C1', timestamp: 0, segment_id: 'seg-a' },
-      { type: 'chapter', title: 'Ch1', content: 'C2', timestamp: 3500, segment_id: 'seg-b' },
+      { type: 'key_moment', title: 'KM1', content: 'C2', timestamp: 3500, segment_id: 'seg-b' },
     ],
   })
   const parsedMissingInsight = parseExtractedItemsModelOutput(missingInsightJson, sampleTranscript)

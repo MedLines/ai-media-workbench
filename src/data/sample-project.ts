@@ -490,7 +490,7 @@ const extractedItems: ExtractedItem[] = [
   },
   {
     id: 'item-03',
-    type: 'chapter',
+    type: 'key_moment',
     title: 'Can Machines Be Creative?',
     content:
       "Creativity is not a single capability but a bundle. Machines can produce novelty but lack intention, emotional resonance, and cultural context. The Christie's AI portrait was creative in its training data and curation, not in the model itself.",
@@ -515,7 +515,7 @@ const extractedItems: ExtractedItem[] = [
   },
   {
     id: 'item-04',
-    type: 'chapter',
+    type: 'key_moment',
     title: 'The Collaboration Model',
     content:
       'The best AI-assisted workflows treat the AI as a creative sparring partner. Like jazz improvisation, the human prompts, the AI surprises, and the human shapes the surprise with intention. The danger is frictionless creation producing volume without deliberation.',
@@ -540,7 +540,7 @@ const extractedItems: ExtractedItem[] = [
   },
   {
     id: 'item-05',
-    type: 'chapter',
+    type: 'key_moment',
     title: 'Risks and Concerns',
     content:
       'Three core risks: attribution gaps where original creators receive no credit, economic displacement of working creatives, and a flood of technically proficient but emotionally hollow content.',

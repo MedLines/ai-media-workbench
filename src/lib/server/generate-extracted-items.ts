@@ -20,7 +20,7 @@ type GenerateResult = GenerateExtractedItemsResult | GenerateExtractedItemsError
 const ANALYSIS_MAX_TOKENS = parseInt(process.env.ANALYSIS_MAX_TOKENS ?? '2048', 10)
 const MAX_TOKENS_CAP = 6144
 
-const VALID_TYPES = new Set<string>(['quote', 'insight', 'chapter'])
+const VALID_TYPES = new Set<string>(['quote', 'insight', 'key_moment'])
 const EXPECTED_ITEM_COUNT = 3
 
 type TranscriptSeg = { id: string; startMs: number; endMs: number; text: string; speaker?: string }
@@ -36,7 +36,7 @@ CRITICAL RULES:
 - Do NOT return a bare array. Do NOT return a single item object.
 /no_think`
 
-const JSON_EXAMPLE = `{"items":[{"type":"quote","title":"Memorable statement","content":"The speaker said X.","timestamp":3500,"segment_id":"seg-02"},{"type":"insight","title":"Key takeaway","content":"The main idea is Y.","timestamp":8200,"segment_id":"seg-03"},{"type":"chapter","title":"Opening","content":"The episode begins with Z.","timestamp":0,"segment_id":"seg-01"}]}`
+const JSON_EXAMPLE = `{"items":[{"type":"quote","title":"Memorable statement","content":"The speaker said X.","timestamp":3500,"segment_id":"seg-02"},{"type":"insight","title":"Key takeaway","content":"The main idea is Y.","timestamp":8200,"segment_id":"seg-03"},{"type":"key_moment","title":"Turning point","content":"The conversation shifted when Z was mentioned.","timestamp":0,"segment_id":"seg-01"}]}`
 
 function buildLlamaPrompt(transcript: TranscriptSeg[]): string {
   const transcriptText = transcript
@@ -51,7 +51,7 @@ ${JSON_EXAMPLE}
 
 Rules:
 - Return an object with an "items" array containing exactly 3 items.
-- Item types: one "quote", one "insight", one "chapter".
+- Item types: one "quote", one "insight", one "key_moment".
 - Each item must have: type, title, content, timestamp (ms), segment_id.
 - segment_id must be one of the ids from the transcript below. Do NOT invent ids.
 - timestamp must be a number in milliseconds from the relevant segment.
@@ -73,7 +73,7 @@ function buildRepairPrompt(transcript: TranscriptSeg[]): string {
 Return ONLY this shape:
 ${JSON_EXAMPLE}
 
-Now extract exactly 3 items from the transcript. One "quote", one "insight", one "chapter". Use only segment ids from the transcript. /no_think
+Now extract exactly 3 items from the transcript. One "quote", one "insight", one "key_moment". Use only segment ids from the transcript. /no_think
 
 Transcript:
 ${transcriptText}`
@@ -89,7 +89,7 @@ function buildReasoningRetryPrompt(transcript: TranscriptSeg[]): string {
 
 Return ONLY a JSON object with an "items" array of 3 extracted items from this transcript. No thinking. No explanation. /no_think
 
-Item types: one "quote", one "insight", one "chapter".
+Item types: one "quote", one "insight", one "key_moment".
 Fields: type, title, content, timestamp (ms), segment_id (must match a transcript id below).
 
 JSON object with "items" array:
@@ -278,7 +278,7 @@ function parseExtractedItemsModelOutput(
     const parts: string[] = []
     if (missingTypes.length > 0) parts.push(`missing: ${missingTypes.join(', ')}`)
     if (duplicatedTypes.length > 0) parts.push(`duplicated: ${duplicatedTypes.join(', ')}`)
-    return { items, error: `Expected exactly one of each type (quote, insight, chapter). ${parts.join('; ')}.`, retryReason: 'wrong_count' }
+    return { items, error: `Expected exactly one of each type (quote, insight, key_moment). ${parts.join('; ')}.`, retryReason: 'wrong_count' }
   }
 
   if (items.length < EXPECTED_ITEM_COUNT) {
@@ -327,10 +327,10 @@ function buildMockItems(
     },
   }
 
-  const chapterItem: ReplaceExtractedItemInput = {
-    type: 'chapter',
-    title: 'Opening',
-    content: `The episode begins with: ${first.text.substring(0, 60)}${first.text.length > 60 ? '...' : ''}`,
+  const keyMomentItem: ReplaceExtractedItemInput = {
+    type: 'key_moment',
+    title: 'Turning point',
+    content: `The conversation shifts at this point: ${first.text.substring(0, 60)}${first.text.length > 60 ? '...' : ''}`,
     timestamp: first.startMs,
     citations: {
       ranges: [{
@@ -342,7 +342,7 @@ function buildMockItems(
   }
 
   return transcript.length >= 3
-    ? [quoteItem, insightItem, chapterItem]
+    ? [quoteItem, insightItem, keyMomentItem]
     : transcript.length >= 2
       ? [quoteItem, insightItem]
       : [quoteItem]

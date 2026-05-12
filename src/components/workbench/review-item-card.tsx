@@ -11,8 +11,8 @@ interface ReviewItemCardProps {
 
 const typeLabel: Record<ExtractedItem['type'], string> = {
   quote: 'Quote',
-  chapter: 'Chapter',
   insight: 'Insight',
+  key_moment: 'Key moment',
 }
 
 const statusStyles: Record<ReviewStatus, string> = {

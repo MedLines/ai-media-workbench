@@ -31,8 +31,8 @@ export async function replaceProjectExtractedItems(
     if (!item.content || typeof item.content !== 'string') {
       throw new Error(`Item at index ${i}: content must be a non-empty string`)
     }
-    if (!['quote', 'chapter', 'insight'].includes(item.type)) {
-      throw new Error(`Item at index ${i}: type must be "quote", "chapter", or "insight"`)
+    if (!['quote', 'insight', 'key_moment'].includes(item.type)) {
+      throw new Error(`Item at index ${i}: type must be "quote", "insight", or "key_moment"`)
     }
     if (typeof item.timestamp !== 'number') {
       throw new Error(`Item at index ${i}: timestamp must be a number`)

@@ -67,7 +67,7 @@ export type QaMessage = UserQaMessage | AssistantQaMessage
 
 export type ReviewStatus = 'pending' | 'useful' | 'hidden'
 
-export type ExtractedItemType = 'quote' | 'chapter' | 'insight'
+export type ExtractedItemType = 'quote' | 'insight' | 'key_moment'
 
 export interface ExtractedItem {
   id: string

@@ -58,7 +58,7 @@ export const extractedItems = sqliteTable('extracted_items', {
   projectId: text('project_id')
     .notNull()
     .references(() => mediaProjects.id, { onDelete: 'cascade' }),
-  type: text('type', { enum: ['quote', 'chapter', 'insight'] }).notNull(),
+  type: text('type', { enum: ['quote', 'insight', 'key_moment'] }).notNull(),
   title: text('title').notNull(),
   content: text('content').notNull(),
   timestamp: integer('timestamp').notNull(),
