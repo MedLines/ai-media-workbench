@@ -1,36 +1,33 @@
 'use client'
 
 import { useState, useTransition } from 'react'
-import type { SourceRange } from '@/lib/workbench/types'
+import { useRouter } from 'next/navigation'
+import type { QaMessage } from '@/lib/workbench/types'
 import { formatTime } from '@/lib/workbench/format-time'
 import { askProjectQuestionAction } from './actions'
 
 interface AskQuestionPanelProps {
   projectId: string
+  qaMessages: QaMessage[]
   onCitationClick: (startMs: number, segmentId: string) => void
 }
 
-interface AnswerResult {
-  answer: string
-  citations: SourceRange[]
-}
-
-export function AskQuestionPanel({ projectId, onCitationClick }: AskQuestionPanelProps) {
+export function AskQuestionPanel({ projectId, qaMessages, onCitationClick }: AskQuestionPanelProps) {
   const [question, setQuestion] = useState('')
-  const [answerResult, setAnswerResult] = useState<AnswerResult | null>(null)
   const [isPending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
+  const router = useRouter()
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     const trimmed = question.trim()
     if (!trimmed) return
     setError(null)
-    setAnswerResult(null)
     startTransition(async () => {
       const result = await askProjectQuestionAction(projectId, trimmed)
       if (result.success) {
-        setAnswerResult({ answer: result.answer, citations: result.citations })
+        setQuestion('')
+        router.refresh()
       } else {
         setError(result.error)
       }
@@ -40,6 +37,46 @@ export function AskQuestionPanel({ projectId, onCitationClick }: AskQuestionPane
   return (
     <div className="border rounded p-4 space-y-3">
       <h2 className="text-sm font-medium">Ask a question</h2>
+
+      {qaMessages.length > 0 && (
+        <div className="space-y-3">
+          {qaMessages.map((msg) => {
+            if (msg.role === 'user') {
+              return (
+                <div key={msg.id} className="text-sm text-gray-800 pl-3 border-l-2 border-gray-300">
+                  {msg.content}
+                </div>
+              )
+            }
+
+            const content = msg.content
+            const text = typeof content === 'string' ? content : content.text
+            const citations = typeof content === 'string' ? { ranges: [] } : content.citations
+
+            return (
+              <div key={msg.id} className="text-sm space-y-1">
+                <p>{text}</p>
+                {citations.ranges.length > 0 && (
+                  <div className="flex flex-wrap gap-1">
+                    {citations.ranges.map((range, i) => (
+                      <button
+                        key={`${range.segmentId}-${i}`}
+                        type="button"
+                        onClick={() => onCitationClick(range.startMs, range.segmentId)}
+                        className="text-xs bg-blue-50 text-blue-600 px-1.5 py-0.5 rounded hover:bg-blue-100 cursor-pointer"
+                        aria-label={`Seek to ${formatTime(range.startMs)} – ${formatTime(range.endMs)}`}
+                      >
+                        {formatTime(range.startMs)} – {formatTime(range.endMs)}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      )}
+
       <form onSubmit={handleSubmit} className="flex gap-2">
         <input
           type="text"
@@ -60,27 +97,6 @@ export function AskQuestionPanel({ projectId, onCitationClick }: AskQuestionPane
 
       {error && (
         <p className="text-red-600 text-sm">{error}</p>
-      )}
-
-      {answerResult && (
-        <div className="space-y-2">
-          <p className="text-sm">{answerResult.answer}</p>
-          {answerResult.citations.length > 0 && (
-            <div className="flex flex-wrap gap-1">
-              {answerResult.citations.map((cit, i) => (
-                <button
-                  key={`${cit.segmentId}-${i}`}
-                  type="button"
-                  onClick={() => onCitationClick(cit.startMs, cit.segmentId)}
-                  className="text-xs bg-blue-50 text-blue-600 px-1.5 py-0.5 rounded hover:bg-blue-100 cursor-pointer"
-                  aria-label={`Seek to ${formatTime(cit.startMs)} – ${formatTime(cit.endMs)}`}
-                >
-                  {formatTime(cit.startMs)} – {formatTime(cit.endMs)}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
       )}
     </div>
   )

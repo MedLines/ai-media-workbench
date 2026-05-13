@@ -7,6 +7,7 @@ import { deleteLocalMediaProject } from '@/lib/server/delete-local-media-project
 import { generateExtractedItems } from '@/lib/server/generate-extracted-items'
 import { generateChapters } from '@/lib/server/generate-chapters'
 import { answerProjectQuestion } from '@/lib/server/answer-project-question'
+import { appendProjectQaExchange } from '@/db/queries/update-qa-messages'
 
 export interface StartProcessingSuccess {
   success: true
@@ -120,6 +121,14 @@ export async function askProjectQuestionAction(
     if (!result.success) {
       return { success: false, error: result.error }
     }
+
+    await appendProjectQaExchange(projectId, {
+      question,
+      answer: result.result.answer,
+      citations: result.result.citations,
+    })
+
+    revalidatePath(`/projects/${projectId}`)
 
     return {
       success: true,

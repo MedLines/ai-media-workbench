@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useRef, useState } from 'react'
-import type { Chapter, ExtractedItem, TranscriptSegment } from '@/lib/workbench/types'
+import type { Chapter, ExtractedItem, QaMessage, TranscriptSegment } from '@/lib/workbench/types'
 import { formatTime } from '@/lib/workbench/format-time'
 import { AskQuestionPanel } from './ask-question-panel'
 
@@ -16,6 +16,7 @@ interface ProjectWorkbenchProps {
   segments: TranscriptSegment[]
   extractedItems: ExtractedItem[]
   chapters: Chapter[]
+  qaMessages: QaMessage[]
   mediaSrc: string
 }
 
@@ -24,6 +25,7 @@ export function ProjectWorkbench({
   segments,
   extractedItems,
   chapters,
+  qaMessages,
   mediaSrc,
 }: ProjectWorkbenchProps) {
   const audioRef = useRef<HTMLAudioElement>(null)
@@ -134,6 +136,7 @@ export function ProjectWorkbench({
       {segments.length > 0 && (
         <AskQuestionPanel
           projectId={projectId}
+          qaMessages={qaMessages}
           onCitationClick={handleCitationClick}
         />
       )}

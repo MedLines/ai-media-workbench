@@ -47,6 +47,7 @@ export default async function ProjectDetailPage({
               segments={project.transcript}
               extractedItems={project.extractedItems}
               chapters={project.chapters}
+              qaMessages={project.qaMessages}
               mediaSrc={`/projects/${project.id}/media`}
             />
           ) : (
