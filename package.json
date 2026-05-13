@@ -21,7 +21,8 @@
     "extracted-items:check": "tsx src/lib/server/check-extracted-items.ts",
     "chapters:check": "tsx src/lib/server/check-chapters.ts",
     "project-qa:check": "tsx src/lib/server/check-project-qa.ts",
-    "qa-history:check": "tsx src/lib/server/check-qa-history.ts"
+    "qa-history:check": "tsx src/lib/server/check-qa-history.ts",
+    "qa-clear:check": "tsx src/lib/server/check-clear-qa-history.ts"
   },
   "dependencies": {
     "better-sqlite3": "^12.9.0",

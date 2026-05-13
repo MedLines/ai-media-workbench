@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import type { QaMessage } from '@/lib/workbench/types'
 import { formatTime } from '@/lib/workbench/format-time'
 import { askProjectQuestionAction } from './actions'
+import { ClearQaHistoryButton } from './clear-qa-history-button'
 
 interface AskQuestionPanelProps {
   projectId: string
@@ -40,6 +41,10 @@ export function AskQuestionPanel({ projectId, qaMessages, onCitationClick }: Ask
 
       {qaMessages.length > 0 && (
         <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-xs text-gray-500">{qaMessages.length} message{qaMessages.length !== 1 ? 's' : ''}</span>
+            <ClearQaHistoryButton projectId={projectId} />
+          </div>
           {qaMessages.map((msg) => {
             if (msg.role === 'user') {
               return (

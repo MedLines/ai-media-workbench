@@ -8,6 +8,7 @@ import { generateExtractedItems } from '@/lib/server/generate-extracted-items'
 import { generateChapters } from '@/lib/server/generate-chapters'
 import { answerProjectQuestion } from '@/lib/server/answer-project-question'
 import { appendProjectQaExchange } from '@/db/queries/update-qa-messages'
+import { clearProjectQaHistory } from '@/db/queries/clear-qa-messages'
 
 export interface StartProcessingSuccess {
   success: true
@@ -137,6 +138,31 @@ export async function askProjectQuestionAction(
     }
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Failed to answer question.'
+    return { success: false, error: message }
+  }
+}
+
+export interface ClearQaHistorySuccess {
+  success: true
+  deletedCount: number
+}
+
+export interface ClearQaHistoryError {
+  success: false
+  error: string
+}
+
+export type ClearQaHistoryResult = ClearQaHistorySuccess | ClearQaHistoryError
+
+export async function clearQaHistoryAction(projectId: string): Promise<ClearQaHistoryResult> {
+  try {
+    const result = await clearProjectQaHistory(projectId)
+
+    revalidatePath(`/projects/${projectId}`)
+
+    return { success: true, deletedCount: result.deletedCount }
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Failed to clear Q&A history.'
     return { success: false, error: message }
   }
 }
