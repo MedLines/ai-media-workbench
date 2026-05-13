@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { getMediaProjectById } from '@/db/queries/get-media-project'
+import { detectMediaKind } from '@/lib/workbench/detect-media-kind'
 
 const execFileAsync = promisify(execFile)
 
@@ -78,11 +79,15 @@ export async function exportMediaClip(input: ExportClipInput): Promise<ExportCli
     return { success: false, error: 'Media file not found on disk' }
   }
 
+  const mediaKind = detectMediaKind(project.audioUrl)
+  const isVideo = mediaKind === 'video'
+
   const startSec = (startMs / 1000).toFixed(3)
   const durationSec = ((endMs - startMs) / 1000).toFixed(3)
 
   const baseName = sanitizeForFilename(project.title) || 'clip'
-  const fileName = `${baseName}-${formatClipTime(startMs)}-${formatClipTime(endMs)}.mp3`
+  const ext = isVideo ? 'mp4' : 'mp3'
+  const fileName = `${baseName}-${formatClipTime(startMs)}-${formatClipTime(endMs)}.${ext}`
   fs.mkdirSync(CLIPS_DIR, { recursive: true })
   const outputPath = path.join(CLIPS_DIR, fileName)
   const resolvedOutput = path.resolve(outputPath)
@@ -91,18 +96,12 @@ export async function exportMediaClip(input: ExportClipInput): Promise<ExportCli
   }
 
   const ffmpeg = getFfmpegCommand()
+  const ffmpegArgs = isVideo
+    ? ['-y', '-ss', startSec, '-i', resolvedSource, '-t', durationSec, '-c:v', 'libx264', '-c:a', 'aac', '-movflags', '+faststart', resolvedOutput]
+    : ['-y', '-ss', startSec, '-i', resolvedSource, '-t', durationSec, '-vn', '-acodec', 'libmp3lame', '-q:a', '5', resolvedOutput]
 
   try {
-    await execFileAsync(ffmpeg, [
-      '-y',
-      '-ss', startSec,
-      '-i', resolvedSource,
-      '-t', durationSec,
-      '-vn',
-      '-acodec', 'libmp3lame',
-      '-q:a', '5',
-      resolvedOutput,
-    ], { timeout: 120_000 })
+    await execFileAsync(ffmpeg, ffmpegArgs, { timeout: 120_000 })
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
     if (message.includes('ENOENT') || message.includes('not found') || message.includes('spawn')) {
@@ -119,7 +118,7 @@ export async function exportMediaClip(input: ExportClipInput): Promise<ExportCli
     success: true,
     filePath: resolvedOutput,
     fileName,
-    contentType: 'audio/mpeg',
+    contentType: isVideo ? 'video/mp4' : 'audio/mpeg',
   }
 }
 
