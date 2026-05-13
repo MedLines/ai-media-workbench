@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Chapter, ExtractedItem, QaMessage, TranscriptSegment } from '@/lib/workbench/types'
 import { formatTime } from '@/lib/workbench/format-time'
 import { AskQuestionPanel } from './ask-question-panel'
@@ -9,6 +9,12 @@ const extractedItemTypeLabel: Record<ExtractedItem['type'], string> = {
   quote: 'Quote',
   insight: 'Insight',
   key_moment: 'Key moment',
+}
+
+interface ActiveRange {
+  startMs: number
+  endMs: number
+  segmentId: string | null
 }
 
 function highlightMatches(text: string, query: string): React.ReactNode {
@@ -59,6 +65,7 @@ export function ProjectWorkbench({
   const [highlightedSegmentId, setHighlightedSegmentId] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [activeMatchIndex, setActiveMatchIndex] = useState(0)
+  const [activeRange, setActiveRange] = useState<ActiveRange | null>(null)
 
   const normalizedQuery = searchQuery.trim().toLowerCase()
 
@@ -93,24 +100,54 @@ export function ProjectWorkbench({
     el?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
   }, [activeSegmentId])
 
-  function seekTo(startMs: number) {
+  const playRange = useCallback((startMs: number, endMs: number, segmentId: string | null) => {
     const audio = audioRef.current
     if (!audio) return
-    audio.currentTime = startMs / 1000
-    if (audio.paused) {
-      audio.play().catch(() => {})
+    if (endMs <= startMs) {
+      audio.currentTime = startMs / 1000
+      if (audio.paused) audio.play().catch(() => {})
+      return
     }
-  }
+    setActiveRange({ startMs, endMs, segmentId })
+    audio.currentTime = startMs / 1000
+    if (audio.paused) audio.play().catch(() => {})
+    if (segmentId) {
+      setHighlightedSegmentId(segmentId)
+      setSelectedId(null)
+    }
+  }, [])
+
+  const handleTimeUpdate = useCallback(() => {
+    const audio = audioRef.current
+    if (!audio || !activeRange) return
+    if (audio.currentTime >= activeRange.endMs / 1000) {
+      audio.pause()
+      setActiveRange(null)
+    }
+  }, [activeRange])
+
+  useEffect(() => {
+    const audio = audioRef.current
+    if (!audio) return
+    audio.addEventListener('timeupdate', handleTimeUpdate)
+    return () => {
+      audio.removeEventListener('timeupdate', handleTimeUpdate)
+    }
+  }, [handleTimeUpdate])
 
   function handleSegmentClick(seg: TranscriptSegment) {
-    seekTo(seg.startMs)
+    playRange(seg.startMs, seg.endMs, seg.id)
     setSelectedId(seg.id)
     setHighlightedSegmentId(null)
   }
 
-  function handleCitationClick(startMs: number, segmentId: string) {
-    seekTo(startMs)
-    setHighlightedSegmentId(segmentId)
+  function handleCitationClick(startMs: number, endMs: number, segmentId: string) {
+    playRange(startMs, endMs, segmentId)
+  }
+
+  function handleChapterClick(ch: Chapter) {
+    playRange(ch.startMs, ch.endMs, null)
+    setHighlightedSegmentId(null)
     setSelectedId(null)
   }
 
@@ -183,6 +220,7 @@ export function ProjectWorkbench({
             const isActiveMatch = activeSegmentId === seg.id
             const isSelected = selectedId === seg.id
             const isHighlighted = highlightedSegmentId === seg.id
+            const isPlaying = activeRange?.segmentId === seg.id
             return (
               <li
                 key={seg.id}
@@ -196,11 +234,13 @@ export function ProjectWorkbench({
                     ? 'bg-blue-50 outline outline-1 outline-blue-300'
                     : isHighlighted
                       ? 'bg-yellow-50 outline outline-1 outline-yellow-300'
-                      : isActiveMatch
-                        ? 'bg-yellow-50 outline outline-1 outline-yellow-400'
-                        : isMatch
-                          ? 'hover:bg-gray-50'
-                          : 'opacity-50 hover:bg-gray-50'
+                      : isPlaying
+                        ? 'bg-green-50 outline outline-1 outline-green-400'
+                        : isActiveMatch
+                          ? 'bg-yellow-50 outline outline-1 outline-yellow-400'
+                          : isMatch
+                            ? 'hover:bg-gray-50'
+                            : 'opacity-50 hover:bg-gray-50'
                 }`}
               >
                 <span className="tabular-nums shrink-0 text-gray-400">
@@ -249,9 +289,9 @@ export function ProjectWorkbench({
                     <button
                       key={`${range.segmentId}-${rangeIndex}`}
                       type="button"
-                      onClick={() => handleCitationClick(range.startMs, range.segmentId)}
+                      onClick={() => handleCitationClick(range.startMs, range.endMs, range.segmentId)}
                       className="text-xs bg-blue-50 text-blue-600 px-1.5 py-0.5 rounded hover:bg-blue-100 cursor-pointer"
-                      aria-label={`Seek to ${formatTime(range.startMs)} – ${formatTime(range.endMs)}`}
+                      aria-label={`Play ${formatTime(range.startMs)} – ${formatTime(range.endMs)}`}
                     >
                       {formatTime(range.startMs)} – {formatTime(range.endMs)}
                     </button>
@@ -271,11 +311,7 @@ export function ProjectWorkbench({
               <li
                 key={ch.id}
                 className="border rounded p-3 space-y-1 cursor-pointer hover:bg-gray-50"
-                onClick={() => {
-                  seekTo(ch.startMs)
-                  setHighlightedSegmentId(null)
-                  setSelectedId(null)
-                }}
+                onClick={() => handleChapterClick(ch)}
               >
                 <div className="flex items-center gap-2">
                   <span className="text-xs tabular-nums text-gray-400">

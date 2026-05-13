@@ -10,7 +10,7 @@ import { ClearQaHistoryButton } from './clear-qa-history-button'
 interface AskQuestionPanelProps {
   projectId: string
   qaMessages: QaMessage[]
-  onCitationClick: (startMs: number, segmentId: string) => void
+  onCitationClick: (startMs: number, endMs: number, segmentId: string) => void
 }
 
 export function AskQuestionPanel({ projectId, qaMessages, onCitationClick }: AskQuestionPanelProps) {
@@ -67,9 +67,9 @@ export function AskQuestionPanel({ projectId, qaMessages, onCitationClick }: Ask
                       <button
                         key={`${range.segmentId}-${i}`}
                         type="button"
-                        onClick={() => onCitationClick(range.startMs, range.segmentId)}
-                        className="text-xs bg-blue-50 text-blue-600 px-1.5 py-0.5 rounded hover:bg-blue-100 cursor-pointer"
-                        aria-label={`Seek to ${formatTime(range.startMs)} – ${formatTime(range.endMs)}`}
+onClick={() => onCitationClick(range.startMs, range.endMs, range.segmentId)}
+                      className="text-xs bg-blue-50 text-blue-600 px-1.5 py-0.5 rounded hover:bg-blue-100 cursor-pointer"
+                      aria-label={`Play ${formatTime(range.startMs)} – ${formatTime(range.endMs)}`}
                       >
                         {formatTime(range.startMs)} – {formatTime(range.endMs)}
                       </button>
