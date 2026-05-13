@@ -3,9 +3,8 @@
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { startProjectProcessingJob } from '@/lib/server/local-job-runner'
+import { startContentJob } from '@/lib/server/content-job-runner'
 import { deleteLocalMediaProject } from '@/lib/server/delete-local-media-project'
-import { generateExtractedItems } from '@/lib/server/generate-extracted-items'
-import { generateChapters } from '@/lib/server/generate-chapters'
 import { answerProjectQuestion } from '@/lib/server/answer-project-question'
 import { appendProjectQaExchange } from '@/db/queries/update-qa-messages'
 import { clearProjectQaHistory } from '@/db/queries/clear-qa-messages'
@@ -41,54 +40,28 @@ export async function deleteProjectAction(projectId: string): Promise<void> {
   redirect('/projects')
 }
 
-export interface GenerateItemsSuccess {
-  success: true
-  count: number
-}
-
-export interface GenerateItemsError {
-  success: false
-  error: string
-}
-
-export type GenerateItemsResult = GenerateItemsSuccess | GenerateItemsError
+export type GenerateItemsResult =
+  | { success: true; status: 'started' | 'already_running' }
+  | { success: false; error: string }
 
 export async function generateExtractedItemsAction(projectId: string): Promise<GenerateItemsResult> {
-  try {
-    const result = await generateExtractedItems(projectId)
+  const result = startContentJob(projectId, 'extracted-items')
 
-    revalidatePath(`/projects/${projectId}`)
+  revalidatePath(`/projects/${projectId}`)
 
-    return result
-  } catch (err) {
-    const message = err instanceof Error ? err.message : 'Failed to generate extracted items.'
-    return { success: false, error: message }
-  }
+  return result
 }
 
-export interface GenerateChaptersSuccess {
-  success: true
-  count: number
-}
-
-export interface GenerateChaptersError {
-  success: false
-  error: string
-}
-
-export type GenerateChaptersResult = GenerateChaptersSuccess | GenerateChaptersError
+export type GenerateChaptersResult =
+  | { success: true; status: 'started' | 'already_running' }
+  | { success: false; error: string }
 
 export async function generateChaptersAction(projectId: string): Promise<GenerateChaptersResult> {
-  try {
-    const result = await generateChapters(projectId)
+  const result = startContentJob(projectId, 'chapters')
 
-    revalidatePath(`/projects/${projectId}`)
+  revalidatePath(`/projects/${projectId}`)
 
-    return result
-  } catch (err) {
-    const message = err instanceof Error ? err.message : 'Failed to generate chapters.'
-    return { success: false, error: message }
-  }
+  return result
 }
 
 export interface AskProjectQuestionSuccess {

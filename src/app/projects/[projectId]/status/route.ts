@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 import { getProjectStatus } from '@/db/queries/media-projects'
+import { getRunningContentJobs } from '@/lib/server/content-job-runner'
 
 export async function GET(
   _request: NextRequest,
@@ -13,5 +14,8 @@ export async function GET(
     return NextResponse.json({ error: 'Not found' }, { status: 404 })
   }
 
-  return NextResponse.json(status)
+  return NextResponse.json({
+    ...status,
+    runningContentJobs: getRunningContentJobs(projectId),
+  })
 }
