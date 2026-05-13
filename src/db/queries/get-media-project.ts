@@ -102,6 +102,12 @@ export async function getMediaProjectById(projectId: string) {
     endMs: ch.endMs,
   }))
 
+  const updatedAt = project.updatedAt
+  const hasStaleContent =
+    (items.length > 0 && items.some((item) => item.createdAt < updatedAt)) ||
+    (chaptersList.length > 0 && chaptersRows.some((ch) => ch.createdAt < updatedAt)) ||
+    (qaMessagesList.length > 0 && messages.some((msg) => msg.createdAt < updatedAt))
+
   return {
     id: project.id,
     title: project.title,
@@ -116,5 +122,6 @@ export async function getMediaProjectById(projectId: string) {
     extractedItems: extractedItemsList,
     qaMessages: qaMessagesList,
     chapters: chaptersList,
+    hasStaleContent,
   }
 }

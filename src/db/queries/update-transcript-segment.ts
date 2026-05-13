@@ -1,5 +1,5 @@
 import { db } from '@/db/index'
-import { transcriptSegments } from '@/db/schema'
+import { mediaProjects, transcriptSegments } from '@/db/schema'
 import { eq, and } from 'drizzle-orm'
 
 export interface UpdateTranscriptSegmentInput {
@@ -32,6 +32,11 @@ export async function updateTranscriptSegment(
     .update(transcriptSegments)
     .set(setFields)
     .where(and(eq(transcriptSegments.id, segmentId), eq(transcriptSegments.projectId, projectId)))
+
+  await db
+    .update(mediaProjects)
+    .set({ updatedAt: new Date() })
+    .where(eq(mediaProjects.id, projectId))
 
   return { success: true, segmentId }
 }

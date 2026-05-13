@@ -24,7 +24,8 @@
     "qa-history:check": "tsx src/lib/server/check-qa-history.ts",
     "qa-clear:check": "tsx src/lib/server/check-clear-qa-history.ts",
     "clip:check": "tsx src/lib/server/check-clip-export.ts",
-    "segment-update:check": "tsx src/lib/server/check-update-transcript-segment.ts"
+    "segment-update:check": "tsx src/lib/server/check-update-transcript-segment.ts",
+    "stale-content:check": "tsx src/lib/server/check-stale-content.ts"
   },
   "dependencies": {
     "better-sqlite3": "^12.9.0",
