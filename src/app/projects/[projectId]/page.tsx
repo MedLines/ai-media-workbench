@@ -115,21 +115,34 @@ export default async function ProjectDetailPage({
             </div>
           )}
 
-          {project.transcript.length > 0 && (
+          {(project.transcript.length > 0 ||
+            project.chapters.length > 0 ||
+            project.extractedItems.length > 0 ||
+            project.qaMessages.length > 0) && (
             <div className="border rounded p-4 space-y-2">
               <h2 className="text-sm font-medium">Export</h2>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
+                {project.transcript.length > 0 && (
+                  <>
+                    <a
+                      href={`/projects/${project.id}/transcript?format=txt`}
+                      className="text-sm border rounded px-3 py-1.5 text-blue-600 hover:bg-blue-50"
+                    >
+                      Transcript .txt
+                    </a>
+                    <a
+                      href={`/projects/${project.id}/transcript?format=md`}
+                      className="text-sm border rounded px-3 py-1.5 text-blue-600 hover:bg-blue-50"
+                    >
+                      Transcript .md
+                    </a>
+                  </>
+                )}
                 <a
-                  href={`/projects/${project.id}/transcript?format=txt`}
+                  href={`/projects/${project.id}/report`}
                   className="text-sm border rounded px-3 py-1.5 text-blue-600 hover:bg-blue-50"
                 >
-                  .txt
-                </a>
-                <a
-                  href={`/projects/${project.id}/transcript?format=md`}
-                  className="text-sm border rounded px-3 py-1.5 text-blue-600 hover:bg-blue-50"
-                >
-                  .md
+                  Report .md
                 </a>
               </div>
             </div>
