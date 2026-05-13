@@ -13,6 +13,7 @@
     "storage:check": "tsx src/lib/server/check-local-media-storage.ts",
     "project:create-check": "tsx src/lib/server/check-create-local-media-project.ts",
     "job:pipeline-check": "tsx src/lib/server/check-local-job-pipeline.ts",
+    "job:runner-check": "tsx src/lib/server/check-local-job-runner.ts",
     "transcript:check": "tsx src/lib/server/check-transcript-segments.ts",
     "transcription:check": "tsx src/lib/server/transcription/check-local-whisper-provider.ts",
     "project:delete-check": "tsx src/lib/server/check-delete-local-media-project.ts",

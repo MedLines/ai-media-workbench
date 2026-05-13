@@ -1,0 +1,142 @@
+import { startProjectProcessingJob, isProjectProcessing } from '@/lib/server/local-job-runner'
+import { createLocalMediaProject } from './create-local-media-project'
+import { getMediaProjectById } from '@/db/queries/get-media-project'
+import { db } from '@/db/index'
+import { mediaProjects } from '@/db/schema'
+import { eq } from 'drizzle-orm'
+import { deleteProjectMediaDirectory } from './local-media-storage'
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+async function check() {
+  console.log('Testing local job runner\n')
+
+  let projectId: string | undefined
+
+  try {
+    console.log('1. Creating temp local project...')
+    const result = await createLocalMediaProject({
+      title: 'Job Runner Test Project',
+      originalFileName: 'runner-test.mp3',
+      fileData: Buffer.from('fake audio for runner test'),
+    })
+    projectId = result.projectId
+    console.log('   Created:', projectId)
+
+    console.log('\n2. Starting processing job...')
+    const startResult = startProjectProcessingJob(projectId)
+    if (!startResult.success) {
+      console.error('   FAIL: startProjectProcessingJob returned error:', startResult.error)
+      process.exit(1)
+    }
+    console.log('   Job started successfully (returned immediately)')
+
+    console.log('\n3. Verifying duplicate start is rejected...')
+    const dupResult = startProjectProcessingJob(projectId)
+    if (dupResult.success) {
+      console.error('   FAIL: duplicate start should have been rejected')
+      process.exit(1)
+    }
+    console.log('   Duplicate correctly rejected:', dupResult.error)
+
+    console.log('\n4. Verifying isProjectProcessing returns true...')
+    if (!isProjectProcessing(projectId)) {
+      console.error('   FAIL: expected project to be marked as processing')
+      process.exit(1)
+    }
+    console.log('   isProjectProcessing correctly returns true')
+
+    console.log('\n5. Polling until job completes (max 15s)...')
+    let completed = false
+    const maxWaitMs = 15_000
+    const pollIntervalMs = 500
+    const startTime = Date.now()
+
+    while (Date.now() - startTime < maxWaitMs) {
+      await sleep(pollIntervalMs)
+      const project = await getMediaProjectById(projectId)
+      if (!project) {
+        console.error('   FAIL: project disappeared during processing')
+        process.exit(1)
+      }
+      if (project.jobState.status === 'completed') {
+        completed = true
+        break
+      }
+      if (project.jobState.status === 'error') {
+        console.error('   FAIL: job ended with error:', 'error' in project.jobState ? project.jobState.error : 'unknown')
+        process.exit(1)
+      }
+    }
+
+    if (!completed) {
+      console.error('   FAIL: job did not complete within timeout')
+      process.exit(1)
+    }
+    console.log('   Job completed successfully')
+
+    console.log('\n6. Verifying transcript segments exist...')
+    const finishedProject = await getMediaProjectById(projectId)
+    if (!finishedProject) {
+      console.error('   FAIL: project not found after completion')
+      process.exit(1)
+    }
+    if (finishedProject.transcript.length === 0) {
+      console.error('   FAIL: expected transcript segments, got 0')
+      process.exit(1)
+    }
+    console.log('   Transcript count:', finishedProject.transcript.length)
+
+    console.log('\n7. Verifying running map was cleaned up...')
+    await sleep(100)
+    if (isProjectProcessing(projectId)) {
+      console.error('   FAIL: project still marked as processing after completion')
+      process.exit(1)
+    }
+    console.log('   Running map cleaned up correctly')
+
+    console.log('\n8. Verifying a completed project can start processing again...')
+    const restartResult = startProjectProcessingJob(projectId)
+    if (!restartResult.success) {
+      console.error('   FAIL: should be able to restart processing after completion')
+      process.exit(1)
+    }
+    console.log('   Restart accepted')
+
+    console.log('\n9. Waiting for re-process to complete...')
+    let reCompleted = false
+    const reStartTime = Date.now()
+    while (Date.now() - reStartTime < maxWaitMs) {
+      await sleep(pollIntervalMs)
+      const project = await getMediaProjectById(projectId)
+      if (project && project.jobState.status === 'completed') {
+        reCompleted = true
+        break
+      }
+    }
+    if (!reCompleted) {
+      console.error('   FAIL: re-processing did not complete within timeout')
+      process.exit(1)
+    }
+    console.log('   Re-processing completed successfully')
+
+    console.log('\n10. Cleaning up...')
+    await db.delete(mediaProjects).where(eq(mediaProjects.id, projectId))
+    console.log('   Deleted DB row:', projectId)
+    deleteProjectMediaDirectory(projectId)
+    console.log('   Deleted media directory:', projectId)
+
+    console.log('\nAll local job runner checks passed.')
+  } catch (err) {
+    console.error('Job runner check failed:', err)
+    if (projectId) {
+      await db.delete(mediaProjects).where(eq(mediaProjects.id, projectId)).catch(() => {})
+      deleteProjectMediaDirectory(projectId)
+    }
+    process.exit(1)
+  }
+}
+
+check()

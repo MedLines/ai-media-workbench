@@ -49,6 +49,7 @@ export function ProjectProcessingPanel({
         if (!res.ok) return
         const data = await res.json()
         setJobState(data.jobState)
+        setActionError(null)
 
         if (TERMINAL_STATUSES.includes(data.jobState.status)) {
           if (pollingRef.current) {
@@ -91,7 +92,11 @@ export function ProjectProcessingPanel({
     setActionError(null)
     try {
       const result = await startFakeProcessing(projectId)
-      if (!result.success) {
+      if (result.success) {
+        setJobState({ status: 'converting', progress: 20 })
+      } else if (result.error === 'Processing is already running for this project') {
+        setJobState({ status: 'converting', progress: 20 })
+      } else {
         setActionError(result.error)
       }
     } catch (err) {
