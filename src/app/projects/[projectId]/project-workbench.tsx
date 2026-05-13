@@ -1,9 +1,11 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react'
+import { useRouter } from 'next/navigation'
 import type { Chapter, ExtractedItem, QaMessage, TranscriptSegment } from '@/lib/workbench/types'
 import { formatTime } from '@/lib/workbench/format-time'
 import { AskQuestionPanel } from './ask-question-panel'
+import { TranscriptSegmentRow } from './transcript-segment-row'
 
 const extractedItemTypeLabel: Record<ExtractedItem['type'], string> = {
   quote: 'Quote',
@@ -65,25 +67,28 @@ export function ProjectWorkbench({
 }: ProjectWorkbenchProps) {
   const audioRef = useRef<HTMLAudioElement>(null)
   const segmentRefs = useRef<Map<string, HTMLElement>>(new Map())
+  const router = useRouter()
+  const [, startTransition] = useTransition()
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [highlightedSegmentId, setHighlightedSegmentId] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [activeMatchIndex, setActiveMatchIndex] = useState(0)
   const [activeRange, setActiveRange] = useState<ActiveRange | null>(null)
+  const [localSegments, setLocalSegments] = useState(segments)
 
   const normalizedQuery = searchQuery.trim().toLowerCase()
 
   const matchedSegmentIds = useMemo(() => {
     if (!normalizedQuery) return []
     const ids: string[] = []
-    for (const seg of segments) {
+    for (const seg of localSegments) {
       const haystack = `${seg.text} ${seg.speaker ?? ''}`.toLowerCase()
       if (haystack.includes(normalizedQuery)) {
         ids.push(seg.id)
       }
     }
     return ids
-  }, [segments, normalizedQuery])
+  }, [localSegments, normalizedQuery])
 
   const matchSet = useMemo(() => {
     if (!normalizedQuery) return null
@@ -219,55 +224,40 @@ export function ProjectWorkbench({
           )}
         </div>
         <ol className="space-y-1 text-sm">
-          {segments.map((seg) => {
+          {localSegments.map((seg) => {
             const isMatch = matchSet ? matchSet.has(seg.id) : true
             const isActiveMatch = activeSegmentId === seg.id
             const isSelected = selectedId === seg.id
             const isHighlighted = highlightedSegmentId === seg.id
             const isPlaying = activeRange?.segmentId === seg.id
             return (
-              <li
+              <TranscriptSegmentRow
                 key={seg.id}
-                ref={(el) => {
+                seg={seg}
+                projectId={projectId}
+                isMatch={isMatch}
+                isActiveMatch={isActiveMatch}
+                isSelected={isSelected}
+                isHighlighted={isHighlighted}
+                isPlaying={isPlaying}
+                highlightedText={matchSet ? highlightMatches(seg.text, normalizedQuery) : seg.text}
+                highlightedSpeaker={matchSet && seg.speaker ? highlightMatches(seg.speaker, normalizedQuery) : null}
+                onSegmentClick={handleSegmentClick}
+                onSegmentEdited={(segmentId, newText, newSpeaker) => {
+                  setLocalSegments((prev) =>
+                    prev.map((s) =>
+                      s.id === segmentId ? { ...s, text: newText, speaker: newSpeaker } : s,
+                    ),
+                  )
+                  startTransition(() => {
+                    router.refresh()
+                  })
+                }}
+                refCallback={(el) => {
                   if (el) segmentRefs.current.set(seg.id, el)
                   else segmentRefs.current.delete(seg.id)
                 }}
-                onClick={() => handleSegmentClick(seg)}
-                className={`flex gap-2 cursor-pointer rounded px-1 -mx-1 ${
-                  isSelected
-                    ? 'bg-blue-50 outline outline-1 outline-blue-300'
-                    : isHighlighted
-                      ? 'bg-yellow-50 outline outline-1 outline-yellow-300'
-                      : isPlaying
-                        ? 'bg-green-50 outline outline-1 outline-green-400'
-                        : isActiveMatch
-                          ? 'bg-yellow-50 outline outline-1 outline-yellow-400'
-                          : isMatch
-                            ? 'hover:bg-gray-50'
-                            : 'opacity-50 hover:bg-gray-50'
-                }`}
-              >
-                <span className="tabular-nums shrink-0 text-gray-400">
-                  {formatTime(seg.startMs)} – {formatTime(seg.endMs)}
-                </span>
-                <a
-                  href={clipHref(projectId, seg.startMs, seg.endMs)}
-                  download
-                  onClick={(e) => e.stopPropagation()}
-                  className="text-gray-300 hover:text-gray-600 text-xs shrink-0"
-                  aria-label={`Download clip ${formatTime(seg.startMs)} – ${formatTime(seg.endMs)}`}
-                >
-                  ⬇
-                </a>
-                {seg.speaker && (
-                  <span className={`shrink-0 ${isMatch ? 'text-blue-600' : 'text-blue-300'}`}>
-                    {matchSet ? highlightMatches(seg.speaker, normalizedQuery) : seg.speaker}:
-                  </span>
-                )}
-                <span>
-                  {matchSet ? highlightMatches(seg.text, normalizedQuery) : seg.text}
-                </span>
-              </li>
+              />
             )
           })}
         </ol>

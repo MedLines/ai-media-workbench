@@ -1,14 +1,14 @@
-import { exportMediaClip } from '@/lib/server/export-media-clip'
+import { exportMediaClip, type ExportClipOutcome } from '@/lib/server/export-media-clip'
 import { createMediaProject } from '@/db/queries/update-media-project'
 import { replaceProjectTranscriptSegments } from '@/db/queries/update-transcript-segments'
 import { deleteMediaProject } from '@/db/queries/delete-media-project'
 
-function assertError(result: { success: boolean; error?: string }, substring: string, label: string) {
+function assertError(result: ExportClipOutcome, substring: string, label: string) {
   if (result.success) {
     console.error(`   FAIL: ${label} — expected error but got success`)
     process.exit(1)
   }
-  if (!result.error?.includes(substring)) {
+  if (!result.error.includes(substring)) {
     console.error(`   FAIL: ${label} — expected "${substring}" but got "${result.error}"`)
     process.exit(1)
   }
@@ -37,7 +37,7 @@ async function check() {
   console.log('\n4. Testing validation: nonexistent project...')
   const r4 = await exportMediaClip({ projectId: 'proj-nonexistent-99999', startMs: 0, endMs: 5000 })
   assertError(r4, 'not found', 'nonexistent project')
-  console.log(`   Correctly returned error: ${r4.error}`)
+  console.log(`   Correctly returned error: ${(r4 as { success: false; error: string }).error}`)
 
   console.log('\n5. Testing project with no media...')
   await createMediaProject({
@@ -50,7 +50,7 @@ async function check() {
 
   const r5 = await exportMediaClip({ projectId: testProjectId, startMs: 0, endMs: 5000 })
   assertError(r5, 'no media', 'project with no media')
-  console.log(`   Correctly returned error: ${r5.error}`)
+  console.log(`   Correctly returned error: ${(r5 as { success: false; error: string }).error}`)
 
   console.log('\n6. Adding transcript segments (still no media file)...')
   await replaceProjectTranscriptSegments(testProjectId, [
@@ -60,7 +60,7 @@ async function check() {
 
   const r6 = await exportMediaClip({ projectId: testProjectId, startMs: 0, endMs: 5000 })
   assertError(r6, 'no media', 'project with no media after segments')
-  console.log(`   Correctly returned error: ${r6.error}`)
+  console.log(`   Correctly returned error: ${(r6 as { success: false; error: string }).error}`)
 
   console.log('\n7. Testing clip export on demo project (may not have local media)...')
   const r7 = await exportMediaClip({ projectId: 'proj-demo-01', startMs: 0, endMs: 5000 })

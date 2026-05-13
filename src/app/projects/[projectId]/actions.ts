@@ -9,6 +9,7 @@ import { generateChapters } from '@/lib/server/generate-chapters'
 import { answerProjectQuestion } from '@/lib/server/answer-project-question'
 import { appendProjectQaExchange } from '@/db/queries/update-qa-messages'
 import { clearProjectQaHistory } from '@/db/queries/clear-qa-messages'
+import { updateTranscriptSegment } from '@/db/queries/update-transcript-segment'
 
 export interface StartProcessingSuccess {
   success: true
@@ -163,6 +164,36 @@ export async function clearQaHistoryAction(projectId: string): Promise<ClearQaHi
     return { success: true, deletedCount: result.deletedCount }
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Failed to clear Q&A history.'
+    return { success: false, error: message }
+  }
+}
+
+export interface UpdateSegmentSuccess {
+  success: true
+  segmentId: string
+}
+
+export interface UpdateSegmentError {
+  success: false
+  error: string
+}
+
+export type UpdateSegmentResult = UpdateSegmentSuccess | UpdateSegmentError
+
+export async function updateTranscriptSegmentAction(
+  segmentId: string,
+  projectId: string,
+  text: string,
+  speaker?: string | null,
+): Promise<UpdateSegmentResult> {
+  try {
+    const result = await updateTranscriptSegment(segmentId, projectId, { text, speaker })
+
+    revalidatePath(`/projects/${projectId}`)
+
+    return { success: true, segmentId: result.segmentId }
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Failed to update transcript segment.'
     return { success: false, error: message }
   }
 }
