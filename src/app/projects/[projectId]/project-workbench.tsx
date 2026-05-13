@@ -17,6 +17,10 @@ interface ActiveRange {
   segmentId: string | null
 }
 
+function clipHref(projectId: string, startMs: number, endMs: number): string {
+  return `/projects/${projectId}/clip?startMs=${startMs}&endMs=${endMs}`
+}
+
 function highlightMatches(text: string, query: string): React.ReactNode {
   if (!query) return text
   const lowerText = text.toLowerCase()
@@ -246,6 +250,15 @@ export function ProjectWorkbench({
                 <span className="tabular-nums shrink-0 text-gray-400">
                   {formatTime(seg.startMs)} – {formatTime(seg.endMs)}
                 </span>
+                <a
+                  href={clipHref(projectId, seg.startMs, seg.endMs)}
+                  download
+                  onClick={(e) => e.stopPropagation()}
+                  className="text-gray-300 hover:text-gray-600 text-xs shrink-0"
+                  aria-label={`Download clip ${formatTime(seg.startMs)} – ${formatTime(seg.endMs)}`}
+                >
+                  ⬇
+                </a>
                 {seg.speaker && (
                   <span className={`shrink-0 ${isMatch ? 'text-blue-600' : 'text-blue-300'}`}>
                     {matchSet ? highlightMatches(seg.speaker, normalizedQuery) : seg.speaker}:
@@ -286,15 +299,24 @@ export function ProjectWorkbench({
               {item.citations.ranges.length > 0 && (
                 <div className="flex flex-wrap gap-1 mt-1">
                   {item.citations.ranges.map((range, rangeIndex) => (
-                    <button
-                      key={`${range.segmentId}-${rangeIndex}`}
-                      type="button"
-                      onClick={() => handleCitationClick(range.startMs, range.endMs, range.segmentId)}
-                      className="text-xs bg-blue-50 text-blue-600 px-1.5 py-0.5 rounded hover:bg-blue-100 cursor-pointer"
-                      aria-label={`Play ${formatTime(range.startMs)} – ${formatTime(range.endMs)}`}
-                    >
-                      {formatTime(range.startMs)} – {formatTime(range.endMs)}
-                    </button>
+                    <span key={`${range.segmentId}-${rangeIndex}`} className="inline-flex items-center gap-0.5">
+                      <button
+                        type="button"
+                        onClick={() => handleCitationClick(range.startMs, range.endMs, range.segmentId)}
+                        className="text-xs bg-blue-50 text-blue-600 px-1.5 py-0.5 rounded hover:bg-blue-100 cursor-pointer"
+                        aria-label={`Play ${formatTime(range.startMs)} – ${formatTime(range.endMs)}`}
+                      >
+                        {formatTime(range.startMs)} – {formatTime(range.endMs)}
+                      </button>
+                      <a
+                        href={clipHref(projectId, range.startMs, range.endMs)}
+                        download
+                        className="text-gray-300 hover:text-gray-600 text-xs"
+                        aria-label={`Download clip ${formatTime(range.startMs)} – ${formatTime(range.endMs)}`}
+                      >
+                        ⬇
+                      </a>
+                    </span>
                   ))}
                 </div>
               )}
@@ -317,6 +339,15 @@ export function ProjectWorkbench({
                   <span className="text-xs tabular-nums text-gray-400">
                     {formatTime(ch.startMs)} – {formatTime(ch.endMs)}
                   </span>
+                  <a
+                    href={clipHref(projectId, ch.startMs, ch.endMs)}
+                    download
+                    onClick={(e) => e.stopPropagation()}
+                    className="text-gray-300 hover:text-gray-600 text-xs"
+                    aria-label={`Download clip ${formatTime(ch.startMs)} – ${formatTime(ch.endMs)}`}
+                  >
+                    ⬇
+                  </a>
                 </div>
                 <h3 className="text-sm font-medium">{ch.title}</h3>
                 <p className="text-sm text-gray-600">{ch.summary}</p>

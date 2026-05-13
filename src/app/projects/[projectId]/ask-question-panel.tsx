@@ -7,6 +7,10 @@ import { formatTime } from '@/lib/workbench/format-time'
 import { askProjectQuestionAction } from './actions'
 import { ClearQaHistoryButton } from './clear-qa-history-button'
 
+function clipHref(projectId: string, startMs: number, endMs: number): string {
+  return `/projects/${projectId}/clip?startMs=${startMs}&endMs=${endMs}`
+}
+
 interface AskQuestionPanelProps {
   projectId: string
   qaMessages: QaMessage[]
@@ -63,16 +67,25 @@ export function AskQuestionPanel({ projectId, qaMessages, onCitationClick }: Ask
                 <p>{text}</p>
                 {citations.ranges.length > 0 && (
                   <div className="flex flex-wrap gap-1">
-                    {citations.ranges.map((range, i) => (
-                      <button
-                        key={`${range.segmentId}-${i}`}
-                        type="button"
-onClick={() => onCitationClick(range.startMs, range.endMs, range.segmentId)}
-                      className="text-xs bg-blue-50 text-blue-600 px-1.5 py-0.5 rounded hover:bg-blue-100 cursor-pointer"
-                      aria-label={`Play ${formatTime(range.startMs)} – ${formatTime(range.endMs)}`}
-                      >
-                        {formatTime(range.startMs)} – {formatTime(range.endMs)}
-                      </button>
+{citations.ranges.map((range, i) => (
+                      <span key={`${range.segmentId}-${i}`} className="inline-flex items-center gap-0.5">
+                        <button
+                          type="button"
+                          onClick={() => onCitationClick(range.startMs, range.endMs, range.segmentId)}
+                          className="text-xs bg-blue-50 text-blue-600 px-1.5 py-0.5 rounded hover:bg-blue-100 cursor-pointer"
+                          aria-label={`Play ${formatTime(range.startMs)} – ${formatTime(range.endMs)}`}
+                        >
+                          {formatTime(range.startMs)} – {formatTime(range.endMs)}
+                        </button>
+                        <a
+                          href={clipHref(projectId, range.startMs, range.endMs)}
+                          download
+                          className="text-gray-300 hover:text-gray-600 text-xs"
+                          aria-label={`Download clip ${formatTime(range.startMs)} – ${formatTime(range.endMs)}`}
+                        >
+                          ⬇
+                        </a>
+                      </span>
                     ))}
                   </div>
                 )}
