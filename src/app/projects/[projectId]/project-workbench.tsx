@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Chapter, ExtractedItem, QaMessage, TranscriptSegment } from '@/lib/workbench/types'
 import { formatTime } from '@/lib/workbench/format-time'
 import { AskQuestionPanel } from './ask-question-panel'
@@ -9,6 +9,31 @@ const extractedItemTypeLabel: Record<ExtractedItem['type'], string> = {
   quote: 'Quote',
   insight: 'Insight',
   key_moment: 'Key moment',
+}
+
+function highlightMatches(text: string, query: string): React.ReactNode {
+  if (!query) return text
+  const lowerText = text.toLowerCase()
+  const parts: React.ReactNode[] = []
+  let lastIndex = 0
+  let key = 0
+  let matchIndex = lowerText.indexOf(query)
+  while (matchIndex !== -1) {
+    if (matchIndex > lastIndex) {
+      parts.push(text.slice(lastIndex, matchIndex))
+    }
+    parts.push(
+      <mark key={key++} className="bg-yellow-200 rounded px-0.5">
+        {text.slice(matchIndex, matchIndex + query.length)}
+      </mark>
+    )
+    lastIndex = matchIndex + query.length
+    matchIndex = lowerText.indexOf(query, lastIndex)
+  }
+  if (lastIndex < text.length) {
+    parts.push(text.slice(lastIndex))
+  }
+  return parts.length > 0 ? <>{parts}</> : text
 }
 
 interface ProjectWorkbenchProps {
@@ -29,23 +54,44 @@ export function ProjectWorkbench({
   mediaSrc,
 }: ProjectWorkbenchProps) {
   const audioRef = useRef<HTMLAudioElement>(null)
+  const segmentRefs = useRef<Map<string, HTMLElement>>(new Map())
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [highlightedSegmentId, setHighlightedSegmentId] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
+  const [activeMatchIndex, setActiveMatchIndex] = useState(0)
 
   const normalizedQuery = searchQuery.trim().toLowerCase()
 
-  const matchSet = useMemo(() => {
-    if (!normalizedQuery) return null
-    const matches = new Set<string>()
+  const matchedSegmentIds = useMemo(() => {
+    if (!normalizedQuery) return []
+    const ids: string[] = []
     for (const seg of segments) {
       const haystack = `${seg.text} ${seg.speaker ?? ''}`.toLowerCase()
       if (haystack.includes(normalizedQuery)) {
-        matches.add(seg.id)
+        ids.push(seg.id)
       }
     }
-    return matches
+    return ids
   }, [segments, normalizedQuery])
+
+  const matchSet = useMemo(() => {
+    if (!normalizedQuery) return null
+    return new Set(matchedSegmentIds)
+  }, [normalizedQuery, matchedSegmentIds])
+
+  const safeMatchIndex = matchedSegmentIds.length > 0
+    ? Math.min(activeMatchIndex, matchedSegmentIds.length - 1)
+    : 0
+
+  const activeSegmentId = normalizedQuery && matchedSegmentIds.length > 0
+    ? matchedSegmentIds[safeMatchIndex]
+    : null
+
+  useEffect(() => {
+    if (!activeSegmentId) return
+    const el = segmentRefs.current.get(activeSegmentId)
+    el?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+  }, [activeSegmentId])
 
   function seekTo(startMs: number) {
     const audio = audioRef.current
@@ -68,6 +114,21 @@ export function ProjectWorkbench({
     setSelectedId(null)
   }
 
+  function handleSearchChange(value: string) {
+    setSearchQuery(value)
+    setActiveMatchIndex(0)
+  }
+
+  function handleNextMatch() {
+    if (matchedSegmentIds.length === 0) return
+    setActiveMatchIndex((safeMatchIndex + 1) % matchedSegmentIds.length)
+  }
+
+  function handlePrevMatch() {
+    if (matchedSegmentIds.length === 0) return
+    setActiveMatchIndex((safeMatchIndex - 1 + matchedSegmentIds.length) % matchedSegmentIds.length)
+  }
+
   return (
     <div className="space-y-4">
       <div>
@@ -78,55 +139,81 @@ export function ProjectWorkbench({
       <div className="border rounded p-4 space-y-2">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-medium">Transcript</h2>
-          {matchSet && (
+          {normalizedQuery && matchedSegmentIds.length > 0 && (
             <span className="text-xs text-gray-500">
-              {matchSet.size} / {segments.length}
+              {safeMatchIndex + 1} of {matchedSegmentIds.length}
             </span>
           )}
+          {normalizedQuery && matchedSegmentIds.length === 0 && (
+            <span className="text-xs text-gray-400">No matches</span>
+          )}
         </div>
-        <input
-          type="text"
-          placeholder="Search transcript…"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          className="w-full border rounded px-2 py-1 text-sm"
-        />
+        <div className="flex gap-2">
+          <input
+            type="text"
+            placeholder="Search transcript…"
+            value={searchQuery}
+            onChange={(e) => handleSearchChange(e.target.value)}
+            className="flex-1 border rounded px-2 py-1 text-sm"
+          />
+          {matchedSegmentIds.length > 0 && (
+            <>
+              <button
+                type="button"
+                onClick={handlePrevMatch}
+                className="border rounded px-2 py-1 text-sm hover:bg-gray-50 cursor-pointer"
+                aria-label="Previous match"
+              >
+                ‹
+              </button>
+              <button
+                type="button"
+                onClick={handleNextMatch}
+                className="border rounded px-2 py-1 text-sm hover:bg-gray-50 cursor-pointer"
+                aria-label="Next match"
+              >
+                ›
+              </button>
+            </>
+          )}
+        </div>
         <ol className="space-y-1 text-sm">
           {segments.map((seg) => {
             const isMatch = matchSet ? matchSet.has(seg.id) : true
+            const isActiveMatch = activeSegmentId === seg.id
             const isSelected = selectedId === seg.id
             const isHighlighted = highlightedSegmentId === seg.id
             return (
               <li
                 key={seg.id}
+                ref={(el) => {
+                  if (el) segmentRefs.current.set(seg.id, el)
+                  else segmentRefs.current.delete(seg.id)
+                }}
                 onClick={() => handleSegmentClick(seg)}
                 className={`flex gap-2 cursor-pointer rounded px-1 -mx-1 ${
                   isSelected
                     ? 'bg-blue-50 outline outline-1 outline-blue-300'
                     : isHighlighted
                       ? 'bg-yellow-50 outline outline-1 outline-yellow-300'
-                      : isMatch
-                        ? 'hover:bg-gray-50'
-                        : 'text-gray-300 hover:bg-gray-50'
+                      : isActiveMatch
+                        ? 'bg-yellow-50 outline outline-1 outline-yellow-400'
+                        : isMatch
+                          ? 'hover:bg-gray-50'
+                          : 'opacity-50 hover:bg-gray-50'
                 }`}
               >
-                <span
-                  className={`tabular-nums shrink-0 ${
-                    isMatch ? 'text-gray-400' : 'text-gray-300'
-                  }`}
-                >
+                <span className="tabular-nums shrink-0 text-gray-400">
                   {formatTime(seg.startMs)} – {formatTime(seg.endMs)}
                 </span>
                 {seg.speaker && (
-                  <span
-                    className={`shrink-0 ${
-                      isMatch ? 'text-blue-600' : 'text-blue-300'
-                    }`}
-                  >
-                    {seg.speaker}:
+                  <span className={`shrink-0 ${isMatch ? 'text-blue-600' : 'text-blue-300'}`}>
+                    {matchSet ? highlightMatches(seg.speaker, normalizedQuery) : seg.speaker}:
                   </span>
                 )}
-                <span>{seg.text}</span>
+                <span>
+                  {matchSet ? highlightMatches(seg.text, normalizedQuery) : seg.text}
+                </span>
               </li>
             )
           })}
