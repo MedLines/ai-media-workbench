@@ -76,14 +76,17 @@ export default async function ProjectDetailPage({
         </div>
 
         <aside className="space-y-4">
-          <ProjectProcessingPanel
-            projectId={project.id}
-            initialJobState={project.jobState}
-            runtimeMode={project.runtimeMode}
-          />
+          <div>
+            <h2 className="text-sm font-medium mb-2">Processing</h2>
+            <ProjectProcessingPanel
+              projectId={project.id}
+              initialJobState={project.jobState}
+              runtimeMode={project.runtimeMode}
+            />
+          </div>
 
           <div className="border rounded p-4 space-y-2 text-sm">
-            <h2 className="font-medium mb-2">Content counts</h2>
+            <h2 className="font-medium">Project</h2>
             <div className="flex justify-between">
               <span className="text-gray-500">Transcript segments</span>
               <span>{project.transcript.length}</span>
@@ -104,7 +107,17 @@ export default async function ProjectDetailPage({
 
           {project.transcript.length > 0 && (
             <div className="border rounded p-4 space-y-2">
-              <h2 className="font-medium text-sm">Download transcript</h2>
+              <h2 className="text-sm font-medium">Generate</h2>
+              <div className="space-y-2">
+                <GenerateExtractedItemsButton projectId={project.id} />
+                <GenerateChaptersButton projectId={project.id} />
+              </div>
+            </div>
+          )}
+
+          {project.transcript.length > 0 && (
+            <div className="border rounded p-4 space-y-2">
+              <h2 className="text-sm font-medium">Export</h2>
               <div className="flex gap-2">
                 <a
                   href={`/projects/${project.id}/transcript?format=txt`}
@@ -122,15 +135,10 @@ export default async function ProjectDetailPage({
             </div>
           )}
 
-          {project.transcript.length > 0 && (
-            <GenerateExtractedItemsButton projectId={project.id} />
-          )}
-
-          {project.transcript.length > 0 && (
-            <GenerateChaptersButton projectId={project.id} />
-          )}
-
-          <DeleteProjectButton projectId={project.id} projectTitle={project.title} />
+          <div className="border border-red-200 rounded p-4 space-y-2">
+            <h2 className="text-sm font-medium text-red-700">Danger zone</h2>
+            <DeleteProjectButton projectId={project.id} projectTitle={project.title} />
+          </div>
         </aside>
       </div>
     </div>
