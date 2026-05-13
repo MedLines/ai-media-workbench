@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import type { Chapter, ExtractedItem, QaMessage, TranscriptSegment } from '@/lib/workbench/types'
+import type { Chapter, ExtractedItem, MediaKind, QaMessage, TranscriptSegment } from '@/lib/workbench/types'
 import { formatTime } from '@/lib/workbench/format-time'
 import { AskQuestionPanel } from './ask-question-panel'
 import { TranscriptSegmentRow } from './transcript-segment-row'
@@ -55,6 +55,7 @@ interface ProjectWorkbenchProps {
   chapters: Chapter[]
   qaMessages: QaMessage[]
   mediaSrc: string
+  mediaKind: MediaKind
 }
 
 export function ProjectWorkbench({
@@ -64,8 +65,9 @@ export function ProjectWorkbench({
   chapters,
   qaMessages,
   mediaSrc,
+  mediaKind,
 }: ProjectWorkbenchProps) {
-  const audioRef = useRef<HTMLAudioElement>(null)
+  const mediaRef = useRef<HTMLMediaElement>(null)
   const segmentRefs = useRef<Map<string, HTMLElement>>(new Map())
   const router = useRouter()
   const [, startTransition] = useTransition()
@@ -110,7 +112,7 @@ export function ProjectWorkbench({
   }, [activeSegmentId])
 
   const playRange = useCallback((startMs: number, endMs: number, segmentId: string | null) => {
-    const audio = audioRef.current
+    const audio = mediaRef.current
     if (!audio) return
     if (endMs <= startMs) {
       audio.currentTime = startMs / 1000
@@ -127,7 +129,7 @@ export function ProjectWorkbench({
   }, [])
 
   const handleTimeUpdate = useCallback(() => {
-    const audio = audioRef.current
+    const audio = mediaRef.current
     if (!audio || !activeRange) return
     if (audio.currentTime >= activeRange.endMs / 1000) {
       audio.pause()
@@ -136,7 +138,7 @@ export function ProjectWorkbench({
   }, [activeRange])
 
   useEffect(() => {
-    const audio = audioRef.current
+    const audio = mediaRef.current
     if (!audio) return
     audio.addEventListener('timeupdate', handleTimeUpdate)
     return () => {
@@ -179,7 +181,11 @@ export function ProjectWorkbench({
     <div className="space-y-4">
       <div>
         <h2 className="text-sm font-medium mb-2">Media</h2>
-        <audio ref={audioRef} controls src={mediaSrc} className="w-full" />
+        {mediaKind === 'video' ? (
+          <video ref={mediaRef as React.RefObject<HTMLVideoElement>} controls src={mediaSrc} className="w-full" />
+        ) : (
+          <audio ref={mediaRef as React.RefObject<HTMLAudioElement>} controls src={mediaSrc} className="w-full" />
+        )}
       </div>
 
       <div className="border rounded p-4 space-y-2">

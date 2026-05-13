@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import { getMediaProjectById } from '@/db/queries/media-projects'
+import { detectMediaKind } from '@/lib/workbench/detect-media-kind'
 import { ProjectProcessingPanel } from './project-processing-panel'
 import { ProjectWorkbench } from './project-workbench'
 import { DeleteProjectButton } from './delete-project-button'
@@ -22,6 +23,8 @@ export default async function ProjectDetailPage({
   const hasMediaWithTranscript =
     !!project.audioUrl && project.transcript.length > 0
 
+  const mediaKind = detectMediaKind(project.audioUrl)
+
   return (
     <div className="mx-auto max-w-6xl mt-6 px-4">
       <div className="flex items-center justify-between mb-6">
@@ -39,6 +42,12 @@ export default async function ProjectDetailPage({
         </Link>
       </div>
 
+      {project.hasStaleContent && (
+        <div className="border border-amber-300 bg-amber-50 rounded p-3 text-sm text-amber-800">
+          Transcript was edited after some generated content was created. Regenerate outputs for best accuracy.
+        </div>
+      )}
+
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_280px] gap-6">
         <div className="min-w-0 space-y-4">
           {hasMediaWithTranscript ? (
@@ -49,17 +58,18 @@ export default async function ProjectDetailPage({
               chapters={project.chapters}
               qaMessages={project.qaMessages}
               mediaSrc={`/projects/${project.id}/media`}
+              mediaKind={mediaKind}
             />
           ) : (
             <>
               {project.audioUrl && (
                 <div>
                   <h2 className="text-sm font-medium mb-2">Media</h2>
-                  <audio
-                    controls
-                    src={`/projects/${project.id}/media`}
-                    className="w-full"
-                  />
+                  {mediaKind === 'video' ? (
+                    <video controls src={`/projects/${project.id}/media`} className="w-full" />
+                  ) : (
+                    <audio controls src={`/projects/${project.id}/media`} className="w-full" />
+                  )}
                 </div>
               )}
               {project.transcript.length > 0 ? (

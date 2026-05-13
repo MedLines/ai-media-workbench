@@ -1,5 +1,7 @@
 export type RuntimeMode = 'demo' | 'local'
 
+export type MediaKind = 'audio' | 'video'
+
 export type JobState =
   | { status: 'idle'; progress: 0 }
   | { status: 'uploading'; progress: number }
