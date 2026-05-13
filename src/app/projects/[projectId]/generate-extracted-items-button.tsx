@@ -6,29 +6,35 @@ import { generateExtractedItemsAction } from './actions'
 
 interface GenerateExtractedItemsButtonProps {
   projectId: string
+  initialCount: number
 }
 
-export function GenerateExtractedItemsButton({ projectId }: GenerateExtractedItemsButtonProps) {
+export function GenerateExtractedItemsButton({ projectId, initialCount }: GenerateExtractedItemsButtonProps) {
   const router = useRouter()
   const [isRunning, setIsRunning] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const targetCountRef = useRef(initialCount)
+
+  const stopPolling = useCallback(() => {
+    if (pollRef.current) {
+      clearInterval(pollRef.current)
+      pollRef.current = null
+    }
+  }, [])
 
   const startPolling = useCallback(() => {
     if (pollRef.current) return
+    const targetCount = targetCountRef.current
 
     const poll = async () => {
       try {
         const res = await fetch(`/projects/${projectId}/status`)
         if (!res.ok) return
         const data = await res.json()
-        const stillRunning = (data.runningContentJobs ?? []).includes('extracted-items')
-        if (!stillRunning) {
+        if (data.extractedItemCount > targetCount) {
           setIsRunning(false)
-          if (pollRef.current) {
-            clearInterval(pollRef.current)
-            pollRef.current = null
-          }
+          stopPolling()
           router.refresh()
         }
       } catch {
@@ -37,17 +43,12 @@ export function GenerateExtractedItemsButton({ projectId }: GenerateExtractedIte
     }
 
     poll()
-    pollRef.current = setInterval(poll, 1000)
-  }, [projectId, router])
+    pollRef.current = setInterval(poll, 1500)
+  }, [projectId, router, stopPolling])
 
   useEffect(() => {
-    return () => {
-      if (pollRef.current) {
-        clearInterval(pollRef.current)
-        pollRef.current = null
-      }
-    }
-  }, [])
+    return () => stopPolling()
+  }, [stopPolling])
 
   const handleGenerate = useCallback(async () => {
     setError(null)
