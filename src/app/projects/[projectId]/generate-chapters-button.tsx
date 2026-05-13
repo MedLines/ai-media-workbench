@@ -7,14 +7,15 @@ import { generateChaptersAction } from './actions'
 interface GenerateChaptersButtonProps {
   projectId: string
   initialCount: number
+  initialLatestCreatedAt: string | null
 }
 
-export function GenerateChaptersButton({ projectId, initialCount }: GenerateChaptersButtonProps) {
+export function GenerateChaptersButton({ projectId, initialCount, initialLatestCreatedAt }: GenerateChaptersButtonProps) {
   const router = useRouter()
   const [isRunning, setIsRunning] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
-  const targetCountRef = useRef(initialCount)
+  const baselineRef = useRef({ count: initialCount, createdAt: initialLatestCreatedAt })
 
   const stopPolling = useCallback(() => {
     if (pollRef.current) {
@@ -25,14 +26,18 @@ export function GenerateChaptersButton({ projectId, initialCount }: GenerateChap
 
   const startPolling = useCallback(() => {
     if (pollRef.current) return
-    const targetCount = targetCountRef.current
+    const { count: baselineCount, createdAt: baselineCreatedAt } = baselineRef.current
 
     const poll = async () => {
       try {
         const res = await fetch(`/projects/${projectId}/status`)
         if (!res.ok) return
         const data = await res.json()
-        if (data.chapterCount > targetCount) {
+        const countIncreased = data.chapterCount > baselineCount
+        const timestampChanged = baselineCreatedAt === null
+          ? data.latestChapterCreatedAt !== null
+          : data.latestChapterCreatedAt !== null && data.latestChapterCreatedAt !== baselineCreatedAt
+        if (countIncreased || timestampChanged) {
           setIsRunning(false)
           stopPolling()
           router.refresh()
@@ -53,6 +58,7 @@ export function GenerateChaptersButton({ projectId, initialCount }: GenerateChap
   const handleGenerate = useCallback(async () => {
     setError(null)
     setIsRunning(true)
+    baselineRef.current = { count: initialCount, createdAt: initialLatestCreatedAt }
     const result = await generateChaptersAction(projectId)
     if (!result.success) {
       setError(result.error)
@@ -60,7 +66,7 @@ export function GenerateChaptersButton({ projectId, initialCount }: GenerateChap
       return
     }
     startPolling()
-  }, [projectId, startPolling])
+  }, [projectId, initialCount, initialLatestCreatedAt, startPolling])
 
   return (
     <div>

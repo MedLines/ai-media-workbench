@@ -7,14 +7,15 @@ import { generateExtractedItemsAction } from './actions'
 interface GenerateExtractedItemsButtonProps {
   projectId: string
   initialCount: number
+  initialLatestCreatedAt: string | null
 }
 
-export function GenerateExtractedItemsButton({ projectId, initialCount }: GenerateExtractedItemsButtonProps) {
+export function GenerateExtractedItemsButton({ projectId, initialCount, initialLatestCreatedAt }: GenerateExtractedItemsButtonProps) {
   const router = useRouter()
   const [isRunning, setIsRunning] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
-  const targetCountRef = useRef(initialCount)
+  const baselineRef = useRef({ count: initialCount, createdAt: initialLatestCreatedAt })
 
   const stopPolling = useCallback(() => {
     if (pollRef.current) {
@@ -25,14 +26,18 @@ export function GenerateExtractedItemsButton({ projectId, initialCount }: Genera
 
   const startPolling = useCallback(() => {
     if (pollRef.current) return
-    const targetCount = targetCountRef.current
+    const { count: baselineCount, createdAt: baselineCreatedAt } = baselineRef.current
 
     const poll = async () => {
       try {
         const res = await fetch(`/projects/${projectId}/status`)
         if (!res.ok) return
         const data = await res.json()
-        if (data.extractedItemCount > targetCount) {
+        const countIncreased = data.extractedItemCount > baselineCount
+        const timestampChanged = baselineCreatedAt === null
+          ? data.latestExtractedItemCreatedAt !== null
+          : data.latestExtractedItemCreatedAt !== null && data.latestExtractedItemCreatedAt !== baselineCreatedAt
+        if (countIncreased || timestampChanged) {
           setIsRunning(false)
           stopPolling()
           router.refresh()
@@ -53,6 +58,7 @@ export function GenerateExtractedItemsButton({ projectId, initialCount }: Genera
   const handleGenerate = useCallback(async () => {
     setError(null)
     setIsRunning(true)
+    baselineRef.current = { count: initialCount, createdAt: initialLatestCreatedAt }
     const result = await generateExtractedItemsAction(projectId)
     if (!result.success) {
       setError(result.error)
@@ -60,7 +66,7 @@ export function GenerateExtractedItemsButton({ projectId, initialCount }: Genera
       return
     }
     startPolling()
-  }, [projectId, startPolling])
+  }, [projectId, initialCount, initialLatestCreatedAt, startPolling])
 
   return (
     <div>

@@ -119,8 +119,16 @@ export default async function ProjectDetailPage({
             <div className="border rounded p-4 space-y-2">
               <h2 className="text-sm font-medium">Generate</h2>
               <div className="space-y-2">
-                <GenerateExtractedItemsButton projectId={project.id} initialCount={project.extractedItems.length} />
-                <GenerateChaptersButton projectId={project.id} initialCount={project.chapters.length} />
+                <GenerateExtractedItemsButton
+                  projectId={project.id}
+                  initialCount={project.extractedItems.length}
+                  initialLatestCreatedAt={project.latestExtractedItemCreatedAt?.toISOString() ?? null}
+                />
+                <GenerateChaptersButton
+                  projectId={project.id}
+                  initialCount={project.chapters.length}
+                  initialLatestCreatedAt={project.latestChapterCreatedAt?.toISOString() ?? null}
+                />
               </div>
             </div>
           )}

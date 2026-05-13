@@ -108,6 +108,14 @@ export async function getMediaProjectById(projectId: string) {
     (chaptersList.length > 0 && chaptersRows.some((ch) => ch.createdAt < updatedAt)) ||
     (qaMessagesList.length > 0 && messages.some((msg) => msg.createdAt < updatedAt))
 
+  const latestExtractedItemCreatedAt = items.length > 0
+    ? items.reduce((max, item) => item.createdAt > max ? item.createdAt : max, items[0].createdAt)
+    : null
+
+  const latestChapterCreatedAt = chaptersRows.length > 0
+    ? chaptersRows.reduce((max, ch) => ch.createdAt > max ? ch.createdAt : max, chaptersRows[0].createdAt)
+    : null
+
   return {
     id: project.id,
     title: project.title,
@@ -123,5 +131,7 @@ export async function getMediaProjectById(projectId: string) {
     qaMessages: qaMessagesList,
     chapters: chaptersList,
     hasStaleContent,
+    latestExtractedItemCreatedAt,
+    latestChapterCreatedAt,
   }
 }
