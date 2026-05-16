@@ -1,35 +1,86 @@
-import { localWhisperProvider } from './local-whisper-provider'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
 import fs from 'node:fs'
 import path from 'node:path'
+import { getTranscriptionProvider } from './get-transcription-provider'
+import { mockTranscriptionProvider } from './mock-transcription-provider'
+import { localWhisperProvider } from './local-whisper-provider'
+import { fasterWhisperProvider } from './faster-whisper-provider'
+
+const execFileAsync = promisify(execFile)
 
 async function check() {
-  console.log('Testing local Whisper transcription provider\n')
+  console.log('Testing transcription provider\n')
 
+  const providerName = process.env.TRANSCRIPTION_PROVIDER ?? 'mock'
   const whisperCommand = process.env.WHISPER_COMMAND ?? 'whisper'
   const whisperModel = process.env.WHISPER_MODEL ?? 'base'
+  const fasterCommand = process.env.FASTER_WHISPER_COMMAND ?? 'python3'
+  const fasterModel = process.env.FASTER_WHISPER_MODEL ?? 'small'
+  const fasterDevice = process.env.FASTER_WHISPER_DEVICE ?? 'auto'
+  const fasterComputeType = process.env.FASTER_WHISPER_COMPUTE_TYPE ?? 'auto'
   const testMediaPath = process.env.TRANSCRIPTION_TEST_MEDIA_PATH ?? ''
 
   console.log('1. Configuration:')
-  console.log(`   WHISPER_COMMAND:             ${whisperCommand}`)
-  console.log(`   WHISPER_MODEL:               ${whisperModel}`)
+  console.log(`   TRANSCRIPTION_PROVIDER:        ${providerName}`)
+  console.log(`   WHISPER_COMMAND:               ${whisperCommand}`)
+  console.log(`   WHISPER_MODEL:                 ${whisperModel}`)
+  console.log(`   FASTER_WHISPER_COMMAND:        ${fasterCommand}`)
+  console.log(`   FASTER_WHISPER_MODEL:          ${fasterModel}`)
+  console.log(`   FASTER_WHISPER_DEVICE:         ${fasterDevice}`)
+  console.log(`   FASTER_WHISPER_COMPUTE_TYPE:   ${fasterComputeType}`)
   console.log(`   TRANSCRIPTION_TEST_MEDIA_PATH: ${testMediaPath || '(not set)'}`)
 
-  console.log('\n2. Checking if Whisper CLI is available...')
-  try {
-    const { execFile } = await import('node:child_process')
-    const { promisify } = await import('node:util')
-    const execFileAsync = promisify(execFile)
-    await execFileAsync(whisperCommand, ['--help'], { timeout: 10000 })
-    console.log('   Whisper CLI found.')
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err)
-    console.log(`   Whisper CLI not available: ${msg}`)
-    console.log('\n   To use the local Whisper provider:')
-    console.log('   - Install: pip install openai-whisper')
-    console.log('   - Or set WHISPER_COMMAND to your whisper binary path')
-    console.log('   - Example: WHISPER_COMMAND=/usr/local/bin/whisper pnpm transcription:check')
-    console.log('\n   Skipping transcription test. Provider is correctly wired but cannot run without the CLI.')
-    process.exit(0)
+  const provider = getTranscriptionProvider()
+  const effectiveName = provider === fasterWhisperProvider
+    ? 'faster-whisper'
+    : provider === localWhisperProvider
+      ? 'local-whisper'
+      : provider === mockTranscriptionProvider
+        ? 'mock'
+        : 'unknown'
+  console.log(`   Effective provider:            ${effectiveName}`)
+
+  if (effectiveName === 'local-whisper') {
+    console.log('\n2. Checking if Whisper CLI is available...')
+    try {
+      await execFileAsync(whisperCommand, ['--help'], { timeout: 10000 })
+      console.log('   Whisper CLI found.')
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err)
+      console.log(`   Whisper CLI not available: ${msg}`)
+      console.log('\n   To use the local Whisper provider:')
+      console.log('   - Install: pip install openai-whisper')
+      console.log('   - Or set WHISPER_COMMAND to your whisper binary path')
+      console.log('   - Example: WHISPER_COMMAND=/usr/local/bin/whisper pnpm transcription:check')
+      console.log('\n   Skipping transcription test. Provider is correctly wired but cannot run without the CLI.')
+      process.exit(0)
+    }
+  }
+
+  if (effectiveName === 'faster-whisper') {
+    console.log('\n2. Checking faster-whisper prerequisites...')
+    const runnerPath = path.resolve(process.cwd(), 'scripts', 'transcribe-faster-whisper.py')
+    if (!fs.existsSync(runnerPath)) {
+      console.log(`   Runner script missing: ${runnerPath}`)
+      console.log('   Add scripts/transcribe-faster-whisper.py and retry.')
+      process.exit(1)
+    }
+
+    try {
+      await execFileAsync(fasterCommand, ['--version'], { timeout: 10000 })
+      await execFileAsync(fasterCommand, ['-c', 'import faster_whisper'], { timeout: 10000 })
+      console.log('   Python and faster-whisper are available.')
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err)
+      console.log(`   faster-whisper prerequisites missing: ${msg}`)
+      console.log('\n   To use the faster-whisper provider:')
+      console.log('   - Install Python 3 and faster-whisper: pip install faster-whisper')
+      console.log('   - Set FASTER_WHISPER_COMMAND if needed (e.g. python, python3, venv python)')
+      console.log('   - Optional: set FASTER_WHISPER_MODEL, FASTER_WHISPER_DEVICE, FASTER_WHISPER_COMPUTE_TYPE')
+      console.log('\n   Skipping transcription test. Provider is correctly wired but cannot run without prerequisites.')
+      process.exit(0)
+    }
   }
 
   let mediaPath: string
@@ -68,8 +119,8 @@ async function check() {
     console.log(`   Placeholder: ${testFilePath}`)
   }
 
-  console.log('\n4. Running localWhisperProvider.transcribe()...')
-  const result = await localWhisperProvider.transcribe({
+  console.log(`\n4. Running ${effectiveName}.transcribe()...`)
+  const result = await provider.transcribe({
     projectId: 'whisper-check-test',
     mediaPath,
   })
@@ -116,10 +167,10 @@ async function check() {
     console.log('\n5. No cleanup needed (using provided media file).')
   }
 
-  console.log('\nWhisper provider check passed.')
+  console.log('\nTranscription provider check passed.')
 }
 
 check().catch((err) => {
-  console.error('Whisper provider check failed:', err)
+  console.error('Transcription provider check failed:', err)
   process.exit(1)
 })

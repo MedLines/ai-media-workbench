@@ -2,6 +2,7 @@ import { getMediaProjectById } from '@/db/queries/get-media-project'
 import { updateMediaProjectJobState } from '@/db/queries/update-media-project'
 import { replaceProjectTranscriptSegments } from '@/db/queries/update-transcript-segments'
 import { getTranscriptionProvider } from '@/lib/server/transcription/get-transcription-provider'
+import { cleanTranscriptionSegments } from '@/lib/server/transcription/clean-transcription-segments'
 import type { JobState } from '@/lib/workbench/types'
 
 export interface RunFakeLocalJobPipelineOptions {
@@ -54,8 +55,10 @@ export async function runFakeLocalJobPipeline(
         return { success: false, error: transcriptionResult.error, finalState: errorState }
       }
 
+      const { segments: cleaned } = cleanTranscriptionSegments(transcriptionResult.segments)
+
       try {
-        await replaceProjectTranscriptSegments(projectId, transcriptionResult.segments)
+        await replaceProjectTranscriptSegments(projectId, cleaned)
       } catch (err) {
         const errorMessage = err instanceof Error ? err.message : String(err)
         const errorState: JobState = { status: 'error', error: errorMessage, progress: step.progress }

@@ -88,7 +88,7 @@ export function NewProjectForm() {
             />
           </div>
           <p className="text-xs text-zinc-500">
-            Supported formats: MP3, MP4, WAV, M4A, WEBM, MOV. Limit: 200 MB.
+            Supported formats: MP3, MP4, WAV, M4A, WEBM, MOV. Limit: 500 MB.
           </p>
         </div>
 

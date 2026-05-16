@@ -3,7 +3,8 @@ import { promisify } from 'node:util'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import type { TranscriptionProvider, TranscriptionInput, TranscriptionOutcome, TranscriptionSegment } from './types'
+import type { TranscriptionProvider, TranscriptionInput, TranscriptionOutcome } from './types'
+import { cleanTranscriptionSegments, parseWhisperSegmentMeta } from './clean-transcription-segments'
 
 const execFileAsync = promisify(execFile)
 
@@ -18,6 +19,9 @@ interface WhisperJsonSegment {
   start: number
   end: number
   text: string
+  no_speech_prob?: number
+  avg_logprob?: number
+  compression_ratio?: number
 }
 
 interface WhisperJsonOutput {
@@ -89,18 +93,31 @@ export const localWhisperProvider: TranscriptionProvider = {
       }
     }
 
-    const segments: TranscriptionSegment[] = parsed.segments
+    const rawSegments = parsed.segments
       .filter((seg) => seg.text && seg.text.trim().length > 0)
-      .map((seg) => ({
-        text: seg.text.trim(),
-        startMs: Math.round(seg.start * 1000),
-        endMs: Math.round(seg.end * 1000),
-      }))
+      .map((seg) => {
+        const meta = parseWhisperSegmentMeta(seg as unknown as Record<string, unknown>)
+        return {
+          text: seg.text.trim(),
+          startMs: Math.round(seg.start * 1000),
+          endMs: Math.round(seg.end * 1000),
+          ...meta,
+        }
+      })
+
+    if (rawSegments.length === 0) {
+      return {
+        success: false,
+        error: 'Whisper produced no non-empty segments.',
+      }
+    }
+
+    const { segments } = cleanTranscriptionSegments(rawSegments)
 
     if (segments.length === 0) {
       return {
         success: false,
-        error: 'Whisper produced no non-empty segments.',
+        error: 'Whisper produced segments but all were cleaned as junk.',
       }
     }
 
