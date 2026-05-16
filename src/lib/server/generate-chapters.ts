@@ -3,6 +3,7 @@ import { replaceProjectChapters } from '@/db/queries/update-chapters'
 import type { ReplaceChapterInput } from '@/db/queries/update-chapters'
 import { getAnalysisProvider } from '@/lib/server/analysis/get-analysis-provider'
 import type { AnalysisProviderErrorDetails } from '@/lib/server/analysis/types'
+import { buildAnalysisInput, buildRetryAnalysisInput, getTaskProfile } from '@/lib/server/analysis/task-profiles'
 import { extractJsonStr } from '@/lib/server/generate-extracted-items'
 
 interface GenerateChaptersResult {
@@ -17,8 +18,7 @@ interface GenerateChaptersError {
 
 type GenerateResult = GenerateChaptersResult | GenerateChaptersError
 
-const ANALYSIS_MAX_TOKENS = parseInt(process.env.ANALYSIS_MAX_TOKENS ?? '2048', 10)
-const MAX_TOKENS_CAP = 6144
+const chaptersProfile = getTaskProfile('chapters')
 const MAX_CHAPTERS = 6
 
 type TranscriptSeg = { id: string; startMs: number; endMs: number; text: string; speaker?: string }
@@ -310,30 +310,26 @@ export async function generateChapters(projectId: string): Promise<GenerateResul
   if (providerName === 'mock') {
     chapterInputs = buildMockChapters(projectId, project.transcript)
   } else {
-    const maxTokens = Math.min(ANALYSIS_MAX_TOKENS, MAX_TOKENS_CAP)
     const range = acceptableChapterRange(project.transcript)
 
-    const result = await provider.generate({
-      systemPrompt: SYSTEM_PROMPT,
-      userPrompt: buildLlamaPrompt(project.transcript),
-      temperature: 0.1,
-      maxTokens,
-      responseMode: 'json',
-    })
+    const result = await provider.generate(
+      buildAnalysisInput(chaptersProfile, {
+        systemPrompt: SYSTEM_PROMPT,
+        userPrompt: buildLlamaPrompt(project.transcript),
+      }),
+    )
 
     let finalResult = result
 
     if (!result.success && isRetryableEmptyContent(result.details)) {
       console.log('[generateChapters] First attempt returned reasoning-only content. Retrying with stronger no-thinking prompt.')
-      const retryMaxTokens = Math.min(maxTokens * 2, MAX_TOKENS_CAP)
 
-      const retryResult = await provider.generate({
-        systemPrompt: SYSTEM_PROMPT,
-        userPrompt: buildReasoningRetryPrompt(project.transcript),
-        temperature: 0.1,
-        maxTokens: retryMaxTokens,
-        responseMode: 'json',
-      })
+      const retryResult = await provider.generate(
+        buildRetryAnalysisInput(chaptersProfile, {
+          systemPrompt: SYSTEM_PROMPT,
+          userPrompt: buildReasoningRetryPrompt(project.transcript),
+        }),
+      )
 
       if (retryResult.success) {
         finalResult = retryResult
@@ -351,15 +347,13 @@ export async function generateChapters(projectId: string): Promise<GenerateResul
     if (parsed.chapters.length === 0 && parsed.error) {
       if (parsed.retryReason) {
         console.log(`[generateChapters] Parse error (${parsed.retryReason}): ${parsed.error}. Retrying with repair prompt.`)
-        const repairMaxTokens = Math.min(maxTokens * 2, MAX_TOKENS_CAP)
 
-        const repairResult = await provider.generate({
-          systemPrompt: SYSTEM_PROMPT,
-          userPrompt: buildRepairPrompt(project.transcript),
-          temperature: 0.1,
-          maxTokens: repairMaxTokens,
-          responseMode: 'json',
-        })
+        const repairResult = await provider.generate(
+          buildRetryAnalysisInput(chaptersProfile, {
+            systemPrompt: SYSTEM_PROMPT,
+            userPrompt: buildRepairPrompt(project.transcript),
+          }),
+        )
 
         if (repairResult.success) {
           const repairParsed = parseChaptersModelOutput(repairResult.text, project.transcript)
@@ -383,15 +377,13 @@ export async function generateChapters(projectId: string): Promise<GenerateResul
     if (parsed.chapters.length > 0 && parsed.chapters.length < range.min && parsed.error) {
       if (parsed.retryReason) {
         console.log(`[generateChapters] Chapter count too low (${parsed.chapters.length} < ${range.min}): ${parsed.error}. Retrying with repair prompt.`)
-        const repairMaxTokens = Math.min(maxTokens * 2, MAX_TOKENS_CAP)
 
-        const repairResult = await provider.generate({
-          systemPrompt: SYSTEM_PROMPT,
-          userPrompt: buildRepairPrompt(project.transcript),
-          temperature: 0.1,
-          maxTokens: repairMaxTokens,
-          responseMode: 'json',
-        })
+        const repairResult = await provider.generate(
+          buildRetryAnalysisInput(chaptersProfile, {
+            systemPrompt: SYSTEM_PROMPT,
+            userPrompt: buildRepairPrompt(project.transcript),
+          }),
+        )
 
         if (repairResult.success) {
           const repairParsed = parseChaptersModelOutput(repairResult.text, project.transcript)

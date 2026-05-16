@@ -1,6 +1,7 @@
 import { getMediaProjectById } from '@/db/queries/get-media-project'
 import { getAnalysisProvider } from '@/lib/server/analysis/get-analysis-provider'
 import type { AnalysisProviderErrorDetails } from '@/lib/server/analysis/types'
+import { buildAnalysisInput, buildRetryAnalysisInput, getTaskProfile } from '@/lib/server/analysis/task-profiles'
 import { getContextSelector } from '@/lib/server/context/get-context-selector'
 import { extractJsonStr } from '@/lib/server/generate-extracted-items'
 import type { SourceRange } from '@/lib/workbench/types'
@@ -22,10 +23,9 @@ interface AnswerProjectQuestionError {
 
 type AnswerProjectQuestionOutcome = AnswerProjectQuestionSuccess | AnswerProjectQuestionError
 
-const ANALYSIS_MAX_TOKENS = parseInt(process.env.ANALYSIS_MAX_TOKENS ?? '2048', 10)
-const MAX_TOKENS_CAP = 6144
-
 type TranscriptSeg = { id: string; startMs: number; endMs: number; text: string; speaker?: string }
+
+const qaProfile = getTaskProfile('qa')
 
 const SYSTEM_PROMPT = `You are a precise Q&A assistant. You answer questions about transcripts by citing specific segments.
 
@@ -273,29 +273,24 @@ export async function answerProjectQuestion(
       )
     }
 
-    const maxTokens = Math.min(ANALYSIS_MAX_TOKENS, MAX_TOKENS_CAP)
-
-    const providerResult = await provider.generate({
-      systemPrompt: SYSTEM_PROMPT,
-      userPrompt: buildLlamaPrompt(question, contextSegments),
-      temperature: 0.3,
-      maxTokens,
-      responseMode: 'json',
-    })
+    const providerResult = await provider.generate(
+      buildAnalysisInput(qaProfile, {
+        systemPrompt: SYSTEM_PROMPT,
+        userPrompt: buildLlamaPrompt(question, contextSegments),
+      }),
+    )
 
     let finalResult = providerResult
 
     if (!providerResult.success && isRetryableEmptyContent(providerResult.details)) {
       console.log('[answerProjectQuestion] First attempt returned reasoning-only content. Retrying with stronger no-thinking prompt.')
-      const retryMaxTokens = Math.min(maxTokens * 2, MAX_TOKENS_CAP)
 
-      const retryResult = await provider.generate({
-        systemPrompt: SYSTEM_PROMPT,
-        userPrompt: buildReasoningRetryPrompt(question, contextSegments),
-        temperature: 0.3,
-        maxTokens: retryMaxTokens,
-        responseMode: 'json',
-      })
+      const retryResult = await provider.generate(
+        buildRetryAnalysisInput(qaProfile, {
+          systemPrompt: SYSTEM_PROMPT,
+          userPrompt: buildReasoningRetryPrompt(question, contextSegments),
+        }),
+      )
 
       if (retryResult.success) {
         finalResult = retryResult
@@ -313,15 +308,13 @@ export async function answerProjectQuestion(
     if (!parsed.answer || (parsed.error && parsed.citations.length === 0)) {
       if (parsed.retryReason) {
         console.log(`[answerProjectQuestion] Parse error (${parsed.retryReason}): ${parsed.error}. Retrying with repair prompt.`)
-        const repairMaxTokens = Math.min(maxTokens * 2, MAX_TOKENS_CAP)
 
-        const repairResult = await provider.generate({
-          systemPrompt: SYSTEM_PROMPT,
-          userPrompt: buildRepairPrompt(question, contextSegments),
-          temperature: 0.3,
-          maxTokens: repairMaxTokens,
-          responseMode: 'json',
-        })
+        const repairResult = await provider.generate(
+          buildRetryAnalysisInput(qaProfile, {
+            systemPrompt: SYSTEM_PROMPT,
+            userPrompt: buildRepairPrompt(question, contextSegments),
+          }),
+        )
 
         if (repairResult.success) {
           const repairParsed = parseAnswerModelOutput(repairResult.text, contextSegments)
@@ -339,15 +332,13 @@ export async function answerProjectQuestion(
     if (parsed.answer && parsed.citations.length === 0 && project.transcript.length > 0) {
       if (parsed.retryReason) {
         console.log(`[answerProjectQuestion] No citations (${parsed.retryReason}): ${parsed.error}. Retrying with repair prompt.`)
-        const repairMaxTokens = Math.min(maxTokens * 2, MAX_TOKENS_CAP)
 
-        const repairResult = await provider.generate({
-          systemPrompt: SYSTEM_PROMPT,
-          userPrompt: buildRepairPrompt(question, contextSegments),
-          temperature: 0.3,
-          maxTokens: repairMaxTokens,
-          responseMode: 'json',
-        })
+        const repairResult = await provider.generate(
+          buildRetryAnalysisInput(qaProfile, {
+            systemPrompt: SYSTEM_PROMPT,
+            userPrompt: buildRepairPrompt(question, contextSegments),
+          }),
+        )
 
         if (repairResult.success) {
           const repairParsed = parseAnswerModelOutput(repairResult.text, contextSegments)

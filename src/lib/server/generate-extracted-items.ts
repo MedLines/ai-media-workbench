@@ -2,6 +2,7 @@ import { getMediaProjectById } from '@/db/queries/get-media-project'
 import { replaceProjectExtractedItems } from '@/db/queries/update-extracted-items'
 import { getAnalysisProvider } from '@/lib/server/analysis/get-analysis-provider'
 import type { AnalysisProviderErrorDetails } from '@/lib/server/analysis/types'
+import { buildAnalysisInput, buildRetryAnalysisInput, getTaskProfile } from '@/lib/server/analysis/task-profiles'
 import type { ReplaceExtractedItemInput } from '@/db/queries/update-extracted-items'
 import type { ExtractedItemType } from '@/lib/workbench/types'
 
@@ -17,8 +18,7 @@ interface GenerateExtractedItemsError {
 
 type GenerateResult = GenerateExtractedItemsResult | GenerateExtractedItemsError
 
-const ANALYSIS_MAX_TOKENS = parseInt(process.env.ANALYSIS_MAX_TOKENS ?? '2048', 10)
-const MAX_TOKENS_CAP = 6144
+const extractedItemsProfile = getTaskProfile('extracted-items')
 
 const VALID_TYPES = new Set<string>(['quote', 'insight', 'key_moment'])
 const EXPECTED_ITEM_COUNT = 3
@@ -371,29 +371,24 @@ export async function generateExtractedItems(projectId: string): Promise<Generat
   if (providerName === 'mock') {
     items = buildMockItems(projectId, project.transcript)
   } else {
-    const maxTokens = Math.min(ANALYSIS_MAX_TOKENS, MAX_TOKENS_CAP)
-
-    const result = await provider.generate({
-      systemPrompt: SYSTEM_PROMPT,
-      userPrompt: buildLlamaPrompt(project.transcript),
-      temperature: 0.2,
-      maxTokens,
-      responseMode: 'json',
-    })
+    const result = await provider.generate(
+      buildAnalysisInput(extractedItemsProfile, {
+        systemPrompt: SYSTEM_PROMPT,
+        userPrompt: buildLlamaPrompt(project.transcript),
+      }),
+    )
 
     let finalResult = result
 
     if (!result.success && isRetryableEmptyContent(result.details)) {
       console.log('[generateExtractedItems] First attempt returned reasoning-only content. Retrying with stronger no-thinking prompt.')
-      const retryMaxTokens = Math.min(maxTokens * 2, MAX_TOKENS_CAP)
 
-      const retryResult = await provider.generate({
-        systemPrompt: SYSTEM_PROMPT,
-        userPrompt: buildReasoningRetryPrompt(project.transcript),
-        temperature: 0.2,
-        maxTokens: retryMaxTokens,
-        responseMode: 'json',
-      })
+      const retryResult = await provider.generate(
+        buildRetryAnalysisInput(extractedItemsProfile, {
+          systemPrompt: SYSTEM_PROMPT,
+          userPrompt: buildReasoningRetryPrompt(project.transcript),
+        }),
+      )
 
       if (retryResult.success) {
         finalResult = retryResult
@@ -414,15 +409,13 @@ export async function generateExtractedItems(projectId: string): Promise<Generat
     if (parsed.items.length === 0 && parsed.error) {
       if (parsed.retryReason) {
         console.log(`[generateExtractedItems] Parse error (${parsed.retryReason}): ${parsed.error}. Retrying with repair prompt.`)
-        const repairMaxTokens = Math.min(maxTokens * 2, MAX_TOKENS_CAP)
 
-        const repairResult = await provider.generate({
-          systemPrompt: SYSTEM_PROMPT,
-          userPrompt: buildRepairPrompt(project.transcript),
-          temperature: 0.2,
-          maxTokens: repairMaxTokens,
-          responseMode: 'json',
-        })
+        const repairResult = await provider.generate(
+          buildRetryAnalysisInput(extractedItemsProfile, {
+            systemPrompt: SYSTEM_PROMPT,
+            userPrompt: buildRepairPrompt(project.transcript),
+          }),
+        )
 
         if (repairResult.success) {
           const repairParsed = parseExtractedItemsModelOutput(repairResult.text, project.transcript)
