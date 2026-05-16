@@ -1,7 +1,11 @@
 import { generateExtractedItems } from '@/lib/server/generate-extracted-items'
 import { generateChapters } from '@/lib/server/generate-chapters'
-
-export type ContentTaskType = 'extracted-items' | 'chapters'
+import {
+  startContentGenerationJob,
+  completeContentGenerationJob,
+  failContentGenerationJob,
+  type ContentTaskType,
+} from '@/db/queries/content-generation-jobs'
 
 interface RunningTask {
   projectId: string
@@ -22,21 +26,64 @@ export function startContentJob(
   projectId: string,
   taskType: ContentTaskType,
 ): StartContentJobResult {
+  console.log(`[content-job-runner] start requested projectId=${projectId} taskType=${taskType}`)
   const key = taskKey(projectId, taskType)
 
   if (runningTasks.has(key)) {
+    console.log(`[content-job-runner] already running projectId=${projectId} taskType=${taskType}`)
     return { success: true, status: 'already_running' }
   }
 
   runningTasks.set(key, { projectId, taskType })
 
+  try {
+    startContentGenerationJob(projectId, taskType)
+    console.log(`[content-job-runner] status=running persisted projectId=${projectId} taskType=${taskType}`)
+  } catch (err) {
+    runningTasks.delete(key)
+    const message = err instanceof Error ? err.message : String(err)
+    return { success: false, error: `Failed to set content job status to running: ${message}` }
+  }
+
   const run = taskType === 'extracted-items' ? generateExtractedItems : generateChapters
+  console.log(`[content-job-runner] generation started projectId=${projectId} taskType=${taskType}`)
 
   run(projectId)
-    .then(() => {
+    .then((result) => {
+      if (result.success) {
+        console.log(`[content-job-runner] generation succeeded projectId=${projectId} taskType=${taskType} count=${result.count}`)
+        try {
+          completeContentGenerationJob(projectId, taskType)
+          console.log(`[content-job-runner] status=succeeded persisted projectId=${projectId} taskType=${taskType}`)
+        } catch (err) {
+          console.error(
+            `[content-job-runner] failed to persist succeeded status projectId=${projectId} taskType=${taskType} error=${err instanceof Error ? err.message : String(err)}`,
+          )
+        }
+      } else {
+        console.error(`[content-job-runner] generation failed projectId=${projectId} taskType=${taskType} error=${result.error}`)
+        try {
+          failContentGenerationJob(projectId, taskType, result.error)
+          console.log(`[content-job-runner] status=failed persisted projectId=${projectId} taskType=${taskType}`)
+        } catch (err) {
+          console.error(
+            `[content-job-runner] failed to persist failed status projectId=${projectId} taskType=${taskType} error=${err instanceof Error ? err.message : String(err)}`,
+          )
+        }
+      }
       runningTasks.delete(key)
     })
-    .catch(() => {
+    .catch((err) => {
+      const message = err instanceof Error ? err.message : String(err)
+      console.error(`[content-job-runner] generation threw projectId=${projectId} taskType=${taskType} error=${message}`)
+      try {
+        failContentGenerationJob(projectId, taskType, message)
+        console.log(`[content-job-runner] status=failed persisted projectId=${projectId} taskType=${taskType}`)
+      } catch (persistErr) {
+        console.error(
+          `[content-job-runner] failed to persist thrown failed status projectId=${projectId} taskType=${taskType} error=${persistErr instanceof Error ? persistErr.message : String(persistErr)}`,
+        )
+      }
       runningTasks.delete(key)
     })
 

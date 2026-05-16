@@ -45,6 +45,7 @@ export type GenerateItemsResult =
   | { success: false; error: string }
 
 export async function generateExtractedItemsAction(projectId: string): Promise<GenerateItemsResult> {
+  console.log(`[projects/actions] generateExtractedItemsAction called projectId=${projectId}`)
   const result = startContentJob(projectId, 'extracted-items')
 
   revalidatePath(`/projects/${projectId}`)
@@ -57,6 +58,7 @@ export type GenerateChaptersResult =
   | { success: false; error: string }
 
 export async function generateChaptersAction(projectId: string): Promise<GenerateChaptersResult> {
+  console.log(`[projects/actions] generateChaptersAction called projectId=${projectId}`)
   const result = startContentJob(projectId, 'chapters')
 
   revalidatePath(`/projects/${projectId}`)

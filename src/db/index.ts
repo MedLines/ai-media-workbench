@@ -30,4 +30,6 @@ export type {
   InsertQaMessage,
   SelectChapter,
   InsertChapter,
+  SelectContentGenerationJob,
+  InsertContentGenerationJob,
 } from './schema'

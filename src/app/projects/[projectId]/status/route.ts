@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
-import { getProjectStatus } from '@/db/queries/media-projects'
+import { getProjectStatusResponse } from '@/lib/server/get-project-status-response'
 
 export async function GET(
   _request: NextRequest,
@@ -8,7 +8,7 @@ export async function GET(
 ) {
   const { projectId } = await params
 
-  const status = await getProjectStatus(projectId)
+  const status = await getProjectStatusResponse(projectId)
   if (!status) {
     return NextResponse.json({ error: 'Not found' }, { status: 404 })
   }

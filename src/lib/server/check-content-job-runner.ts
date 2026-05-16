@@ -3,6 +3,8 @@ import { createMediaProject } from '@/db/queries/update-media-project'
 import { replaceProjectTranscriptSegments } from '@/db/queries/update-transcript-segments'
 import { deleteMediaProject } from '@/db/queries/delete-media-project'
 import { getMediaProjectById } from '@/db/queries/get-media-project'
+import { getProjectStatusResponse } from '@/lib/server/get-project-status-response'
+import { getContentGenerationStatus } from '@/db/queries/content-generation-jobs'
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
@@ -13,6 +15,7 @@ async function check() {
 
   let projectId: string | undefined
   let secondProjectId: string | undefined
+  let failingProjectId: string | undefined
 
   try {
     console.log('1. Creating test project...')
@@ -44,6 +47,13 @@ async function check() {
       process.exit(1)
     }
     console.log('   Job started (status:', r1.status, ')')
+
+    const statusAfterStart = await getContentGenerationStatus(projectId)
+    if (statusAfterStart.extractedItems.status !== 'running') {
+      console.error('   FAIL: extracted-items status should be running after start, got:', statusAfterStart.extractedItems)
+      process.exit(1)
+    }
+    console.log('   extracted-items DB status is running')
 
     console.log('\n4. Verifying duplicate extracted-items job is rejected...')
     const r2 = startContentJob(projectId, 'extracted-items')
@@ -144,6 +154,17 @@ async function check() {
       process.exit(1)
     }
 
+    const statusAfterCompletion = await getContentGenerationStatus(projectId)
+    if (statusAfterCompletion.extractedItems.status !== 'succeeded') {
+      console.error('   FAIL: extracted-items status should be succeeded after completion, got:', statusAfterCompletion.extractedItems)
+      process.exit(1)
+    }
+    if (statusAfterCompletion.chapters.status !== 'succeeded') {
+      console.error('   FAIL: chapters status should be succeeded after completion, got:', statusAfterCompletion.chapters)
+      process.exit(1)
+    }
+    console.log('   DB statuses moved to succeeded')
+
     console.log('\n10. Verifying generated content in DB...')
     const project = await getMediaProjectById(projectId)
     if (!project) {
@@ -195,9 +216,101 @@ async function check() {
     }
     console.log('   Re-generation completed')
 
-    console.log('\n14. Cleaning up...')
+    console.log('\n14. Verifying chapter job failure is tracked...')
+    failingProjectId = `proj-content-fail-${Date.now()}`
+    await createMediaProject({
+      id: failingProjectId,
+      title: 'Content Job Failure Test',
+      description: 'Temporary project for chapter failure tracking',
+      runtimeMode: 'local',
+      jobState: { status: 'idle', progress: 0 },
+    })
+
+    const rFail = startContentJob(failingProjectId, 'chapters')
+    if (!rFail.success) {
+      console.error('   FAIL: chapter failure test job did not start')
+      process.exit(1)
+    }
+
+    let failureDone = false
+    const failureStart = Date.now()
+    while (Date.now() - failureStart < maxWaitMs) {
+      await sleep(pollIntervalMs)
+      if (!isContentJobRunning(failingProjectId, 'chapters')) {
+        failureDone = true
+        break
+      }
+    }
+    if (!failureDone) {
+      console.error('   FAIL: failing chapters job did not complete within timeout')
+      process.exit(1)
+    }
+
+    const failureStatusRecord = await getContentGenerationStatus(failingProjectId)
+    if (failureStatusRecord.chapters.status !== 'failed' || !failureStatusRecord.chapters.error?.includes('no transcript segments')) {
+      console.error('   FAIL: expected failed chapter status for no-transcript project, got:', failureStatusRecord.chapters)
+      process.exit(1)
+    }
+    console.log('   Chapter failure stored:', failureStatusRecord.chapters.error)
+
+    const failureStatus = await getProjectStatusResponse(failingProjectId)
+    if (!failureStatus || failureStatus.contentGeneration.chapters.status !== 'failed' || !failureStatus.contentGeneration.chapters.error) {
+      console.error('   FAIL: expected status response to expose failed chapter status, got:', failureStatus)
+      process.exit(1)
+    }
+    console.log('   Status response exposes chapter failure')
+
+    console.log('\n15. Verifying stale chapter failure is cleared on successful restart...')
+    await replaceProjectTranscriptSegments(failingProjectId, [
+      { text: 'Now this project has transcript content.', startMs: 0, endMs: 5000 },
+      { text: 'Second segment for chapter generation.', startMs: 5000, endMs: 10000 },
+      { text: 'Third segment closes the topic.', startMs: 10000, endMs: 15000 },
+    ])
+
+    const rRecover = startContentJob(failingProjectId, 'chapters')
+    if (!rRecover.success) {
+      console.error('   FAIL: recovery chapters job did not start')
+      process.exit(1)
+    }
+
+    const runningAfterRestart = await getContentGenerationStatus(failingProjectId)
+    if (runningAfterRestart.chapters.status !== 'running' || runningAfterRestart.chapters.error !== null) {
+      console.error('   FAIL: expected chapter status running with cleared error after restart, got:', runningAfterRestart.chapters)
+      process.exit(1)
+    }
+
+    let recoverDone = false
+    const recoverStart = Date.now()
+    while (Date.now() - recoverStart < maxWaitMs) {
+      await sleep(pollIntervalMs)
+      if (!isContentJobRunning(failingProjectId, 'chapters')) {
+        recoverDone = true
+        break
+      }
+    }
+    if (!recoverDone) {
+      console.error('   FAIL: recovery chapters job did not complete within timeout')
+      process.exit(1)
+    }
+
+    const successJobStatus = await getContentGenerationStatus(failingProjectId)
+    if (successJobStatus.chapters.status !== 'succeeded' || successJobStatus.chapters.error !== null) {
+      console.error('   FAIL: expected succeeded chapter status after recovery, got:', successJobStatus.chapters)
+      process.exit(1)
+    }
+
+    const successStatus = await getProjectStatusResponse(failingProjectId)
+    if (!successStatus || successStatus.contentGeneration.chapters.status !== 'succeeded' || successStatus.contentGeneration.chapters.error !== null) {
+      console.error('   FAIL: expected status response chapter status to be succeeded with no error after success, got:', successStatus?.contentGeneration?.chapters)
+      process.exit(1)
+    }
+    console.log('   Failed status transitions back to succeeded after successful run')
+
+    console.log('\n16. Cleaning up...')
     await deleteMediaProject(secondProjectId)
     console.log('   Deleted second project')
+    await deleteMediaProject(failingProjectId)
+    console.log('   Deleted failure test project')
     await deleteMediaProject(projectId)
     console.log('   Deleted first project')
 
@@ -209,6 +322,9 @@ async function check() {
     }
     if (secondProjectId) {
       await deleteMediaProject(secondProjectId).catch(() => {})
+    }
+    if (failingProjectId) {
+      await deleteMediaProject(failingProjectId).catch(() => {})
     }
     process.exit(1)
   }

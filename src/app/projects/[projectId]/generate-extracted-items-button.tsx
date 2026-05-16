@@ -4,6 +4,10 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { generateExtractedItemsAction } from './actions'
 
+const POLL_INTERVAL_MS = 1500
+const POLL_TIMEOUT_MS = 120000
+const STALE_RUNNING_MS = 10 * 60 * 1000
+
 interface GenerateExtractedItemsButtonProps {
   projectId: string
   initialCount: number
@@ -15,6 +19,7 @@ export function GenerateExtractedItemsButton({ projectId, initialCount, initialL
   const [isRunning, setIsRunning] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const pollStartRef = useRef<number | null>(null)
   const baselineRef = useRef({ count: initialCount, createdAt: initialLatestCreatedAt })
 
   const stopPolling = useCallback(() => {
@@ -22,21 +27,60 @@ export function GenerateExtractedItemsButton({ projectId, initialCount, initialL
       clearInterval(pollRef.current)
       pollRef.current = null
     }
+    pollStartRef.current = null
   }, [])
 
   const startPolling = useCallback(() => {
     if (pollRef.current) return
     const { count: baselineCount, createdAt: baselineCreatedAt } = baselineRef.current
+    pollStartRef.current = Date.now()
 
     const poll = async () => {
       try {
+        if (pollStartRef.current !== null && Date.now() - pollStartRef.current > POLL_TIMEOUT_MS) {
+          setError('Extracted item generation timed out while waiting for completion. Please try again.')
+          setIsRunning(false)
+          stopPolling()
+          return
+        }
+
         const res = await fetch(`/projects/${projectId}/status`)
         if (!res.ok) return
         const data = await res.json()
+
+        const itemJob = data.contentGeneration?.extractedItems
+        if (itemJob?.status === 'running') {
+          setIsRunning(true)
+          if (itemJob.startedAt) {
+            const startedAt = Date.parse(itemJob.startedAt)
+            if (!isNaN(startedAt) && Date.now() - startedAt > STALE_RUNNING_MS) {
+              setError('This job appears stuck. Try again or restart the dev server.')
+              setIsRunning(false)
+              stopPolling()
+              return
+            }
+          }
+        }
+
+        if (itemJob?.status === 'failed') {
+          setError(itemJob.error ?? 'Extracted item generation failed.')
+          setIsRunning(false)
+          stopPolling()
+          return
+        }
+
         const countIncreased = data.extractedItemCount > baselineCount
         const timestampChanged = baselineCreatedAt === null
           ? data.latestExtractedItemCreatedAt !== null
           : data.latestExtractedItemCreatedAt !== null && data.latestExtractedItemCreatedAt !== baselineCreatedAt
+
+        if (itemJob?.status === 'succeeded' && !(countIncreased || timestampChanged)) {
+          setError('Extracted item generation finished but no new items were saved. Check logs and try again.')
+          setIsRunning(false)
+          stopPolling()
+          return
+        }
+
         if (countIncreased || timestampChanged) {
           setIsRunning(false)
           stopPolling()
@@ -48,7 +92,7 @@ export function GenerateExtractedItemsButton({ projectId, initialCount, initialL
     }
 
     poll()
-    pollRef.current = setInterval(poll, 1500)
+    pollRef.current = setInterval(poll, POLL_INTERVAL_MS)
   }, [projectId, router, stopPolling])
 
   useEffect(() => {

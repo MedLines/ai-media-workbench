@@ -4,6 +4,10 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { generateChaptersAction } from './actions'
 
+const POLL_INTERVAL_MS = 1500
+const POLL_TIMEOUT_MS = 120000
+const STALE_RUNNING_MS = 10 * 60 * 1000
+
 interface GenerateChaptersButtonProps {
   projectId: string
   initialCount: number
@@ -15,6 +19,7 @@ export function GenerateChaptersButton({ projectId, initialCount, initialLatestC
   const [isRunning, setIsRunning] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const pollStartRef = useRef<number | null>(null)
   const baselineRef = useRef({ count: initialCount, createdAt: initialLatestCreatedAt })
 
   const stopPolling = useCallback(() => {
@@ -22,21 +27,60 @@ export function GenerateChaptersButton({ projectId, initialCount, initialLatestC
       clearInterval(pollRef.current)
       pollRef.current = null
     }
+    pollStartRef.current = null
   }, [])
 
   const startPolling = useCallback(() => {
     if (pollRef.current) return
     const { count: baselineCount, createdAt: baselineCreatedAt } = baselineRef.current
+    pollStartRef.current = Date.now()
 
     const poll = async () => {
       try {
+        if (pollStartRef.current !== null && Date.now() - pollStartRef.current > POLL_TIMEOUT_MS) {
+          setError('Chapter generation timed out while waiting for completion. Please try again.')
+          setIsRunning(false)
+          stopPolling()
+          return
+        }
+
         const res = await fetch(`/projects/${projectId}/status`)
         if (!res.ok) return
         const data = await res.json()
+
+        const chapterJob = data.contentGeneration?.chapters
+        if (chapterJob?.status === 'running') {
+          setIsRunning(true)
+          if (chapterJob.startedAt) {
+            const startedAt = Date.parse(chapterJob.startedAt)
+            if (!isNaN(startedAt) && Date.now() - startedAt > STALE_RUNNING_MS) {
+              setError('This job appears stuck. Try again or restart the dev server.')
+              setIsRunning(false)
+              stopPolling()
+              return
+            }
+          }
+        }
+
+        if (chapterJob?.status === 'failed') {
+          setError(chapterJob.error ?? 'Chapter generation failed.')
+          setIsRunning(false)
+          stopPolling()
+          return
+        }
+
         const countIncreased = data.chapterCount > baselineCount
         const timestampChanged = baselineCreatedAt === null
           ? data.latestChapterCreatedAt !== null
           : data.latestChapterCreatedAt !== null && data.latestChapterCreatedAt !== baselineCreatedAt
+
+        if (chapterJob?.status === 'succeeded' && !(countIncreased || timestampChanged)) {
+          setError('Chapter generation finished but no new chapters were saved. Check logs and try again.')
+          setIsRunning(false)
+          stopPolling()
+          return
+        }
+
         if (countIncreased || timestampChanged) {
           setIsRunning(false)
           stopPolling()
@@ -48,7 +92,7 @@ export function GenerateChaptersButton({ projectId, initialCount, initialLatestC
     }
 
     poll()
-    pollRef.current = setInterval(poll, 1500)
+    pollRef.current = setInterval(poll, POLL_INTERVAL_MS)
   }, [projectId, router, stopPolling])
 
   useEffect(() => {

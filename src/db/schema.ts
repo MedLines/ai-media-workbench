@@ -1,4 +1,4 @@
-import { sqliteTable, text, integer } from 'drizzle-orm/sqlite-core'
+import { sqliteTable, text, integer, uniqueIndex } from 'drizzle-orm/sqlite-core'
 import { relations } from 'drizzle-orm'
 
 export const mediaProjects = sqliteTable('media_projects', {
@@ -68,11 +68,27 @@ export const extractedItems = sqliteTable('extracted_items', {
   createdAt: integer('created_at', { mode: 'timestamp' }).notNull().$defaultFn(() => new Date()),
 })
 
+export const contentGenerationJobs = sqliteTable('content_generation_jobs', {
+  id: text('id').primaryKey(),
+  projectId: text('project_id')
+    .notNull()
+    .references(() => mediaProjects.id, { onDelete: 'cascade' }),
+  taskType: text('task_type', { enum: ['extracted-items', 'chapters'] }).notNull(),
+  status: text('status', { enum: ['idle', 'running', 'succeeded', 'failed'] }).notNull().default('idle'),
+  error: text('error'),
+  startedAt: integer('started_at', { mode: 'timestamp' }),
+  finishedAt: integer('finished_at', { mode: 'timestamp' }),
+  updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull().$defaultFn(() => new Date()),
+}, (table) => ({
+  projectTaskUnique: uniqueIndex('content_generation_jobs_project_task_unique').on(table.projectId, table.taskType),
+}))
+
 export const mediaProjectsRelations = relations(mediaProjects, ({ many }) => ({
   transcriptSegments: many(transcriptSegments),
   extractedItems: many(extractedItems),
   qaMessages: many(qaMessages),
   chapters: many(chapters),
+  contentGenerationJobs: many(contentGenerationJobs),
 }))
 
 export const transcriptSegmentsRelations = relations(transcriptSegments, ({ one }) => ({
@@ -103,6 +119,13 @@ export const chaptersRelations = relations(chapters, ({ one }) => ({
   }),
 }))
 
+export const contentGenerationJobsRelations = relations(contentGenerationJobs, ({ one }) => ({
+  project: one(mediaProjects, {
+    fields: [contentGenerationJobs.projectId],
+    references: [mediaProjects.id],
+  }),
+}))
+
 export type SelectMediaProject = typeof mediaProjects.$inferSelect
 export type InsertMediaProject = typeof mediaProjects.$inferInsert
 export type SelectTranscriptSegment = typeof transcriptSegments.$inferSelect
@@ -113,3 +136,5 @@ export type SelectQaMessage = typeof qaMessages.$inferSelect
 export type InsertQaMessage = typeof qaMessages.$inferInsert
 export type SelectChapter = typeof chapters.$inferSelect
 export type InsertChapter = typeof chapters.$inferInsert
+export type SelectContentGenerationJob = typeof contentGenerationJobs.$inferSelect
+export type InsertContentGenerationJob = typeof contentGenerationJobs.$inferInsert
