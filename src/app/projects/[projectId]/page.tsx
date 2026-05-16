@@ -26,29 +26,38 @@ export default async function ProjectDetailPage({
   const mediaKind = detectMediaKind(project.audioUrl)
 
   return (
-    <div className="mx-auto max-w-6xl mt-6 px-4">
-      <div className="flex items-center justify-between mb-6">
+    <div className="mx-auto mt-6 max-w-6xl px-4 pb-10 text-zinc-50">
+      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h1 className="text-xl font-semibold">{project.title}</h1>
+          <h1 className="text-xl font-semibold text-zinc-50">{project.title}</h1>
           {project.description && (
-            <p className="text-sm text-gray-600 mt-1">{project.description}</p>
+            <p className="mt-1 max-w-3xl text-sm text-zinc-400">{project.description}</p>
           )}
+          <div className="mt-3 flex flex-wrap gap-4 text-xs text-zinc-500">
+            <span>{project.transcript.length} segments</span>
+            <span>{project.extractedItems.length} items</span>
+            <span>{project.chapters.length} chapters</span>
+            <span>{project.qaMessages.length} Q&A</span>
+          </div>
         </div>
         <Link
           href="/projects/new"
-          className="text-sm text-blue-600 hover:underline"
+          className="rounded-md border border-white/10 bg-zinc-900 px-3 py-1.5 text-sm font-medium text-zinc-300 hover:bg-zinc-800 hover:text-zinc-50"
         >
           New project
         </Link>
       </div>
 
       {project.hasStaleContent && (
-        <div className="border border-amber-300 bg-amber-50 rounded p-3 text-sm text-amber-800">
-          Transcript was edited after some generated content was created. Regenerate outputs for best accuracy.
+        <div className="mb-6 rounded-lg border border-amber-500/20 bg-amber-500/10 p-4 text-sm text-amber-200">
+          <p className="font-medium text-amber-400">Generated content may be outdated.</p>
+          <p className="mt-1">
+            Transcript edits happened after some items, chapters, or answers were generated. Regenerate outputs for best accuracy.
+          </p>
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-[1fr_280px] gap-6">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="min-w-0 space-y-4">
           {hasMediaWithTranscript ? (
             <ProjectWorkbench
@@ -63,61 +72,43 @@ export default async function ProjectDetailPage({
           ) : (
             <>
               {project.audioUrl && (
-                <div>
-                  <h2 className="text-sm font-medium mb-2">Media</h2>
+                <section className="overflow-hidden rounded-xl border border-white/10 bg-black">
                   {mediaKind === 'video' ? (
-                    <video controls src={`/projects/${project.id}/media`} className="w-full" />
+                    <video controls src={`/projects/${project.id}/media`} className="w-full aspect-video" />
                   ) : (
-                    <audio controls src={`/projects/${project.id}/media`} className="w-full" />
+                    <div className="p-4 bg-zinc-900">
+                      <audio controls src={`/projects/${project.id}/media`} className="w-full" />
+                    </div>
                   )}
-                </div>
+                </section>
               )}
               {project.transcript.length > 0 ? (
-                <p className="text-sm text-gray-500 italic">
-                  Transcript exists but no media available for playback.
-                </p>
+                <div className="mt-6 rounded-md border border-white/10 bg-zinc-900/50 p-4 text-sm text-zinc-400">
+                  Transcript exists but no media file is available for playback.
+                </div>
               ) : (
-                <p className="text-sm text-gray-500 italic">
-                  No transcript yet. Start processing to generate one.
-                </p>
+                <div className="mt-6 rounded-xl border border-dashed border-white/10 bg-zinc-900/30 p-8 text-center text-sm text-zinc-500">
+                  No transcript yet. Start processing from the sidebar to generate one.
+                </div>
               )}
             </>
           )}
         </div>
 
-        <aside className="space-y-4">
-          <div>
-            <h2 className="text-sm font-medium mb-2">Processing</h2>
-            <ProjectProcessingPanel
-              projectId={project.id}
-              initialJobState={project.jobState}
-              runtimeMode={project.runtimeMode}
-            />
-          </div>
-
-          <div className="border rounded p-4 space-y-2 text-sm">
-            <h2 className="font-medium">Project</h2>
-            <div className="flex justify-between">
-              <span className="text-gray-500">Transcript segments</span>
-              <span>{project.transcript.length}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-gray-500">Extracted items</span>
-              <span>{project.extractedItems.length}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-gray-500">Q&A messages</span>
-              <span>{project.qaMessages.length}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-gray-500">Chapters</span>
-              <span>{project.chapters.length}</span>
-            </div>
-          </div>
+        <aside className="lg:sticky lg:top-4 lg:self-start">
+          <div className="rounded-lg border border-white/10 bg-zinc-900/50 p-4 space-y-6">
+            <section className="space-y-3">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">Processing</h2>
+              <ProjectProcessingPanel
+                projectId={project.id}
+                initialJobState={project.jobState}
+                runtimeMode={project.runtimeMode}
+              />
+            </section>
 
           {project.transcript.length > 0 && (
-            <div className="border rounded p-4 space-y-2">
-              <h2 className="text-sm font-medium">Generate</h2>
+            <section className="space-y-3 pt-4 border-t border-white/5">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">Generate</h2>
               <div className="space-y-2">
                 <GenerateExtractedItemsButton
                   projectId={project.id}
@@ -130,45 +121,46 @@ export default async function ProjectDetailPage({
                   initialLatestCreatedAt={project.latestChapterCreatedAt?.toISOString() ?? null}
                 />
               </div>
-            </div>
+            </section>
           )}
 
           {(project.transcript.length > 0 ||
             project.chapters.length > 0 ||
             project.extractedItems.length > 0 ||
             project.qaMessages.length > 0) && (
-            <div className="border rounded p-4 space-y-2">
-              <h2 className="text-sm font-medium">Export</h2>
-              <div className="flex flex-wrap gap-2">
+            <section className="space-y-3 pt-4 border-t border-white/5">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">Export</h2>
+              <div className="flex flex-col gap-2">
                 {project.transcript.length > 0 && (
                   <>
                     <a
                       href={`/projects/${project.id}/transcript?format=txt`}
-                      className="text-sm border rounded px-3 py-1.5 text-blue-600 hover:bg-blue-50"
+                      className="rounded-md border border-white/10 bg-zinc-900/50 px-3 py-2 text-sm text-zinc-300 text-center hover:bg-zinc-800 hover:text-zinc-50"
                     >
-                      Transcript .txt
+                      Transcript (.txt)
                     </a>
                     <a
                       href={`/projects/${project.id}/transcript?format=md`}
-                      className="text-sm border rounded px-3 py-1.5 text-blue-600 hover:bg-blue-50"
+                      className="rounded-md border border-white/10 bg-zinc-900/50 px-3 py-2 text-sm text-zinc-300 text-center hover:bg-zinc-800 hover:text-zinc-50"
                     >
-                      Transcript .md
+                      Transcript (.md)
                     </a>
                   </>
                 )}
                 <a
                   href={`/projects/${project.id}/report`}
-                  className="text-sm border rounded px-3 py-1.5 text-blue-600 hover:bg-blue-50"
+                  className="rounded-md border border-white/10 bg-zinc-900/50 px-3 py-2 text-sm text-zinc-300 text-center hover:bg-zinc-800 hover:text-zinc-50"
                 >
-                  Report .md
+                  Full Report (.md)
                 </a>
               </div>
-            </div>
+            </section>
           )}
 
-          <div className="border border-red-200 rounded p-4 space-y-2">
-            <h2 className="text-sm font-medium text-red-700">Danger zone</h2>
-            <DeleteProjectButton projectId={project.id} projectTitle={project.title} />
+            <section className="space-y-3 pt-4 border-t border-white/5">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-red-500">Danger Zone</h2>
+              <DeleteProjectButton projectId={project.id} projectTitle={project.title} />
+            </section>
           </div>
         </aside>
       </div>

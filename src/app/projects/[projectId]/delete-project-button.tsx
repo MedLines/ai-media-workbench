@@ -22,7 +22,7 @@ export function DeleteProjectButton({ projectId, projectTitle }: DeleteProjectBu
       <button
         type="button"
         onClick={() => setConfirming(true)}
-        className="text-xs text-red-600 hover:underline"
+        className="w-full rounded-md border border-red-500/20 bg-red-500/10 px-4 py-2 text-sm font-medium text-red-400 hover:bg-red-500/20"
       >
         Delete project
       </button>
@@ -30,26 +30,28 @@ export function DeleteProjectButton({ projectId, projectTitle }: DeleteProjectBu
   }
 
   return (
-    <div className="flex items-center gap-2">
-      <span className="text-xs text-red-600">
+    <div className="space-y-2">
+      <span className="block text-sm text-red-400">
         Delete &ldquo;{projectTitle}&rdquo;?
       </span>
-      <button
-        type="button"
-        onClick={handleConfirm}
-        disabled={deleting}
-        className="text-xs text-red-600 hover:underline disabled:opacity-50"
-      >
-        {deleting ? 'Deleting...' : 'Confirm'}
-      </button>
-      <button
-        type="button"
-        onClick={() => setConfirming(false)}
-        disabled={deleting}
-        className="text-xs text-gray-500 hover:underline"
-      >
-        Cancel
-      </button>
+      <div className="flex gap-2">
+        <button
+          type="button"
+          onClick={handleConfirm}
+          disabled={deleting}
+          className="flex-1 rounded-md border border-red-500/20 bg-red-500/20 px-4 py-2 text-sm font-medium text-red-300 hover:bg-red-500/30 disabled:opacity-50"
+        >
+          {deleting ? 'Deleting...' : 'Confirm'}
+        </button>
+        <button
+          type="button"
+          onClick={() => setConfirming(false)}
+          disabled={deleting}
+          className="flex-1 rounded-md border border-white/10 bg-zinc-800 px-4 py-2 text-sm font-medium text-zinc-300 hover:bg-zinc-700"
+        >
+          Cancel
+        </button>
+      </div>
     </div>
   )
 }

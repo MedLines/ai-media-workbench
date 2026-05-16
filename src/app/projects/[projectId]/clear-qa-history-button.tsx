@@ -32,7 +32,7 @@ export function ClearQaHistoryButton({ projectId }: ClearQaHistoryButtonProps) {
       <button
         type="button"
         onClick={() => setConfirming(true)}
-        className="text-xs text-red-600 hover:underline"
+        className="text-xs text-red-400 hover:text-red-300"
       >
         Clear Q&A history
       </button>
@@ -41,14 +41,14 @@ export function ClearQaHistoryButton({ projectId }: ClearQaHistoryButtonProps) {
 
   return (
     <div className="flex items-center gap-2">
-      <span className="text-xs text-red-600">
+      <span className="text-xs text-red-400">
         Clear all Q&A history?
       </span>
       <button
         type="button"
         onClick={handleConfirm}
         disabled={isPending}
-        className="text-xs text-red-600 hover:underline disabled:opacity-50"
+        className="text-xs font-medium text-red-400 hover:text-red-300 disabled:opacity-50"
       >
         {isPending ? 'Clearing...' : 'Confirm'}
       </button>
@@ -56,12 +56,12 @@ export function ClearQaHistoryButton({ projectId }: ClearQaHistoryButtonProps) {
         type="button"
         onClick={() => { setConfirming(false); setError(null) }}
         disabled={isPending}
-        className="text-xs text-gray-500 hover:underline"
+        className="text-xs text-zinc-500 hover:text-zinc-300"
       >
         Cancel
       </button>
       {error && (
-        <span className="text-xs text-red-600">{error}</span>
+        <span className="text-xs text-red-400">{error}</span>
       )}
     </div>
   )

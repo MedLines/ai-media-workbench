@@ -1,7 +1,6 @@
 'use client'
 
 import { useState, useTransition } from 'react'
-import { useRouter } from 'next/navigation'
 import type { QaMessage } from '@/lib/workbench/types'
 import { formatTime } from '@/lib/workbench/format-time'
 import { askProjectQuestionAction } from './actions'
@@ -21,18 +20,16 @@ export function AskQuestionPanel({ projectId, qaMessages, onCitationClick }: Ask
   const [question, setQuestion] = useState('')
   const [isPending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
-  const router = useRouter()
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    const trimmed = question.trim()
-    if (!trimmed) return
+    if (!question.trim()) return
+
     setError(null)
     startTransition(async () => {
-      const result = await askProjectQuestionAction(projectId, trimmed)
+      const result = await askProjectQuestionAction(projectId, question)
       if (result.success) {
         setQuestion('')
-        router.refresh()
       } else {
         setError(result.error)
       }
@@ -40,82 +37,89 @@ export function AskQuestionPanel({ projectId, qaMessages, onCitationClick }: Ask
   }
 
   return (
-    <div className="border rounded p-4 space-y-3">
-      <h2 className="text-sm font-medium">Ask a question</h2>
+    <section className="space-y-4">
+      <div className="flex items-center justify-between">
+        <h3 className="text-sm font-semibold text-zinc-50">Q&A</h3>
+        <span className="text-xs text-zinc-500">{qaMessages.length}</span>
+      </div>
 
-      {qaMessages.length > 0 && (
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs text-gray-500">{qaMessages.length} message{qaMessages.length !== 1 ? 's' : ''}</span>
-            <ClearQaHistoryButton projectId={projectId} />
-          </div>
-          {qaMessages.map((msg) => {
-            if (msg.role === 'user') {
+      <div className="space-y-4">
+        {qaMessages.length > 0 && (
+          <div className="space-y-3 max-h-[400px] overflow-y-auto pr-2 scrollbar-thin">
+            {qaMessages.map((msg) => {
+              if (msg.role === 'user') {
+                return (
+                  <div key={msg.id} className="rounded-xl border border-white/5 bg-zinc-900/30 p-3 space-y-1">
+                    <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">You</p>
+                    <p className="text-sm font-medium text-zinc-100">{msg.content}</p>
+                  </div>
+                )
+              }
+
+              const content = msg.content
+              const text = typeof content === 'string' ? content : content.text
+              const citations = typeof content === 'string' ? { ranges: [] } : content.citations
+
               return (
-                <div key={msg.id} className="text-sm text-gray-800 pl-3 border-l-2 border-gray-300">
-                  {msg.content}
+                <div key={msg.id} className="rounded-xl border border-white/5 bg-zinc-900/50 p-4 space-y-2">
+                  <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">Assistant</p>
+                  <p className="text-sm leading-relaxed text-zinc-300">{text}</p>
+                  {citations.ranges.length > 0 && (
+                    <div className="flex flex-wrap gap-2 pt-2 border-t border-white/5 mt-3">
+                      {citations.ranges.map((range, i) => (
+                        <span key={`${range.segmentId}-${i}`} className="inline-flex items-center divide-x divide-white/10 rounded-md border border-white/5 bg-zinc-800/80 overflow-hidden">
+                          <button
+                            type="button"
+                            onClick={() => onCitationClick(range.startMs, range.endMs, range.segmentId)}
+                            className="px-2 py-1 text-xs font-medium text-zinc-300 transition-colors hover:bg-white/5 hover:text-zinc-50"
+                            title="Play source"
+                          >
+                            {formatTime(range.startMs)}
+                          </button>
+                          <a
+                            href={clipHref(projectId, range.startMs, range.endMs)}
+                            download
+                            className="px-2 py-1 text-[11px] font-medium uppercase tracking-wider text-zinc-500 transition-colors hover:bg-white/5 hover:text-zinc-300"
+                            title="Download clip"
+                          >
+                            Clip
+                          </a>
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )
-            }
+            })}
+          </div>
+        )}
 
-            const content = msg.content
-            const text = typeof content === 'string' ? content : content.text
-            const citations = typeof content === 'string' ? { ranges: [] } : content.citations
-
-            return (
-              <div key={msg.id} className="text-sm space-y-1">
-                <p>{text}</p>
-                {citations.ranges.length > 0 && (
-                  <div className="flex flex-wrap gap-1">
-{citations.ranges.map((range, i) => (
-                      <span key={`${range.segmentId}-${i}`} className="inline-flex items-center gap-0.5">
-                        <button
-                          type="button"
-                          onClick={() => onCitationClick(range.startMs, range.endMs, range.segmentId)}
-                          className="text-xs bg-blue-50 text-blue-600 px-1.5 py-0.5 rounded hover:bg-blue-100 cursor-pointer"
-                          aria-label={`Play ${formatTime(range.startMs)} – ${formatTime(range.endMs)}`}
-                        >
-                          {formatTime(range.startMs)} – {formatTime(range.endMs)}
-                        </button>
-                        <a
-                          href={clipHref(projectId, range.startMs, range.endMs)}
-                          download
-                          className="text-gray-300 hover:text-gray-600 text-xs"
-                          aria-label={`Download clip ${formatTime(range.startMs)} – ${formatTime(range.endMs)}`}
-                        >
-                          ⬇
-                        </a>
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )
-          })}
-        </div>
-      )}
-
-      <form onSubmit={handleSubmit} className="flex gap-2">
-        <input
-          type="text"
-          value={question}
-          onChange={(e) => setQuestion(e.target.value)}
-          placeholder="Ask about the transcript..."
-          className="flex-1 border rounded px-2 py-1 text-sm"
-          disabled={isPending}
-        />
-        <button
-          type="submit"
-          disabled={isPending || !question.trim()}
-          className="bg-blue-600 text-white rounded px-4 py-1 text-sm font-medium hover:bg-blue-700 disabled:opacity-50"
-        >
-          {isPending ? 'Thinking...' : 'Ask'}
-        </button>
-      </form>
-
-      {error && (
-        <p className="text-red-600 text-sm">{error}</p>
-      )}
-    </div>
+        <form onSubmit={handleSubmit} className="space-y-2">
+          <div className="flex gap-2">
+            <input
+              type="text"
+              value={question}
+              onChange={(e) => setQuestion(e.target.value)}
+              placeholder="Ask a question about this media..."
+              className="flex-1 rounded-md border border-white/10 bg-zinc-950 px-3 py-2 text-sm text-zinc-50 placeholder-zinc-500 focus:border-white/20 focus:outline-none focus:ring-1 focus:ring-white/20"
+              disabled={isPending}
+            />
+            <button
+              type="submit"
+              disabled={isPending || !question.trim()}
+              className="rounded-md border border-white/10 bg-zinc-800 px-4 py-2 text-sm font-medium text-zinc-300 hover:bg-zinc-700 hover:text-zinc-50 disabled:opacity-50"
+            >
+              {isPending ? '...' : 'Ask'}
+            </button>
+          </div>
+          {error && <p className="text-xs text-red-400">{error}</p>}
+        </form>
+        {qaMessages.length > 0 && (
+          <div className="pt-2 text-right">
+            <ClearQaHistoryButton projectId={projectId} />
+          </div>
+        )}
+      </div>
+    </section>
   )
 }

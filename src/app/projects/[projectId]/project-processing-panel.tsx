@@ -107,40 +107,40 @@ export function ProjectProcessingPanel({
   }, [projectId])
 
   return (
-    <div className="border rounded p-4 space-y-3">
+    <div className="rounded-lg border border-white/10 bg-zinc-900 p-4 space-y-3">
       <div className="flex justify-between text-sm">
-        <span className="text-gray-500">Status</span>
-        <span>{STATUS_LABELS[jobState.status]}</span>
+        <span className="text-zinc-500">Status</span>
+        <span className="text-zinc-50">{STATUS_LABELS[jobState.status]}</span>
       </div>
 
       {jobState.progress > 0 && (
-        <div className="w-full bg-gray-200 rounded-full h-2">
+        <div className="w-full bg-zinc-800 rounded-full h-2">
           <div
-            className="bg-blue-600 rounded-full h-2 transition-all duration-500"
+            className="bg-zinc-300 rounded-full h-2 transition-all duration-500"
             style={{ width: `${jobState.progress}%` }}
           />
         </div>
       )}
 
       {'error' in jobState && jobState.error && (
-        <p className="text-red-600 text-sm">Error: {jobState.error}</p>
+        <p className="text-red-400 text-sm">Error: {jobState.error}</p>
       )}
 
       {actionError && (
-        <p className="text-red-600 text-sm">{actionError}</p>
+        <p className="text-red-400 text-sm">{actionError}</p>
       )}
 
       {showStartButton && (
         <button
           onClick={handleStart}
-          className="bg-blue-600 text-white rounded px-4 py-2 text-sm font-medium hover:bg-blue-700 disabled:opacity-50"
+          className="w-full rounded-md border border-white/10 bg-zinc-800 px-4 py-2 text-sm font-medium text-zinc-300 hover:bg-zinc-700 hover:text-zinc-50 disabled:opacity-50"
         >
           Start processing
         </button>
       )}
 
       {isActive && !isTerminal && (
-        <p className="text-sm text-gray-500">Processing...</p>
+        <p className="text-sm text-zinc-500">Processing...</p>
       )}
     </div>
   )
