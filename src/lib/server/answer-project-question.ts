@@ -263,6 +263,7 @@ export async function answerProjectQuestion(
     const { segments: contextSegments } = await selector.selectContext(
       project.transcript,
       question,
+      { projectId: project.id },
     )
 
     const maxTokens = Math.min(ANALYSIS_MAX_TOKENS, MAX_TOKENS_CAP)

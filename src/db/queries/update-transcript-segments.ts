@@ -2,6 +2,7 @@ import { db, sqlite } from '@/db/index'
 import { transcriptSegments } from '@/db/schema'
 import { eq } from 'drizzle-orm'
 import crypto from 'node:crypto'
+import { rebuildProjectFts } from './fts-sync'
 
 export interface ReplaceTranscriptSegmentInput {
   id?: string
@@ -35,6 +36,7 @@ export async function replaceProjectTranscriptSegments(
 
   if (segments.length === 0) {
     await db.delete(transcriptSegments).where(eq(transcriptSegments.projectId, projectId))
+    rebuildProjectFts(projectId, [])
     return { success: true, insertedCount: 0 }
   }
 
@@ -54,6 +56,8 @@ export async function replaceProjectTranscriptSegments(
   })
 
   deleteAndInsert()
+
+  rebuildProjectFts(projectId, rows.map((r) => ({ id: r.id, text: r.text, speaker: r.speaker })))
 
   return { success: true, insertedCount: rows.length }
 }

@@ -1,9 +1,11 @@
 import type { TranscriptSegment } from '@/lib/workbench/types'
 
+export type ContextStrategy = 'full' | 'keyword'
+
 export interface ContextSelection {
   segments: TranscriptSegment[]
   estimatedTokens: number
-  strategy: 'full'
+  strategy: ContextStrategy
 }
 
 export interface ContextSelector {
@@ -16,4 +18,5 @@ export interface ContextSelector {
 
 export interface ContextSelectorOptions {
   maxTokens?: number
+  projectId?: string
 }

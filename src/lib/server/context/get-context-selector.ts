@@ -1,9 +1,8 @@
-import type { ContextSelector } from './types'
+import type { ContextSelector, ContextStrategy } from './types'
 import { FullTranscriptContextSelector } from './full-transcript-context-selector'
+import { KeywordContextSelector } from './keyword-context-selector'
 
-type ContextStrategy = 'full'
-
-const VALID_STRATEGIES: ContextStrategy[] = ['full']
+const VALID_STRATEGIES: ContextStrategy[] = ['full', 'keyword']
 
 export function getContextSelector(strategy?: string): ContextSelector {
   const resolved = (strategy ?? process.env.CONTEXT_STRATEGY ?? 'full') as ContextStrategy
@@ -15,5 +14,11 @@ export function getContextSelector(strategy?: string): ContextSelector {
     return new FullTranscriptContextSelector()
   }
 
-  return new FullTranscriptContextSelector()
+  switch (resolved) {
+    case 'keyword':
+      return new KeywordContextSelector()
+    case 'full':
+    default:
+      return new FullTranscriptContextSelector()
+  }
 }

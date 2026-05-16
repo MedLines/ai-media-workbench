@@ -1,6 +1,7 @@
 import { db } from '@/db/index'
 import { mediaProjects, transcriptSegments } from '@/db/schema'
 import { eq, and } from 'drizzle-orm'
+import { updateSegmentFts } from './fts-sync'
 
 export interface UpdateTranscriptSegmentInput {
   text: string
@@ -32,6 +33,20 @@ export async function updateTranscriptSegment(
     .update(transcriptSegments)
     .set(setFields)
     .where(and(eq(transcriptSegments.id, segmentId), eq(transcriptSegments.projectId, projectId)))
+
+  const finalText = trimmed
+  const finalSpeaker = input.speaker !== undefined ? (input.speaker?.trim() || null) : undefined
+
+  if (finalSpeaker !== undefined) {
+    updateSegmentFts(segmentId, projectId, finalText, finalSpeaker)
+  } else {
+    const row = db
+      .select({ speaker: transcriptSegments.speaker })
+      .from(transcriptSegments)
+      .where(eq(transcriptSegments.id, segmentId))
+      .get()
+    updateSegmentFts(segmentId, projectId, finalText, row?.speaker ?? null)
+  }
 
   await db
     .update(mediaProjects)
