@@ -4,7 +4,6 @@ import type { ReplaceChapterInput } from '@/db/queries/update-chapters'
 import { getAnalysisProvider } from '@/lib/server/analysis/get-analysis-provider'
 import type { AnalysisInput, AnalysisProviderErrorDetails } from '@/lib/server/analysis/types'
 import { buildAnalysisInput, buildRetryAnalysisInput, getCappedMaxTokens, getTaskProfile } from '@/lib/server/analysis/task-profiles'
-import { buildRepresentativeTranscriptContext } from '@/lib/server/context/build-representative-transcript-context'
 import { extractJsonStr } from '@/lib/server/generate-extracted-items'
 
 interface GenerateChaptersResult {
@@ -22,10 +21,31 @@ type GenerateResult = GenerateChaptersResult | GenerateChaptersError
 const chaptersProfile = getTaskProfile('chapters')
 const LONG_TRANSCRIPT_DURATION_THRESHOLD_MS = 10 * 60 * 1000
 const LONG_TRANSCRIPT_SEGMENT_THRESHOLD = 180
-const REPRESENTATIVE_CONTEXT_MAX_SEGMENTS = 140
+const COVERAGE_WINDOW_CONTEXT_MAX_SEGMENTS = 9
+const COVERAGE_VALIDATION_MIN_RATIO = 0.85
+const COVERAGE_VALIDATION_MIN_END_RATIO = 0.85
 const ANALYSIS_STAGE_TIMEOUT_MS = parseInt(process.env.ANALYSIS_STAGE_TIMEOUT_MS ?? '120000', 10)
 
 type TranscriptSeg = { id: string; startMs: number; endMs: number; text: string; speaker?: string }
+
+interface ChapterWindow {
+  windowIndex: number
+  startMs: number
+  endMs: number
+}
+
+interface WindowContext {
+  window: ChapterWindow
+  segments: TranscriptSeg[]
+}
+
+interface CoverageValidationResult {
+  ok: boolean
+  coverageRatio: number
+  lastEndRatio: number
+  firstStartGapMs: number
+  error?: string
+}
 
 interface ChapterRange {
   min: number
@@ -51,6 +71,83 @@ function shouldUseRepresentativeContext(transcript: TranscriptSeg[]): boolean {
     || getTranscriptDurationMs(transcript) >= LONG_TRANSCRIPT_DURATION_THRESHOLD_MS
 }
 
+function pickEvenlySpacedIndices(total: number, desired: number): number[] {
+  if (total <= 0 || desired <= 0) return []
+  if (total <= desired) return Array.from({ length: total }, (_, i) => i)
+
+  const indices = new Set<number>([0, total - 1])
+  for (let i = 0; i < desired; i++) {
+    const ratio = desired <= 1 ? 0 : i / (desired - 1)
+    indices.add(Math.round(ratio * (total - 1)))
+    if (indices.size >= desired) break
+  }
+
+  return [...indices]
+    .sort((a, b) => a - b)
+    .slice(0, desired)
+}
+
+function getCoverageChapterCount(durationMs: number): number {
+  const durationMinutes = durationMs / (60 * 1000)
+
+  if (durationMinutes >= 120) return 10
+  if (durationMinutes >= 90) return 9
+  if (durationMinutes >= 60) return 8
+  if (durationMinutes >= 45) return 7
+  if (durationMinutes >= 30) return 6
+  if (durationMinutes >= 20) return 5
+  return 4
+}
+
+function planCoverageChapterWindows(transcript: TranscriptSeg[]): ChapterWindow[] {
+  if (transcript.length === 0) return []
+
+  const ordered = [...transcript].sort((a, b) => a.startMs - b.startMs)
+  const transcriptStartMs = ordered[0].startMs
+  const transcriptEndMs = ordered[ordered.length - 1].endMs
+  const totalDurationMs = Math.max(1, transcriptEndMs - transcriptStartMs)
+  const chapterCount = getCoverageChapterCount(totalDurationMs)
+
+  const windows: ChapterWindow[] = []
+  for (let i = 0; i < chapterCount; i++) {
+    const rawStart = transcriptStartMs + Math.floor((totalDurationMs * i) / chapterCount)
+    const rawEnd = i === chapterCount - 1
+      ? transcriptEndMs
+      : transcriptStartMs + Math.floor((totalDurationMs * (i + 1)) / chapterCount)
+
+    const startMs = i === 0 ? transcriptStartMs : Math.max(rawStart, windows[i - 1].endMs)
+    const endMs = i === chapterCount - 1 ? transcriptEndMs : Math.max(startMs + 1, rawEnd)
+    windows.push({ windowIndex: i, startMs, endMs })
+  }
+
+  if (windows.length > 0) {
+    windows[0].startMs = transcriptStartMs
+    windows[windows.length - 1].endMs = transcriptEndMs
+  }
+
+  return windows
+}
+
+function pickWindowRepresentativeSegments(windowSegments: TranscriptSeg[], maxSegments: number): TranscriptSeg[] {
+  if (windowSegments.length <= maxSegments) return windowSegments
+
+  const selectedIndices = pickEvenlySpacedIndices(windowSegments.length, maxSegments)
+  return selectedIndices.map((idx) => windowSegments[idx])
+}
+
+function buildCoverageWindowContexts(transcript: TranscriptSeg[], windows: ChapterWindow[]): WindowContext[] {
+  const ordered = [...transcript].sort((a, b) => a.startMs - b.startMs)
+
+  return windows.map((window) => {
+    const windowSegments = ordered.filter((seg) => seg.endMs > window.startMs && seg.startMs < window.endMs)
+    const selected = pickWindowRepresentativeSegments(windowSegments, COVERAGE_WINDOW_CONTEXT_MAX_SEGMENTS)
+    return {
+      window,
+      segments: selected,
+    }
+  })
+}
+
 const SYSTEM_PROMPT = `You are a precise transcript analysis assistant. You divide transcripts into chapters that represent real topic shifts.
 
 CRITICAL RULES:
@@ -64,6 +161,8 @@ CRITICAL RULES:
 /no_think`
 
 const JSON_EXAMPLE = `{"chapters":[{"title":"Introduction","summary":"The speakers introduce the topic.","startMs":0,"endMs":15000},{"title":"Main discussion","summary":"They explore the core arguments.","startMs":15000,"endMs":45000},{"title":"Conclusion","summary":"Key takeaways and final thoughts.","startMs":45000,"endMs":60000}]}`
+
+const COVERAGE_JSON_EXAMPLE = `{"chapters":[{"windowIndex":0,"title":"Opening context","summary":"Sets up the topic and initial framing."},{"windowIndex":1,"title":"Core discussion","summary":"Develops the main ideas and evidence."},{"windowIndex":2,"title":"Wrap-up","summary":"Summarizes conclusions and final remarks."}]}`
 
 function buildChaptersPrompt(transcript: TranscriptSeg[], range: ChapterRange): string {
   const transcriptText = transcript
@@ -96,6 +195,45 @@ Do NOT return a single chapter object. Do NOT return a bare array. Return ONLY t
 
 Transcript:
 ${transcriptText}`
+}
+
+function formatWindowContext(segments: TranscriptSeg[]): string {
+  if (segments.length === 0) {
+    return '(no segments available in this window)'
+  }
+
+  return segments
+    .map((seg) => `[${seg.id}] ${seg.startMs}-${seg.endMs}ms${seg.speaker ? ` (${seg.speaker})` : ''}: ${seg.text}`)
+    .join('\n')
+}
+
+function buildCoverageChaptersPrompt(contexts: WindowContext[], totalDurationMs: number): string {
+  const windowsText = contexts
+    .map(({ window, segments }) => `Window ${window.windowIndex}: ${window.startMs}-${window.endMs}ms\nContext:\n${formatWindowContext(segments)}`)
+    .join('\n\n')
+
+  return `Create chapter titles and summaries for every provided timeline window. The windows already define full media coverage and must not be skipped.
+
+Return ONLY a valid JSON object with a "chapters" array.
+
+Required shape:
+${COVERAGE_JSON_EXAMPLE}
+
+Rules:
+- Return exactly ${contexts.length} chapter objects.
+- Include each windowIndex from 0 to ${Math.max(0, contexts.length - 1)} exactly once.
+- Each chapter object must include: windowIndex, title, summary.
+- title: short and specific.
+- summary: exactly 1 sentence.
+- Do NOT return startMs/endMs for this long-transcript mode.
+- Do NOT invent windows. Do NOT skip windows.
+- Do NOT output highlights, insights, quotes, or key moments. Only chapter metadata.
+- Timeline coverage is fixed by the provided windows (${totalDurationMs}ms total).
+
+Do NOT return a single chapter object. Do NOT return a bare array. Return ONLY the JSON object. No thinking. /no_think
+
+Window plan and representative context:
+${windowsText}`
 }
 
 function buildRepairPrompt(transcript: TranscriptSeg[], range: ChapterRange): string {
@@ -133,16 +271,51 @@ Transcript:
 ${transcriptText}`
 }
 
+function buildCoverageRepairPrompt(contexts: WindowContext[]): string {
+  return `[ERROR: Your previous response did not match the required format. You must return ONLY a valid JSON object with a "chapters" array.]
+
+Return ONLY this shape:
+${COVERAGE_JSON_EXAMPLE}
+
+Rules:
+- Return exactly ${contexts.length} chapters.
+- Include each windowIndex exactly once from 0 to ${Math.max(0, contexts.length - 1)}.
+- Each chapter must include windowIndex, title, summary.
+- Do NOT include startMs or endMs.
+- No markdown. No explanations. /no_think
+
+${contexts
+  .map(({ window, segments }) => `Window ${window.windowIndex}: ${window.startMs}-${window.endMs}ms\n${formatWindowContext(segments)}`)
+  .join('\n\n')}`
+}
+
 interface ParsedOutput {
   chapters: ReplaceChapterInput[]
   error?: string
-  retryReason?: 'single_object' | 'wrong_count' | 'malformed_json' | 'unknown_format' | 'ordering'
-  diagnostics: {
-    rawParsedCount: number
-    validChapterCount: number
-    finalChapterCount: number
-    rejectionReasons: string[]
-  }
+  retryReason?: ParseRetryReason
+  diagnostics: ParseDiagnostics
+}
+
+interface CoverageChapterOutput {
+  windowIndex: number
+  title: string
+  summary: string
+}
+
+interface ParsedCoverageOutput {
+  chapters: CoverageChapterOutput[]
+  error?: string
+  retryReason?: ParseRetryReason
+  diagnostics: ParseDiagnostics
+}
+
+type ParseRetryReason = 'single_object' | 'wrong_count' | 'malformed_json' | 'unknown_format' | 'ordering'
+
+interface ParseDiagnostics {
+  rawParsedCount: number
+  validChapterCount: number
+  finalChapterCount: number
+  rejectionReasons: string[]
 }
 
 function getAnalysisModelName(providerName: string): string | null {
@@ -361,6 +534,272 @@ function parseChaptersModelOutput(text: string, transcript: TranscriptSeg[]): Pa
   return { chapters, diagnostics }
 }
 
+function parseCoverageModelOutput(text: string, windows: ChapterWindow[]): ParsedCoverageOutput {
+  const expectedWindowIndices = new Set<number>(windows.map((w) => w.windowIndex))
+  const baseDiagnostics: ParseDiagnostics = {
+    rawParsedCount: 0,
+    validChapterCount: 0,
+    finalChapterCount: 0,
+    rejectionReasons: [],
+  }
+
+  const jsonStr = extractJsonStr(text)
+  if (!jsonStr) {
+    return {
+      chapters: [],
+      error: `Model output does not contain valid JSON. Output starts with: ${text.substring(0, 200)}`,
+      retryReason: 'unknown_format',
+      diagnostics: baseDiagnostics,
+    }
+  }
+
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(jsonStr)
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e)
+    return {
+      chapters: [],
+      error: `JSON parse error: ${msg}. Output starts with: ${jsonStr.substring(0, 200)}`,
+      retryReason: 'malformed_json',
+      diagnostics: baseDiagnostics,
+    }
+  }
+
+  let rawChapters: unknown[]
+  if (typeof parsed === 'object' && parsed !== null && 'chapters' in parsed && Array.isArray((parsed as Record<string, unknown>).chapters)) {
+    rawChapters = (parsed as Record<string, unknown>).chapters as unknown[]
+  } else if (Array.isArray(parsed)) {
+    rawChapters = parsed
+  } else if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed) && !('chapters' in parsed)) {
+    return {
+      chapters: [],
+      error: 'Model returned a single chapter object instead of {"chapters": [...]}. Must return a chapters array.',
+      retryReason: 'single_object',
+      diagnostics: baseDiagnostics,
+    }
+  } else {
+    return {
+      chapters: [],
+      error: 'Model output is not a recognized JSON format (expected {"chapters": [...]}).',
+      retryReason: 'unknown_format',
+      diagnostics: baseDiagnostics,
+    }
+  }
+
+  const diagnostics: ParseDiagnostics = {
+    rawParsedCount: rawChapters.length,
+    validChapterCount: 0,
+    finalChapterCount: 0,
+    rejectionReasons: [],
+  }
+
+  if (rawChapters.length === 0) {
+    return {
+      chapters: [],
+      error: 'Model returned an empty chapters array.',
+      retryReason: 'wrong_count',
+      diagnostics,
+    }
+  }
+
+  const byWindowIndex = new Map<number, CoverageChapterOutput>()
+  for (const ch of rawChapters) {
+    if (typeof ch !== 'object' || ch === null) {
+      diagnostics.rejectionReasons.push('non-object entry')
+      continue
+    }
+
+    const obj = ch as Record<string, unknown>
+    const windowIndex = typeof obj.windowIndex === 'number' ? Math.trunc(obj.windowIndex) : NaN
+    const title = String(obj.title ?? '').trim()
+    const summary = String(obj.summary ?? '').trim()
+
+    if (Number.isNaN(windowIndex)) {
+      diagnostics.rejectionReasons.push('chapter missing windowIndex')
+      continue
+    }
+    if (!expectedWindowIndices.has(windowIndex)) {
+      diagnostics.rejectionReasons.push(`unknown windowIndex ${windowIndex}`)
+      continue
+    }
+    if (!title) {
+      diagnostics.rejectionReasons.push(`window ${windowIndex} missing title`)
+      continue
+    }
+    if (!summary) {
+      diagnostics.rejectionReasons.push(`window ${windowIndex} missing summary`)
+      continue
+    }
+    if (byWindowIndex.has(windowIndex)) {
+      diagnostics.rejectionReasons.push(`duplicate windowIndex ${windowIndex}`)
+      continue
+    }
+
+    byWindowIndex.set(windowIndex, { windowIndex, title, summary })
+  }
+
+  diagnostics.validChapterCount = byWindowIndex.size
+
+  if (byWindowIndex.size !== windows.length) {
+    const missing = windows
+      .map((w) => w.windowIndex)
+      .filter((idx) => !byWindowIndex.has(idx))
+    diagnostics.finalChapterCount = byWindowIndex.size
+    return {
+      chapters: [...byWindowIndex.values()].sort((a, b) => a.windowIndex - b.windowIndex),
+      error: `Expected ${windows.length} chapters for coverage windows, got ${byWindowIndex.size}. Missing windowIndex values: ${missing.join(', ') || 'none'}.`,
+      retryReason: 'wrong_count',
+      diagnostics,
+    }
+  }
+
+  const chapters = windows.map((window) => byWindowIndex.get(window.windowIndex)!)
+  diagnostics.finalChapterCount = chapters.length
+  return { chapters, diagnostics }
+}
+
+function applyCoverageWindowChapters(
+  windows: ChapterWindow[],
+  modelChapters: CoverageChapterOutput[],
+): ReplaceChapterInput[] {
+  const byWindowIndex = new Map<number, CoverageChapterOutput>(
+    modelChapters.map((chapter) => [chapter.windowIndex, chapter]),
+  )
+
+  return windows.map((window) => {
+    const modelChapter = byWindowIndex.get(window.windowIndex)
+    if (!modelChapter) {
+      return {
+        title: `Chapter ${window.windowIndex + 1}`,
+        summary: 'Timeline coverage chapter.',
+        startMs: window.startMs,
+        endMs: window.endMs,
+      }
+    }
+
+    return {
+      title: modelChapter.title,
+      summary: modelChapter.summary,
+      startMs: window.startMs,
+      endMs: window.endMs,
+    }
+  })
+}
+
+function getCoverageWindowRanges(windows: ChapterWindow[]): string {
+  return windows.map((window) => `${window.windowIndex}:${window.startMs}-${window.endMs}`).join('|')
+}
+
+function getFinalChapterRanges(chapters: ReplaceChapterInput[]): string {
+  return chapters.map((chapter, index) => `${index}:${chapter.startMs}-${chapter.endMs}`).join('|')
+}
+
+function validateLongTranscriptCoverage(
+  chapters: ReplaceChapterInput[],
+  transcript: TranscriptSeg[],
+): CoverageValidationResult {
+  if (chapters.length === 0 || transcript.length === 0) {
+    return {
+      ok: false,
+      coverageRatio: 0,
+      lastEndRatio: 0,
+      firstStartGapMs: 0,
+      error: 'No chapters or transcript available for coverage validation.',
+    }
+  }
+
+  const ordered = [...chapters].sort((a, b) => a.startMs - b.startMs)
+  const transcriptStart = transcript[0].startMs
+  const transcriptEnd = transcript[transcript.length - 1].endMs
+  const totalDuration = Math.max(1, transcriptEnd - transcriptStart)
+  const allowedStartGapMs = Math.max(5_000, Math.round(totalDuration * 0.03))
+
+  for (let i = 1; i < ordered.length; i++) {
+    if (ordered[i].startMs < ordered[i - 1].startMs) {
+      return {
+        ok: false,
+        coverageRatio: 0,
+        lastEndRatio: 0,
+        firstStartGapMs: ordered[0].startMs - transcriptStart,
+        error: 'Coverage validation failed: chapters are not ordered by startMs.',
+      }
+    }
+  }
+
+  const firstStartGapMs = Math.max(0, ordered[0].startMs - transcriptStart)
+  const clipped = ordered
+    .map((chapter) => ({
+      startMs: Math.max(transcriptStart, chapter.startMs),
+      endMs: Math.min(transcriptEnd, chapter.endMs),
+    }))
+    .filter((chapter) => chapter.endMs > chapter.startMs)
+
+  let coveredMs = 0
+  let currentStart = clipped[0]?.startMs ?? transcriptStart
+  let currentEnd = clipped[0]?.endMs ?? transcriptStart
+
+  for (let i = 1; i < clipped.length; i++) {
+    const chapter = clipped[i]
+    if (chapter.startMs > currentEnd) {
+      coveredMs += currentEnd - currentStart
+      currentStart = chapter.startMs
+      currentEnd = chapter.endMs
+      continue
+    }
+    currentEnd = Math.max(currentEnd, chapter.endMs)
+  }
+  coveredMs += Math.max(0, currentEnd - currentStart)
+
+  const coverageRatio = coveredMs / totalDuration
+  const lastEndRatio = (ordered[ordered.length - 1].endMs - transcriptStart) / totalDuration
+  const hasLateChapter = ordered.some((chapter) => chapter.startMs >= transcriptStart + totalDuration * 0.6)
+
+  if (firstStartGapMs > allowedStartGapMs) {
+    return {
+      ok: false,
+      coverageRatio,
+      lastEndRatio,
+      firstStartGapMs,
+      error: `Coverage validation failed: first chapter starts too late (${firstStartGapMs}ms gap).`,
+    }
+  }
+  if (lastEndRatio < COVERAGE_VALIDATION_MIN_END_RATIO) {
+    return {
+      ok: false,
+      coverageRatio,
+      lastEndRatio,
+      firstStartGapMs,
+      error: `Coverage validation failed: last chapter ends too early (${Math.round(lastEndRatio * 100)}% of duration).`,
+    }
+  }
+  if (coverageRatio < COVERAGE_VALIDATION_MIN_RATIO) {
+    return {
+      ok: false,
+      coverageRatio,
+      lastEndRatio,
+      firstStartGapMs,
+      error: `Coverage validation failed: chapters cover only ${Math.round(coverageRatio * 100)}% of duration.`,
+    }
+  }
+  if (!hasLateChapter) {
+    return {
+      ok: false,
+      coverageRatio,
+      lastEndRatio,
+      firstStartGapMs,
+      error: 'Coverage validation failed: chapters cluster too early with no late timeline chapter.',
+    }
+  }
+
+  return {
+    ok: true,
+    coverageRatio,
+    lastEndRatio,
+    firstStartGapMs,
+  }
+}
+
 function normalizeFinalChapters(chapters: ReplaceChapterInput[], transcript: TranscriptSeg[]): ReplaceChapterInput[] {
   if (chapters.length === 0 || transcript.length === 0) return chapters
 
@@ -460,28 +899,198 @@ export async function generateChapters(projectId: string): Promise<GenerateResul
     return { success: true, count: replaceResult.insertedCount }
   }
 
-  const useRepresentative = shouldUseRepresentativeContext(project.transcript)
-  const contextResult = useRepresentative
-    ? buildRepresentativeTranscriptContext(project.transcript, { maxSegments: REPRESENTATIVE_CONTEXT_MAX_SEGMENTS })
-    : {
-        segments: project.transcript,
-        diagnostics: {
-          totalSegments: project.transcript.length,
-          selectedSegments: project.transcript.length,
-          durationMs: getTranscriptDurationMs(project.transcript),
-          approxChars: project.transcript.reduce((sum, s) => sum + s.text.length, 0),
-          approxTokens: Math.max(1, Math.round(project.transcript.reduce((sum, s) => sum + s.text.length, 0) / 4)),
-        },
+  const transcriptDurationMs = getTranscriptDurationMs(project.transcript)
+  const useCoverageWindows = shouldUseRepresentativeContext(project.transcript)
+
+  if (useCoverageWindows) {
+    const windows = planCoverageChapterWindows(project.transcript)
+    const windowContexts = buildCoverageWindowContexts(project.transcript, windows)
+    const totalSelectedSegments = windowContexts.reduce((sum, context) => sum + context.segments.length, 0)
+
+    logChapterDiagnostics('coverage-plan', {
+      provider: providerName,
+      model: modelName ?? 'n/a',
+      transcriptDurationMs,
+      transcriptSegments: project.transcript.length,
+      plannedChapterCount: windows.length,
+      selectedWindowContextSegments: totalSelectedSegments,
+      chapterWindowRanges: getCoverageWindowRanges(windows),
+      outputBudget: getCappedMaxTokens(chaptersProfile),
+    })
+
+    const firstResult = await generateWithTimeout(
+      buildAnalysisInput(chaptersProfile, {
+        systemPrompt: SYSTEM_PROMPT,
+        userPrompt: buildCoverageChaptersPrompt(windowContexts, transcriptDurationMs),
+      }),
+      'chapters:coverage:first-pass',
+    )
+
+    let finalResult = firstResult
+    let finalStage = 'chapters:coverage:first-pass'
+
+    if (!firstResult.success && (isRetryableEmptyContent(firstResult.details) || isLengthExhaustionError(firstResult.error, firstResult.details))) {
+      logChapterDiagnostics('retry-requested', {
+        provider: providerName,
+        model: modelName ?? 'n/a',
+        mode: 'coverage-windows',
+        reason: isLengthExhaustionError(firstResult.error, firstResult.details) ? 'length' : 'reasoning-empty',
+        firstPassError: firstResult.error,
+      })
+
+      const retryResult = await generateWithTimeout(
+        buildRetryAnalysisInput(chaptersProfile, {
+          systemPrompt: SYSTEM_PROMPT,
+          userPrompt: buildCoverageRepairPrompt(windowContexts),
+        }),
+        'chapters:coverage:retry',
+      )
+
+      if (retryResult.success) {
+        finalResult = retryResult
+        finalStage = 'chapters:coverage:retry'
+      } else {
+        const failure = formatProviderFailure('coverage retry', retryResult.error, retryResult.details)
+        logChapterDiagnostics('provider-failure', {
+          provider: providerName,
+          model: modelName ?? 'n/a',
+          stage: 'coverage-retry',
+          finishReason: retryResult.details?.finishReason,
+          emptyContent: retryResult.details?.emptyContent,
+          hasReasoningContent: retryResult.details?.hasReasoningContent,
+          error: retryResult.error,
+        }, 'error')
+        return { success: false, error: failure }
       }
+    }
+
+    if (!finalResult.success) {
+      const failure = formatProviderFailure('coverage first pass', finalResult.error, finalResult.details)
+      logChapterDiagnostics('provider-failure', {
+        provider: providerName,
+        model: modelName ?? 'n/a',
+        stage: 'coverage-first-pass',
+        finishReason: finalResult.details?.finishReason,
+        emptyContent: finalResult.details?.emptyContent,
+        hasReasoningContent: finalResult.details?.hasReasoningContent,
+        error: finalResult.error,
+      }, 'error')
+      return { success: false, error: failure }
+    }
+
+    let parsedCoverage = parseCoverageModelOutput(finalResult.text, windows)
+    logChapterDiagnostics('coverage-parse', {
+      provider: providerName,
+      model: modelName ?? 'n/a',
+      sourceStage: finalStage,
+      rawParsedCount: parsedCoverage.diagnostics.rawParsedCount,
+      validChapterCount: parsedCoverage.diagnostics.validChapterCount,
+      postParseCount: parsedCoverage.diagnostics.finalChapterCount,
+      retryReason: parsedCoverage.retryReason ?? 'none',
+      rejectionReasons: parsedCoverage.diagnostics.rejectionReasons.length > 0 ? parsedCoverage.diagnostics.rejectionReasons.join(' | ') : 'none',
+      parseError: parsedCoverage.error ?? 'none',
+    })
+
+    if (parsedCoverage.error) {
+      const repairResult = await generateWithTimeout(
+        buildRetryAnalysisInput(chaptersProfile, {
+          systemPrompt: SYSTEM_PROMPT,
+          userPrompt: buildCoverageRepairPrompt(windowContexts),
+        }),
+        'chapters:coverage:repair',
+      )
+
+      if (!repairResult.success) {
+        const failure = formatProviderFailure('coverage repair', repairResult.error, repairResult.details)
+        logChapterDiagnostics('provider-failure', {
+          provider: providerName,
+          model: modelName ?? 'n/a',
+          stage: 'coverage-repair',
+          finishReason: repairResult.details?.finishReason,
+          emptyContent: repairResult.details?.emptyContent,
+          hasReasoningContent: repairResult.details?.hasReasoningContent,
+          error: repairResult.error,
+        }, 'error')
+        return { success: false, error: failure }
+      }
+
+      parsedCoverage = parseCoverageModelOutput(repairResult.text, windows)
+      logChapterDiagnostics('coverage-parse-repair', {
+        provider: providerName,
+        model: modelName ?? 'n/a',
+        rawParsedCount: parsedCoverage.diagnostics.rawParsedCount,
+        validChapterCount: parsedCoverage.diagnostics.validChapterCount,
+        postParseCount: parsedCoverage.diagnostics.finalChapterCount,
+        retryReason: parsedCoverage.retryReason ?? 'none',
+        rejectionReasons: parsedCoverage.diagnostics.rejectionReasons.length > 0 ? parsedCoverage.diagnostics.rejectionReasons.join(' | ') : 'none',
+        parseError: parsedCoverage.error ?? 'none',
+      })
+
+      if (parsedCoverage.error) {
+        return {
+          success: false,
+          error: `Chapter generation failed: could not parse valid coverage chapters after repair. ${parsedCoverage.error}`,
+        }
+      }
+    }
+
+    const coverageMapped = applyCoverageWindowChapters(windows, parsedCoverage.chapters)
+    const normalizedCoverage = normalizeFinalChapters(coverageMapped, project.transcript)
+
+    if (normalizedCoverage.length === 0) {
+      return {
+        success: false,
+        error: 'Chapter generation failed: final chapter list is empty after coverage planning.',
+      }
+    }
+
+    const coverageValidation = validateLongTranscriptCoverage(normalizedCoverage, project.transcript)
+    logChapterDiagnostics('coverage-validation', {
+      provider: providerName,
+      model: modelName ?? 'n/a',
+      coveragePct: Math.round(coverageValidation.coverageRatio * 100),
+      lastEndPct: Math.round(coverageValidation.lastEndRatio * 100),
+      firstStartGapMs: coverageValidation.firstStartGapMs,
+      finalSavedChapterRanges: getFinalChapterRanges(normalizedCoverage),
+      validationError: coverageValidation.error ?? 'none',
+    }, coverageValidation.ok ? 'log' : 'error')
+
+    if (!coverageValidation.ok) {
+      return {
+        success: false,
+        error: coverageValidation.error ?? 'Chapter generation failed: long-transcript coverage validation failed.',
+      }
+    }
+
+    const replaceResult = await replaceProjectChapters(projectId, normalizedCoverage)
+    if (replaceResult.insertedCount === 0) {
+      return {
+        success: false,
+        error: 'Chapter generation failed: final saved chapter count is 0.',
+      }
+    }
+
+    logChapterDiagnostics('saved', {
+      provider: providerName,
+      model: modelName ?? 'n/a',
+      mode: 'coverage-windows',
+      transcriptDurationMs,
+      plannedChapterCount: windows.length,
+      finalSavedCount: replaceResult.insertedCount,
+      chapterWindowRanges: getCoverageWindowRanges(windows),
+      finalSavedChapterRanges: getFinalChapterRanges(normalizedCoverage),
+      coveragePct: Math.round(coverageValidation.coverageRatio * 100),
+    })
+
+    return { success: true, count: replaceResult.insertedCount }
+  }
 
   logChapterDiagnostics('context', {
     provider: providerName,
     model: modelName ?? 'n/a',
-    mode: useRepresentative ? 'representative' : 'full',
-    transcriptSegments: contextResult.diagnostics.totalSegments,
-    selectedSegments: contextResult.diagnostics.selectedSegments,
-    estChars: contextResult.diagnostics.approxChars,
-    estTokens: contextResult.diagnostics.approxTokens,
+    mode: 'full',
+    transcriptSegments: project.transcript.length,
+    transcriptDurationMs,
     requestedRange: `${range.min}-${range.max}`,
     requestedCount,
     outputBudget: getCappedMaxTokens(chaptersProfile),
@@ -490,7 +1099,7 @@ export async function generateChapters(projectId: string): Promise<GenerateResul
   const firstResult = await generateWithTimeout(
     buildAnalysisInput(chaptersProfile, {
       systemPrompt: SYSTEM_PROMPT,
-      userPrompt: buildChaptersPrompt(contextResult.segments, range),
+      userPrompt: buildChaptersPrompt(project.transcript, range),
     }),
     'chapters:first-pass',
   )
@@ -500,12 +1109,13 @@ export async function generateChapters(projectId: string): Promise<GenerateResul
 
   if (!firstResult.success && (isRetryableEmptyContent(firstResult.details) || isLengthExhaustionError(firstResult.error, firstResult.details))) {
     const retryPrompt = isLengthExhaustionError(firstResult.error, firstResult.details)
-      ? buildRepairPrompt(contextResult.segments, range)
-      : buildReasoningRetryPrompt(contextResult.segments, range)
+      ? buildRepairPrompt(project.transcript, range)
+      : buildReasoningRetryPrompt(project.transcript, range)
 
     logChapterDiagnostics('retry-requested', {
       provider: providerName,
       model: modelName ?? 'n/a',
+      mode: 'full',
       reason: isLengthExhaustionError(firstResult.error, firstResult.details) ? 'length' : 'reasoning-empty',
       firstPassError: firstResult.error,
     })
@@ -574,7 +1184,7 @@ export async function generateChapters(projectId: string): Promise<GenerateResul
     const repairResult = await generateWithTimeout(
       buildRetryAnalysisInput(chaptersProfile, {
         systemPrompt: SYSTEM_PROMPT,
-        userPrompt: buildRepairPrompt(contextResult.segments, range),
+        userPrompt: buildRepairPrompt(project.transcript, range),
       }),
       'chapters:repair',
     )
@@ -631,10 +1241,10 @@ export async function generateChapters(projectId: string): Promise<GenerateResul
   }
 
   const replaceResult = await replaceProjectChapters(projectId, normalized)
-
   logChapterDiagnostics('saved', {
     provider: providerName,
     model: modelName ?? 'n/a',
+    mode: 'full',
     finalSavedCount: replaceResult.insertedCount,
     requestedRange: `${range.min}-${range.max}`,
     requestedCount,
@@ -642,6 +1252,7 @@ export async function generateChapters(projectId: string): Promise<GenerateResul
     validChapterCount: parsed.diagnostics.validChapterCount,
     postParseCount: parsed.diagnostics.finalChapterCount,
     normalizedCount: normalized.length,
+    finalSavedChapterRanges: getFinalChapterRanges(normalized),
     rejectionReasons: parsed.diagnostics.rejectionReasons.length > 0 ? parsed.diagnostics.rejectionReasons.join(' | ') : 'none',
   })
 
@@ -659,4 +1270,9 @@ export {
   parseChaptersModelOutput,
   acceptableChapterRange,
   shouldUseRepresentativeContext,
+  planCoverageChapterWindows,
+  buildCoverageWindowContexts,
+  applyCoverageWindowChapters,
+  validateLongTranscriptCoverage,
+  parseCoverageModelOutput,
 }

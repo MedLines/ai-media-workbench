@@ -4,12 +4,16 @@ import { replaceProjectChapters } from '@/db/queries/update-chapters'
 import type { ReplaceChapterInput } from '@/db/queries/update-chapters'
 import { getMediaProjectById } from '@/db/queries/get-media-project'
 import { deleteMediaProject } from '@/db/queries/delete-media-project'
-import { buildRepresentativeTranscriptContext } from '@/lib/server/context/build-representative-transcript-context'
 import {
   generateChapters,
   parseChaptersModelOutput,
   acceptableChapterRange,
   shouldUseRepresentativeContext,
+  planCoverageChapterWindows,
+  buildCoverageWindowContexts,
+  parseCoverageModelOutput,
+  applyCoverageWindowChapters,
+  validateLongTranscriptCoverage,
 } from '@/lib/server/generate-chapters'
 
 async function check() {
@@ -532,46 +536,127 @@ async function check() {
   }
   console.log('   10s. All invalid chapters: OK (error + 0 chapters)')
 
-  console.log('\n11. Testing representative-context long transcript helpers...')
+  console.log('\n11. Testing coverage-first long transcript chapter planning...')
 
   // 11a. short transcript should stay single-pass path
   if (shouldUseRepresentativeContext(sampleTranscript)) {
-    console.error('   FAIL: short transcript should not use representative context path')
+    console.error('   FAIL: short transcript should not use long coverage-window path')
     process.exit(1)
   }
-  console.log('   11a. Short transcript stays single-pass: OK')
+  console.log('   11a. Short transcript stays simple/single-pass: OK')
 
-  // 11b. long transcript should use representative context path
+  // 11b. long transcript should use coverage-window path
   if (!shouldUseRepresentativeContext(longTranscript)) {
-    console.error('   FAIL: long transcript should use representative context path')
+    console.error('   FAIL: long transcript should use coverage-window path')
     process.exit(1)
   }
-  console.log('   11b. Long transcript uses representative path: OK')
+  const longWindows = planCoverageChapterWindows(longTranscript)
+  if (longWindows.length < 4 || longWindows.length > 6) {
+    console.error(`   FAIL: Medium-long transcript should plan ~4-6 windows, got ${longWindows.length}`)
+    process.exit(1)
+  }
+  if (longWindows[0].startMs !== longTranscript[0].startMs) {
+    console.error('   FAIL: First coverage window should start at transcript start')
+    process.exit(1)
+  }
+  if (longWindows[longWindows.length - 1].endMs !== longTranscript[longTranscript.length - 1].endMs) {
+    console.error('   FAIL: Last coverage window should end at transcript end')
+    process.exit(1)
+  }
+  for (let i = 1; i < longWindows.length; i++) {
+    if (longWindows[i].startMs < longWindows[i - 1].endMs) {
+      console.error('   FAIL: Coverage windows should be ordered and non-overlapping')
+      process.exit(1)
+    }
+  }
+  console.log(`   11b. Long transcript windows cover full timeline (${longWindows.length} windows): OK`)
 
-  // 11c. representative context covers beginning/middle/end
-  const rep = buildRepresentativeTranscriptContext(longTranscript, { maxSegments: 8 })
-  if (rep.segments.length === 0) {
-    console.error('   FAIL: representative context returned zero segments')
+  // 11c. each coverage window gets representative context
+  const longWindowContexts = buildCoverageWindowContexts(longTranscript, longWindows)
+  if (longWindowContexts.some((ctx) => ctx.segments.length === 0)) {
+    console.error('   FAIL: Every coverage window should include representative segments')
     process.exit(1)
   }
-  if (rep.segments[0].id !== longTranscript[0].id) {
-    console.error('   FAIL: representative context should include beginning segment')
+  const hasEarlyWindow = longWindowContexts.some((ctx) => ctx.window.startMs === longTranscript[0].startMs)
+  const hasLateWindow = longWindowContexts.some((ctx) => ctx.window.endMs === longTranscript[longTranscript.length - 1].endMs)
+  if (!hasEarlyWindow || !hasLateWindow) {
+    console.error('   FAIL: Coverage windows should include beginning and ending timeline windows')
     process.exit(1)
   }
-  if (rep.segments[rep.segments.length - 1].id !== longTranscript[longTranscript.length - 1].id) {
-    console.error('   FAIL: representative context should include ending segment')
+  console.log('   11c. Coverage windows include representative transcript context: OK')
+
+  // 11d. parse coverage response shape
+  const coverageJson = JSON.stringify({
+    chapters: longWindows.map((window) => ({
+      windowIndex: window.windowIndex,
+      title: `Window ${window.windowIndex + 1}`,
+      summary: `Summary for window ${window.windowIndex + 1}.`,
+    })),
+  })
+  const parsedCoverage = parseCoverageModelOutput(coverageJson, longWindows)
+  if (parsedCoverage.error || parsedCoverage.chapters.length !== longWindows.length) {
+    console.error(`   FAIL: Coverage JSON should parse and include all windows. Error: ${parsedCoverage.error}`)
     process.exit(1)
   }
-  const hasMiddle = rep.segments.some((s) => s.startMs >= 300000 && s.endMs <= 500000)
-  if (!hasMiddle) {
-    console.error('   FAIL: representative context should include middle-range segment')
+  const mappedCoverage = applyCoverageWindowChapters(longWindows, parsedCoverage.chapters)
+  if (mappedCoverage[0].startMs !== longWindows[0].startMs || mappedCoverage[mappedCoverage.length - 1].endMs !== longWindows[longWindows.length - 1].endMs) {
+    console.error('   FAIL: Mapped coverage chapters should preserve planned window timestamps')
     process.exit(1)
   }
-  if (rep.diagnostics.selectedSegments > rep.diagnostics.totalSegments) {
-    console.error('   FAIL: representative diagnostics selectedSegments cannot exceed totalSegments')
+  console.log('   11d. Coverage parse + timestamp preservation: OK')
+
+  // 11e. reject clustered early-only chapters
+  const clusteredEarly: ReplaceChapterInput[] = [
+    { title: 'Early 1', summary: 'Early part only.', startMs: 0, endMs: 120000 },
+    { title: 'Early 2', summary: 'Still early.', startMs: 120000, endMs: 240000 },
+    { title: 'Early 3', summary: 'Still early.', startMs: 240000, endMs: 300000 },
+  ]
+  const clusteredValidation = validateLongTranscriptCoverage(clusteredEarly, longTranscript)
+  if (clusteredValidation.ok) {
+    console.error('   FAIL: Clustered early-only chapters should fail coverage validation')
     process.exit(1)
   }
-  console.log(`   11c. Representative context covers beginning/middle/end (selected=${rep.diagnostics.selectedSegments}/${rep.diagnostics.totalSegments}): OK`)
+  console.log('   11e. Clustered early-only chapters rejected: OK')
+
+  // 11f. one-hour transcript plans 6-10 windows and validates full coverage
+  const oneHourTranscript = Array.from({ length: 120 }, (_, i) => ({
+    id: `seg-hour-${i}`,
+    startMs: i * 30000,
+    endMs: (i + 1) * 30000,
+    text: `Hour segment ${i}.`,
+  }))
+  const oneHourWindows = planCoverageChapterWindows(oneHourTranscript)
+  if (oneHourWindows.length < 6 || oneHourWindows.length > 10) {
+    console.error(`   FAIL: 1-hour transcript should plan ~6-10 windows, got ${oneHourWindows.length}`)
+    process.exit(1)
+  }
+  const oneHourModelChapters = oneHourWindows.map((window) => ({
+    windowIndex: window.windowIndex,
+    title: `Hour chapter ${window.windowIndex + 1}`,
+    summary: `Covers timeline window ${window.windowIndex + 1}.`,
+  }))
+  const oneHourMapped = applyCoverageWindowChapters(oneHourWindows, oneHourModelChapters)
+  const oneHourCoverage = validateLongTranscriptCoverage(oneHourMapped, oneHourTranscript)
+  if (!oneHourCoverage.ok) {
+    console.error(`   FAIL: One-hour mapped coverage should pass validation. ${oneHourCoverage.error}`)
+    process.exit(1)
+  }
+  console.log(`   11f. One-hour transcript coverage plan (${oneHourWindows.length} windows): OK`)
+
+  // 11g. missing window index is rejected
+  const missingWindowJson = JSON.stringify({
+    chapters: longWindows.slice(0, -1).map((window) => ({
+      windowIndex: window.windowIndex,
+      title: `Window ${window.windowIndex + 1}`,
+      summary: `Summary for window ${window.windowIndex + 1}.`,
+    })),
+  })
+  const parsedMissingWindow = parseCoverageModelOutput(missingWindowJson, longWindows)
+  if (!parsedMissingWindow.error) {
+    console.error('   FAIL: Missing coverage windowIndex should fail parsing')
+    process.exit(1)
+  }
+  console.log('   11g. Missing coverage windows rejected: OK')
 
   console.log('\n12. Cleaning up...')
   await deleteMediaProject(projectId)
