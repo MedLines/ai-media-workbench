@@ -2,12 +2,63 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import fs from 'node:fs'
 import path from 'node:path'
-import { getTranscriptionProvider } from './get-transcription-provider'
-import { mockTranscriptionProvider } from './mock-transcription-provider'
-import { localWhisperProvider } from './local-whisper-provider'
-import { fasterWhisperProvider } from './faster-whisper-provider'
 
 const execFileAsync = promisify(execFile)
+
+loadDotEnvLocal()
+
+function loadDotEnvLocal() {
+  const envLocalPath = path.resolve(process.cwd(), '.env.local')
+  if (!fs.existsSync(envLocalPath)) {
+    return
+  }
+
+  const content = fs.readFileSync(envLocalPath, 'utf-8')
+  const lines = content.split(/\r?\n/)
+
+  for (const line of lines) {
+    const trimmed = line.trim()
+    if (!trimmed || trimmed.startsWith('#')) {
+      continue
+    }
+
+    const normalized = trimmed.startsWith('export ') ? trimmed.slice(7).trim() : trimmed
+    const eqIndex = normalized.indexOf('=')
+    if (eqIndex <= 0) {
+      continue
+    }
+
+    const key = normalized.slice(0, eqIndex).trim()
+    const rawValue = normalized.slice(eqIndex + 1).trim()
+    if (!key) {
+      continue
+    }
+
+    if (process.env[key] !== undefined) {
+      continue
+    }
+
+    const value = parseEnvValue(rawValue)
+    process.env[key] = value
+  }
+}
+
+function parseEnvValue(rawValue: string): string {
+  const value = rawValue.trim()
+  if (
+    (value.startsWith('"') && value.endsWith('"'))
+    || (value.startsWith("'") && value.endsWith("'"))
+  ) {
+    return value.slice(1, -1)
+  }
+
+  const hashIndex = value.indexOf(' #')
+  if (hashIndex >= 0) {
+    return value.slice(0, hashIndex).trim()
+  }
+
+  return value
+}
 
 async function check() {
   console.log('Testing transcription provider\n')
@@ -20,6 +71,11 @@ async function check() {
   const fasterDevice = process.env.FASTER_WHISPER_DEVICE ?? 'auto'
   const fasterComputeType = process.env.FASTER_WHISPER_COMPUTE_TYPE ?? 'auto'
   const testMediaPath = process.env.TRANSCRIPTION_TEST_MEDIA_PATH ?? ''
+
+  const { getTranscriptionProvider } = await import('./get-transcription-provider')
+  const { mockTranscriptionProvider } = await import('./mock-transcription-provider')
+  const { localWhisperProvider } = await import('./local-whisper-provider')
+  const { fasterWhisperProvider } = await import('./faster-whisper-provider')
 
   console.log('1. Configuration:')
   console.log(`   TRANSCRIPTION_PROVIDER:        ${providerName}`)
