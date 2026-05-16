@@ -1,6 +1,7 @@
 import { getMediaProjectById } from '@/db/queries/get-media-project'
 import { getAnalysisProvider } from '@/lib/server/analysis/get-analysis-provider'
 import type { AnalysisProviderErrorDetails } from '@/lib/server/analysis/types'
+import { getContextSelector } from '@/lib/server/context/get-context-selector'
 import { extractJsonStr } from '@/lib/server/generate-extracted-items'
 import type { SourceRange } from '@/lib/workbench/types'
 
@@ -258,11 +259,17 @@ export async function answerProjectQuestion(
     }
     result = mockResult
   } else {
+    const selector = getContextSelector()
+    const { segments: contextSegments } = await selector.selectContext(
+      project.transcript,
+      question,
+    )
+
     const maxTokens = Math.min(ANALYSIS_MAX_TOKENS, MAX_TOKENS_CAP)
 
     const providerResult = await provider.generate({
       systemPrompt: SYSTEM_PROMPT,
-      userPrompt: buildLlamaPrompt(question, project.transcript),
+      userPrompt: buildLlamaPrompt(question, contextSegments),
       temperature: 0.3,
       maxTokens,
       responseMode: 'json',
@@ -276,7 +283,7 @@ export async function answerProjectQuestion(
 
       const retryResult = await provider.generate({
         systemPrompt: SYSTEM_PROMPT,
-        userPrompt: buildReasoningRetryPrompt(question, project.transcript),
+        userPrompt: buildReasoningRetryPrompt(question, contextSegments),
         temperature: 0.3,
         maxTokens: retryMaxTokens,
         responseMode: 'json',
@@ -293,7 +300,7 @@ export async function answerProjectQuestion(
       return { success: false, error: `Analysis provider failed: ${finalResult.error}` }
     }
 
-    const parsed = parseAnswerModelOutput(finalResult.text, project.transcript)
+    const parsed = parseAnswerModelOutput(finalResult.text, contextSegments)
 
     if (!parsed.answer || (parsed.error && parsed.citations.length === 0)) {
       if (parsed.retryReason) {
@@ -302,14 +309,14 @@ export async function answerProjectQuestion(
 
         const repairResult = await provider.generate({
           systemPrompt: SYSTEM_PROMPT,
-          userPrompt: buildRepairPrompt(question, project.transcript),
+          userPrompt: buildRepairPrompt(question, contextSegments),
           temperature: 0.3,
           maxTokens: repairMaxTokens,
           responseMode: 'json',
         })
 
         if (repairResult.success) {
-          const repairParsed = parseAnswerModelOutput(repairResult.text, project.transcript)
+          const repairParsed = parseAnswerModelOutput(repairResult.text, contextSegments)
           if (repairParsed.answer && repairParsed.citations.length > 0) {
             result = { answer: repairParsed.answer, citations: repairParsed.citations }
             return { success: true, result }
@@ -328,14 +335,14 @@ export async function answerProjectQuestion(
 
         const repairResult = await provider.generate({
           systemPrompt: SYSTEM_PROMPT,
-          userPrompt: buildRepairPrompt(question, project.transcript),
+          userPrompt: buildRepairPrompt(question, contextSegments),
           temperature: 0.3,
           maxTokens: repairMaxTokens,
           responseMode: 'json',
         })
 
         if (repairResult.success) {
-          const repairParsed = parseAnswerModelOutput(repairResult.text, project.transcript)
+          const repairParsed = parseAnswerModelOutput(repairResult.text, contextSegments)
           if (repairParsed.answer && repairParsed.citations.length > 0) {
             result = { answer: repairParsed.answer, citations: repairParsed.citations }
             return { success: true, result }
