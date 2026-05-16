@@ -4,7 +4,14 @@ import { replaceProjectExtractedItems } from '@/db/queries/update-extracted-item
 import type { ReplaceExtractedItemInput } from '@/db/queries/update-extracted-items'
 import { getMediaProjectById } from '@/db/queries/get-media-project'
 import { deleteMediaProject } from '@/db/queries/delete-media-project'
-import { generateExtractedItems, extractJsonStr, parseExtractedItemsModelOutput } from '@/lib/server/generate-extracted-items'
+import {
+  generateExtractedItems,
+  extractJsonStr,
+  parseExtractedItemsModelOutput,
+  getItemCountRange,
+  shouldUseRepresentativeContext,
+} from '@/lib/server/generate-extracted-items'
+import { buildRepresentativeTranscriptContext } from '@/lib/server/context/build-representative-transcript-context'
 import type { SourceCitation } from '@/lib/workbench/types'
 
 async function check() {
@@ -546,7 +553,67 @@ async function check() {
   }
   console.log('   10t. Missing insight rejected: OK')
 
-  console.log('\n11. Cleaning up...')
+  console.log('\n11. Testing representative context and duration-aware item counts...')
+
+  const shortRange = getItemCountRange(sampleTranscript)
+  if (shortRange.min !== 3 || shortRange.max !== 3) {
+    console.error(`   FAIL: short transcript should map to exactly 3 items, got ${shortRange.min}-${shortRange.max}`)
+    process.exit(1)
+  }
+  console.log('   11a. Short transcript item count range (3): OK')
+
+  const mediumTranscript = Array.from({ length: 20 }, (_, i) => ({
+    id: `seg-med-${i}`,
+    startMs: i * 60000,
+    endMs: (i + 1) * 60000,
+    text: `Medium transcript segment ${i}`,
+  }))
+  const mediumRange = getItemCountRange(mediumTranscript)
+  if (mediumRange.min < 5 || mediumRange.max > 8) {
+    console.error(`   FAIL: medium transcript should map to 5-8 items, got ${mediumRange.min}-${mediumRange.max}`)
+    process.exit(1)
+  }
+  console.log('   11b. Medium transcript item count range (5-8): OK')
+
+  const longTranscript = Array.from({ length: 240 }, (_, i) => ({
+    id: `seg-long-${i}`,
+    startMs: i * 15000,
+    endMs: (i + 1) * 15000,
+    text: `Long transcript segment ${i}`,
+  }))
+  const longRange = getItemCountRange(longTranscript)
+  if (longRange.min < 8 || longRange.max > 12) {
+    console.error(`   FAIL: long transcript should map to 8-12 items, got ${longRange.min}-${longRange.max}`)
+    process.exit(1)
+  }
+  console.log('   11c. Long transcript item count range (8-12): OK')
+
+  if (!shouldUseRepresentativeContext(longTranscript)) {
+    console.error('   FAIL: long transcript should use representative context')
+    process.exit(1)
+  }
+
+  const rep = buildRepresentativeTranscriptContext(longTranscript, { maxSegments: 24 })
+  if (rep.segments.length > 24) {
+    console.error(`   FAIL: representative context exceeded max segment bound: ${rep.segments.length}`)
+    process.exit(1)
+  }
+  if (rep.segments[0].id !== longTranscript[0].id) {
+    console.error('   FAIL: representative context should include first segment')
+    process.exit(1)
+  }
+  if (rep.segments[rep.segments.length - 1].id !== longTranscript[longTranscript.length - 1].id) {
+    console.error('   FAIL: representative context should include last segment')
+    process.exit(1)
+  }
+  const hasTailContext = rep.segments.some((s) => s.startMs >= longTranscript[Math.floor(longTranscript.length * 0.8)].startMs)
+  if (!hasTailContext) {
+    console.error('   FAIL: representative context should include tail segments (not only first 80)')
+    process.exit(1)
+  }
+  console.log('   11d. Representative context includes timeline tail (not first-80 only): OK')
+
+  console.log('\n12. Cleaning up...')
   await deleteMediaProject(projectId)
   await deleteMediaProject(emptyProjectId)
   console.log('   Deleted test projects')

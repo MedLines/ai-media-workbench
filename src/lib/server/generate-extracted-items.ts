@@ -1,8 +1,9 @@
 import { getMediaProjectById } from '@/db/queries/get-media-project'
 import { replaceProjectExtractedItems } from '@/db/queries/update-extracted-items'
 import { getAnalysisProvider } from '@/lib/server/analysis/get-analysis-provider'
-import type { AnalysisProviderErrorDetails } from '@/lib/server/analysis/types'
-import { buildAnalysisInput, buildRetryAnalysisInput, getTaskProfile } from '@/lib/server/analysis/task-profiles'
+import type { AnalysisInput, AnalysisProviderErrorDetails } from '@/lib/server/analysis/types'
+import { buildAnalysisInput, buildRetryAnalysisInput, getCappedMaxTokens, getTaskProfile } from '@/lib/server/analysis/task-profiles'
+import { buildRepresentativeTranscriptContext } from '@/lib/server/context/build-representative-transcript-context'
 import type { ReplaceExtractedItemInput } from '@/db/queries/update-extracted-items'
 import type { ExtractedItemType } from '@/lib/workbench/types'
 
@@ -21,9 +22,35 @@ type GenerateResult = GenerateExtractedItemsResult | GenerateExtractedItemsError
 const extractedItemsProfile = getTaskProfile('extracted-items')
 
 const VALID_TYPES = new Set<string>(['quote', 'insight', 'key_moment'])
-const EXPECTED_ITEM_COUNT = 3
+const LONG_TRANSCRIPT_DURATION_THRESHOLD_MS = 10 * 60 * 1000
+const LONG_TRANSCRIPT_SEGMENT_THRESHOLD = 180
+const REPRESENTATIVE_CONTEXT_MAX_SEGMENTS = 140
+const ANALYSIS_STAGE_TIMEOUT_MS = parseInt(process.env.ANALYSIS_STAGE_TIMEOUT_MS ?? '120000', 10)
 
 type TranscriptSeg = { id: string; startMs: number; endMs: number; text: string; speaker?: string }
+
+interface ItemCountRange {
+  min: number
+  max: number
+  target: number
+}
+
+function getTranscriptDurationMs(transcript: TranscriptSeg[]): number {
+  if (transcript.length === 0) return 0
+  return Math.max(0, transcript[transcript.length - 1].endMs - transcript[0].startMs)
+}
+
+function getItemCountRange(transcript: TranscriptSeg[]): ItemCountRange {
+  const durationSec = getTranscriptDurationMs(transcript) / 1000
+  if (durationSec < 300) return { min: 3, max: 3, target: 3 }
+  if (durationSec < 1800) return { min: 5, max: 8, target: 6 }
+  return { min: 8, max: 12, target: 10 }
+}
+
+function shouldUseRepresentativeContext(transcript: TranscriptSeg[]): boolean {
+  return transcript.length >= LONG_TRANSCRIPT_SEGMENT_THRESHOLD
+    || getTranscriptDurationMs(transcript) >= LONG_TRANSCRIPT_DURATION_THRESHOLD_MS
+}
 
 const SYSTEM_PROMPT = `You are a precise transcript analysis assistant. You extract structured items from transcripts.
 
@@ -38,23 +65,31 @@ CRITICAL RULES:
 
 const JSON_EXAMPLE = `{"items":[{"type":"quote","title":"Memorable statement","content":"The speaker said X.","timestamp":3500,"segment_id":"seg-02"},{"type":"insight","title":"Key takeaway","content":"The main idea is Y.","timestamp":8200,"segment_id":"seg-03"},{"type":"key_moment","title":"Turning point","content":"The conversation shifted when Z was mentioned.","timestamp":0,"segment_id":"seg-01"}]}`
 
-function buildLlamaPrompt(transcript: TranscriptSeg[]): string {
+function buildLlamaPrompt(transcript: TranscriptSeg[], count: ItemCountRange): string {
   const transcriptText = transcript
-    .slice(0, 80)
     .map((seg, i) => `[${i}] id=${seg.id} ${seg.startMs}-${seg.endMs}ms${seg.speaker ? ` (${seg.speaker})` : ''}: ${seg.text}`)
     .join('\n')
 
-  return `Extract exactly 3 items from this transcript. Return ONLY a valid JSON object with an "items" array.
+  const countRule = count.min === count.max
+    ? `Return exactly ${count.target} items.`
+    : `Return ${count.min}-${count.max} items (target ${count.target}).`
+
+  const coverageRule = count.max > 3
+    ? 'Include at least one of each type: quote, insight, key_moment. Additional items can be any of these types.'
+    : 'Return one quote, one insight, and one key_moment.'
+
+  return `Extract structured items from this transcript. Return ONLY a valid JSON object with an "items" array.
 
 Required shape:
 ${JSON_EXAMPLE}
 
 Rules:
-- Return an object with an "items" array containing exactly 3 items.
-- Item types: one "quote", one "insight", one "key_moment".
+- ${countRule}
+- ${coverageRule}
 - Each item must have: type, title, content, timestamp (ms), segment_id.
 - segment_id must be one of the ids from the transcript below. Do NOT invent ids.
 - timestamp must be a number in milliseconds from the relevant segment.
+- Prefer diverse items across the full timeline, not just the beginning.
 
 Do NOT return a single item. Do NOT return a bare array. Return ONLY the JSON object. No thinking. /no_think
 
@@ -62,37 +97,34 @@ Transcript:
 ${transcriptText}`
 }
 
-function buildRepairPrompt(transcript: TranscriptSeg[]): string {
+function buildRepairPrompt(transcript: TranscriptSeg[], count: ItemCountRange): string {
   const transcriptText = transcript
-    .slice(0, 80)
     .map((seg, i) => `[${i}] id=${seg.id} ${seg.startMs}-${seg.endMs}ms${seg.speaker ? ` (${seg.speaker})` : ''}: ${seg.text}`)
     .join('\n')
 
-  return `[ERROR: Your previous response did not match the required format. You must return ONLY a valid JSON object with an "items" array. The items array must contain exactly 3 objects. Do NOT return a bare array. Do NOT return a single item. Do NOT include markdown, prose, comments, or reasoning.]
+  const countRule = count.min === count.max
+    ? `exactly ${count.target}`
+    : `${count.min}-${count.max}`
+
+  return `[ERROR: Your previous response did not match the required format. You must return ONLY a valid JSON object with an "items" array. Do NOT return a bare array. Do NOT return a single item. Do NOT include markdown, prose, comments, or reasoning.]
 
 Return ONLY this shape:
 ${JSON_EXAMPLE}
 
-Now extract exactly 3 items from the transcript. One "quote", one "insight", one "key_moment". Use only segment ids from the transcript. /no_think
+Now extract ${countRule} items from the transcript, with at least one quote, one insight, and one key_moment. Use only segment ids from the transcript. /no_think
 
 Transcript:
 ${transcriptText}`
 }
 
-function buildReasoningRetryPrompt(transcript: TranscriptSeg[]): string {
+function buildReasoningRetryPrompt(transcript: TranscriptSeg[], count: ItemCountRange): string {
   const transcriptText = transcript
-    .slice(0, 80)
     .map((seg, i) => `[${i}] id=${seg.id} ${seg.startMs}-${seg.endMs}ms${seg.speaker ? ` (${seg.speaker})` : ''}: ${seg.text}`)
     .join('\n')
 
   return `[IMPORTANT: Your previous response produced only reasoning/thinking content with no final answer. You MUST output ONLY the JSON object below. No reasoning. No thinking. No explanation. Return ONLY {"items": [...]} /no_think]
 
-Return ONLY a JSON object with an "items" array of 3 extracted items from this transcript. No thinking. No explanation. /no_think
-
-Item types: one "quote", one "insight", one "key_moment".
-Fields: type, title, content, timestamp (ms), segment_id (must match a transcript id below).
-
-JSON object with "items" array:
+Return ONLY a JSON object with an "items" array of ${count.min}-${count.max} extracted items from this transcript. Include quote, insight, and key_moment types. No thinking. No explanation. /no_think
 
 Transcript:
 ${transcriptText}`
@@ -121,13 +153,11 @@ function findBalancedJson(text: string, openChar: string, closeChar: string): st
 
 function extractJsonStr(text: string): string | null {
   const trimmed = text.trim()
-
   const fenceMatch = trimmed.match(/```(?:json)?\s*\n?([\s\S]*?)```/)
   if (fenceMatch) {
     return fenceMatch[1].trim()
   }
 
-  // Prefer extracting { ... } (canonical shape) from the leftmost position
   const objIdx = trimmed.indexOf('{')
   const arrIdx = trimmed.indexOf('[')
 
@@ -141,7 +171,6 @@ function extractJsonStr(text: string): string | null {
     if (result) return result
   }
 
-  // Fallback: try whichever is available
   if (objIdx !== -1) {
     const result = findBalancedJson(trimmed, '{', '}')
     if (result) return result
@@ -163,6 +192,7 @@ interface ParsedOutput {
 function parseExtractedItemsModelOutput(
   text: string,
   transcript: TranscriptSeg[],
+  expected: ItemCountRange = { min: 3, max: 3, target: 3 },
 ): ParsedOutput {
   const jsonStr = extractJsonStr(text)
   if (!jsonStr) {
@@ -178,13 +208,12 @@ function parseExtractedItemsModelOutput(
   }
 
   let rawItems: unknown[]
-
   if (typeof parsed === 'object' && parsed !== null && 'items' in parsed && Array.isArray((parsed as Record<string, unknown>).items)) {
     rawItems = (parsed as Record<string, unknown>).items as unknown[]
   } else if (Array.isArray(parsed)) {
     rawItems = parsed
   } else if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed) && !('items' in parsed)) {
-    return { items: [], error: 'Model returned a single item object instead of {"items": [...]}. Must return exactly 3 items in an "items" array.', retryReason: 'single_object' }
+    return { items: [], error: 'Model returned a single item object instead of {"items": [...]}.', retryReason: 'single_object' }
   } else {
     return { items: [], error: 'Model output is not a recognized JSON format (expected {"items": [...]}).', retryReason: 'unknown_format' }
   }
@@ -227,14 +256,8 @@ function parseExtractedItemsModelOutput(
       skippedReasons.push(`item "${title}" missing content`)
       continue
     }
-    if (segmentId && !validIds.has(segmentId)) {
+    if (!segmentId || !validIds.has(segmentId)) {
       skippedReasons.push(`item "${title}" references unknown segment_id "${segmentId}"`)
-      continue
-    }
-
-    const resolvedSegmentId = segmentId || transcript[0]?.id || ''
-    if (!resolvedSegmentId) {
-      skippedReasons.push(`item "${title}" has no resolvable segment_id`)
       continue
     }
 
@@ -245,10 +268,10 @@ function parseExtractedItemsModelOutput(
       timestamp,
       citations: {
         ranges: [{
-          segmentId: resolvedSegmentId,
-          startMs: idToStartMs.get(resolvedSegmentId) ?? timestamp,
-          endMs: idToEndMs.get(resolvedSegmentId) ?? timestamp,
-          ...(idToText.has(resolvedSegmentId) ? { text: idToText.get(resolvedSegmentId) } : {}),
+          segmentId,
+          startMs: idToStartMs.get(segmentId) ?? timestamp,
+          endMs: idToEndMs.get(segmentId) ?? timestamp,
+          ...(idToText.has(segmentId) ? { text: idToText.get(segmentId) } : {}),
         }],
       },
     })
@@ -259,93 +282,74 @@ function parseExtractedItemsModelOutput(
     return { items: [], error: `All model items were invalid.${reasonStr}`, retryReason: 'wrong_count' }
   }
 
-  if (items.length > EXPECTED_ITEM_COUNT) {
-    items = items.slice(0, EXPECTED_ITEM_COUNT)
+  if (items.length > expected.max) {
+    items = items.slice(0, expected.max)
   }
 
   const typeCounts = new Map<string, number>()
   for (const item of items) {
     typeCounts.set(item.type, (typeCounts.get(item.type) ?? 0) + 1)
   }
+
   const missingTypes: string[] = []
-  const duplicatedTypes: string[] = []
   for (const t of VALID_TYPES) {
     const count = typeCounts.get(t) ?? 0
     if (count === 0) missingTypes.push(t)
-    if (count > 1) duplicatedTypes.push(`${t}×${count}`)
-  }
-  if (missingTypes.length > 0 || duplicatedTypes.length > 0) {
-    const parts: string[] = []
-    if (missingTypes.length > 0) parts.push(`missing: ${missingTypes.join(', ')}`)
-    if (duplicatedTypes.length > 0) parts.push(`duplicated: ${duplicatedTypes.join(', ')}`)
-    return { items, error: `Expected exactly one of each type (quote, insight, key_moment). ${parts.join('; ')}.`, retryReason: 'wrong_count' }
   }
 
-  if (items.length < EXPECTED_ITEM_COUNT) {
-    return { items, error: `Expected ${EXPECTED_ITEM_COUNT} items, got ${items.length}.`, retryReason: 'wrong_count' }
+  if (expected.max <= 3) {
+    const duplicatedTypes = [...VALID_TYPES]
+      .map((t) => ({ t, count: typeCounts.get(t) ?? 0 }))
+      .filter((x) => x.count > 1)
+      .map((x) => `${x.t}×${x.count}`)
+    if (missingTypes.length > 0 || duplicatedTypes.length > 0) {
+      const parts: string[] = []
+      if (missingTypes.length > 0) parts.push(`missing: ${missingTypes.join(', ')}`)
+      if (duplicatedTypes.length > 0) parts.push(`duplicated: ${duplicatedTypes.join(', ')}`)
+      return { items, error: `Expected exactly one of each type (quote, insight, key_moment). ${parts.join('; ')}.`, retryReason: 'wrong_count' }
+    }
+  } else {
+    if (missingTypes.length > 0) {
+      return { items, error: `Expected at least one of each type (quote, insight, key_moment). Missing: ${missingTypes.join(', ')}.`, retryReason: 'wrong_count' }
+    }
+  }
+
+  if (items.length < expected.min) {
+    return { items, error: `Expected ${expected.min}-${expected.max} items, got ${items.length}.`, retryReason: 'wrong_count' }
   }
 
   return { items }
 }
 
-function buildMockItems(
-  projectId: string,
-  transcript: TranscriptSeg[],
-): ReplaceExtractedItemInput[] {
+function buildMockItems(transcript: TranscriptSeg[]): ReplaceExtractedItemInput[] {
   if (transcript.length === 0) return []
-
   const first = transcript[0]
   const mid = transcript[Math.floor(transcript.length / 2)]
+  const last = transcript[transcript.length - 1]
 
-  const quoteItem: ReplaceExtractedItemInput = {
-    type: 'quote',
-    title: 'Highlighted quote',
-    content: first.text,
-    timestamp: first.startMs,
-    citations: {
-      ranges: [{
-        segmentId: first.id,
-        startMs: first.startMs,
-        endMs: first.endMs,
-        text: first.text,
-      }],
+  return [
+    {
+      type: 'quote',
+      title: 'Highlighted quote',
+      content: first.text,
+      timestamp: first.startMs,
+      citations: { ranges: [{ segmentId: first.id, startMs: first.startMs, endMs: first.endMs, text: first.text }] },
     },
-  }
-
-  const insightItem: ReplaceExtractedItemInput = {
-    type: 'insight',
-    title: 'Key insight',
-    content: `This segment discusses: ${mid.text.substring(0, 80)}${mid.text.length > 80 ? '...' : ''}`,
-    timestamp: mid.startMs,
-    citations: {
-      ranges: [{
-        segmentId: mid.id,
-        startMs: mid.startMs,
-        endMs: mid.endMs,
-        text: mid.text,
-      }],
+    {
+      type: 'insight',
+      title: 'Key insight',
+      content: `This segment discusses: ${mid.text.substring(0, 100)}${mid.text.length > 100 ? '...' : ''}`,
+      timestamp: mid.startMs,
+      citations: { ranges: [{ segmentId: mid.id, startMs: mid.startMs, endMs: mid.endMs, text: mid.text }] },
     },
-  }
-
-  const keyMomentItem: ReplaceExtractedItemInput = {
-    type: 'key_moment',
-    title: 'Turning point',
-    content: `The conversation shifts at this point: ${first.text.substring(0, 60)}${first.text.length > 60 ? '...' : ''}`,
-    timestamp: first.startMs,
-    citations: {
-      ranges: [{
-        segmentId: first.id,
-        startMs: first.startMs,
-        endMs: mid.endMs,
-      }],
+    {
+      type: 'key_moment',
+      title: 'Turning point',
+      content: `A key transition occurs around this moment: ${last.text.substring(0, 100)}${last.text.length > 100 ? '...' : ''}`,
+      timestamp: last.startMs,
+      citations: { ranges: [{ segmentId: last.id, startMs: last.startMs, endMs: last.endMs, text: last.text }] },
     },
-  }
-
-  return transcript.length >= 3
-    ? [quoteItem, insightItem, keyMomentItem]
-    : transcript.length >= 2
-      ? [quoteItem, insightItem]
-      : [quoteItem]
+  ]
 }
 
 function isRetryableEmptyContent(details: AnalysisProviderErrorDetails | undefined): boolean {
@@ -353,90 +357,120 @@ function isRetryableEmptyContent(details: AnalysisProviderErrorDetails | undefin
   return details.emptyContent === true && details.hasReasoningContent === true
 }
 
+function isLengthExhaustionError(error: string, details: AnalysisProviderErrorDetails | undefined): boolean {
+  if (details?.finishReason === 'length') return true
+  const lower = error.toLowerCase()
+  return lower.includes('exhausted') || lower.includes('max_completion_tokens') || lower.includes('max_tokens')
+}
+
+async function generateWithTimeout(input: AnalysisInput, stage: string): Promise<Awaited<ReturnType<ReturnType<typeof getAnalysisProvider>['generate']>>> {
+  const provider = getAnalysisProvider()
+  const timeoutPromise = new Promise<Awaited<ReturnType<typeof provider.generate>>>((resolve) => {
+    const id = setTimeout(() => {
+      clearTimeout(id)
+      resolve({ success: false, error: `[${stage}] timed out after ${ANALYSIS_STAGE_TIMEOUT_MS}ms` })
+    }, ANALYSIS_STAGE_TIMEOUT_MS)
+  })
+  return Promise.race([provider.generate(input), timeoutPromise])
+}
+
 export async function generateExtractedItems(projectId: string): Promise<GenerateResult> {
+  console.log(`[generateExtractedItems] started projectId=${projectId}`)
   const project = await getMediaProjectById(projectId)
   if (!project) {
     return { success: false, error: `Project not found: ${projectId}` }
   }
-
   if (project.transcript.length === 0) {
     return { success: false, error: 'Cannot generate extracted items: project has no transcript segments' }
   }
 
-  const provider = getAnalysisProvider()
   const providerName = process.env.ANALYSIS_PROVIDER ?? 'mock'
-
-  let items: ReplaceExtractedItemInput[]
+  const itemRange = getItemCountRange(project.transcript)
 
   if (providerName === 'mock') {
-    items = buildMockItems(projectId, project.transcript)
-  } else {
-    const result = await provider.generate(
-      buildAnalysisInput(extractedItemsProfile, {
+    const items = buildMockItems(project.transcript)
+    const replaceResult = await replaceProjectExtractedItems(projectId, items)
+    return { success: true, count: replaceResult.insertedCount }
+  }
+
+  const useRepresentative = shouldUseRepresentativeContext(project.transcript)
+  const contextResult = useRepresentative
+    ? buildRepresentativeTranscriptContext(project.transcript, { maxSegments: REPRESENTATIVE_CONTEXT_MAX_SEGMENTS })
+    : {
+        segments: project.transcript,
+        diagnostics: {
+          totalSegments: project.transcript.length,
+          selectedSegments: project.transcript.length,
+          durationMs: getTranscriptDurationMs(project.transcript),
+          approxChars: project.transcript.reduce((sum, s) => sum + s.text.length, 0),
+          approxTokens: Math.max(1, Math.round(project.transcript.reduce((sum, s) => sum + s.text.length, 0) / 4)),
+        },
+      }
+
+  if (process.env.NODE_ENV !== 'production') {
+    console.log(
+      `[generateExtractedItems] stage=context provider=${providerName} mode=${useRepresentative ? 'representative' : 'full'} totalSegments=${contextResult.diagnostics.totalSegments} selectedSegments=${contextResult.diagnostics.selectedSegments} durationMs=${contextResult.diagnostics.durationMs} estTokens=${contextResult.diagnostics.approxTokens} outputBudget=${getCappedMaxTokens(extractedItemsProfile)} targetItems=${itemRange.target}`,
+    )
+  }
+
+  const firstResult = await generateWithTimeout(
+    buildAnalysisInput(extractedItemsProfile, {
+      systemPrompt: SYSTEM_PROMPT,
+      userPrompt: buildLlamaPrompt(contextResult.segments, itemRange),
+    }),
+    'extracted-items:first-pass',
+  )
+
+  let finalResult = firstResult
+  if (!firstResult.success && (isRetryableEmptyContent(firstResult.details) || isLengthExhaustionError(firstResult.error, firstResult.details))) {
+    const retryPrompt = isLengthExhaustionError(firstResult.error, firstResult.details)
+      ? buildRepairPrompt(contextResult.segments, itemRange)
+      : buildReasoningRetryPrompt(contextResult.segments, itemRange)
+
+    const retryResult = await generateWithTimeout(
+      buildRetryAnalysisInput(extractedItemsProfile, {
         systemPrompt: SYSTEM_PROMPT,
-        userPrompt: buildLlamaPrompt(project.transcript),
+        userPrompt: retryPrompt,
       }),
+      'extracted-items:retry',
     )
 
-    let finalResult = result
+    if (retryResult.success) {
+      finalResult = retryResult
+    } else {
+      return { success: false, error: `Analysis provider failed: ${retryResult.error}` }
+    }
+  }
 
-    if (!result.success && isRetryableEmptyContent(result.details)) {
-      console.log('[generateExtractedItems] First attempt returned reasoning-only content. Retrying with stronger no-thinking prompt.')
+  if (!finalResult.success) {
+    return { success: false, error: `Analysis provider failed: ${finalResult.error}` }
+  }
 
-      const retryResult = await provider.generate(
-        buildRetryAnalysisInput(extractedItemsProfile, {
-          systemPrompt: SYSTEM_PROMPT,
-          userPrompt: buildReasoningRetryPrompt(project.transcript),
-        }),
-      )
+  const parsed = parseExtractedItemsModelOutput(finalResult.text, contextResult.segments, itemRange)
+  let items = parsed.items
 
-      if (retryResult.success) {
-        finalResult = retryResult
-      } else {
-        return {
-          success: false,
-          error: result.error,
-        }
-      }
+  if (items.length === 0 || parsed.error) {
+    if (process.env.NODE_ENV !== 'production') {
+      console.log(`[generateExtractedItems] stage=parse retryReason=${parsed.retryReason ?? 'none'} error=${parsed.error ?? 'none'}`)
     }
 
-    if (!finalResult.success) {
-      return { success: false, error: `Analysis provider failed: ${finalResult.error}` }
+    const repairResult = await generateWithTimeout(
+      buildRetryAnalysisInput(extractedItemsProfile, {
+        systemPrompt: SYSTEM_PROMPT,
+        userPrompt: buildRepairPrompt(contextResult.segments, itemRange),
+      }),
+      'extracted-items:repair',
+    )
+
+    if (!repairResult.success) {
+      return { success: false, error: `Analysis provider failed on repair attempt: ${repairResult.error}` }
     }
 
-    const parsed = parseExtractedItemsModelOutput(finalResult.text, project.transcript)
-
-    if (parsed.items.length === 0 && parsed.error) {
-      if (parsed.retryReason) {
-        console.log(`[generateExtractedItems] Parse error (${parsed.retryReason}): ${parsed.error}. Retrying with repair prompt.`)
-
-        const repairResult = await provider.generate(
-          buildRetryAnalysisInput(extractedItemsProfile, {
-            systemPrompt: SYSTEM_PROMPT,
-            userPrompt: buildRepairPrompt(project.transcript),
-          }),
-        )
-
-        if (repairResult.success) {
-          const repairParsed = parseExtractedItemsModelOutput(repairResult.text, project.transcript)
-          if (repairParsed.items.length > 0) {
-            items = repairParsed.items
-            try {
-              const replaceResult = await replaceProjectExtractedItems(projectId, items)
-              return { success: true, count: replaceResult.insertedCount }
-            } catch (err) {
-              const message = err instanceof Error ? err.message : 'Failed to save extracted items'
-              return { success: false, error: message }
-            }
-          }
-          return { success: false, error: repairParsed.error ?? 'Repair attempt also failed to parse model output.' }
-        }
-        return { success: false, error: `Analysis provider failed on repair attempt: ${repairResult.error}` }
-      }
-      return { success: false, error: parsed.error }
+    const repairParsed = parseExtractedItemsModelOutput(repairResult.text, contextResult.segments, itemRange)
+    if (repairParsed.items.length === 0) {
+      return { success: false, error: repairParsed.error ?? 'Repair attempt also failed to parse model output.' }
     }
-
-    items = parsed.items
+    items = repairParsed.items
   }
 
   try {
@@ -448,4 +482,10 @@ export async function generateExtractedItems(projectId: string): Promise<Generat
   }
 }
 
-export { extractJsonStr, findBalancedJson, parseExtractedItemsModelOutput }
+export {
+  extractJsonStr,
+  findBalancedJson,
+  parseExtractedItemsModelOutput,
+  getItemCountRange,
+  shouldUseRepresentativeContext,
+}

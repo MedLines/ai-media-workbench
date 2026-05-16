@@ -2,8 +2,9 @@ import { getMediaProjectById } from '@/db/queries/get-media-project'
 import { replaceProjectChapters } from '@/db/queries/update-chapters'
 import type { ReplaceChapterInput } from '@/db/queries/update-chapters'
 import { getAnalysisProvider } from '@/lib/server/analysis/get-analysis-provider'
-import type { AnalysisProviderErrorDetails } from '@/lib/server/analysis/types'
-import { buildAnalysisInput, buildRetryAnalysisInput, getTaskProfile } from '@/lib/server/analysis/task-profiles'
+import type { AnalysisInput, AnalysisProviderErrorDetails } from '@/lib/server/analysis/types'
+import { buildAnalysisInput, buildRetryAnalysisInput, getCappedMaxTokens, getTaskProfile } from '@/lib/server/analysis/task-profiles'
+import { buildRepresentativeTranscriptContext } from '@/lib/server/context/build-representative-transcript-context'
 import { extractJsonStr } from '@/lib/server/generate-extracted-items'
 
 interface GenerateChaptersResult {
@@ -19,18 +20,35 @@ interface GenerateChaptersError {
 type GenerateResult = GenerateChaptersResult | GenerateChaptersError
 
 const chaptersProfile = getTaskProfile('chapters')
-const MAX_CHAPTERS = 6
+const LONG_TRANSCRIPT_DURATION_THRESHOLD_MS = 10 * 60 * 1000
+const LONG_TRANSCRIPT_SEGMENT_THRESHOLD = 180
+const REPRESENTATIVE_CONTEXT_MAX_SEGMENTS = 140
+const ANALYSIS_STAGE_TIMEOUT_MS = parseInt(process.env.ANALYSIS_STAGE_TIMEOUT_MS ?? '120000', 10)
 
 type TranscriptSeg = { id: string; startMs: number; endMs: number; text: string; speaker?: string }
 
-function acceptableChapterRange(transcript: TranscriptSeg[]): { min: number; max: number } {
-  const lastEndMs = transcript.length > 0 ? transcript[transcript.length - 1].endMs : 0
-  const durationSec = lastEndMs / 1000
+interface ChapterRange {
+  min: number
+  max: number
+}
 
+function getTranscriptDurationMs(transcript: TranscriptSeg[]): number {
+  if (transcript.length === 0) return 0
+  return Math.max(0, transcript[transcript.length - 1].endMs - transcript[0].startMs)
+}
+
+function acceptableChapterRange(transcript: TranscriptSeg[]): ChapterRange {
+  const durationSec = getTranscriptDurationMs(transcript) / 1000
   if (durationSec < 120) return { min: 1, max: 3 }
   if (durationSec < 300) return { min: 1, max: 4 }
   if (durationSec < 600) return { min: 2, max: 5 }
-  return { min: 2, max: MAX_CHAPTERS }
+  if (durationSec < 1800) return { min: 3, max: 8 }
+  return { min: 4, max: 10 }
+}
+
+function shouldUseRepresentativeContext(transcript: TranscriptSeg[]): boolean {
+  return transcript.length >= LONG_TRANSCRIPT_SEGMENT_THRESHOLD
+    || getTranscriptDurationMs(transcript) >= LONG_TRANSCRIPT_DURATION_THRESHOLD_MS
 }
 
 const SYSTEM_PROMPT = `You are a precise transcript analysis assistant. You divide transcripts into chapters that represent real topic shifts.
@@ -42,32 +60,29 @@ CRITICAL RULES:
 - Return ONLY a valid JSON object. No markdown, no code fences, no commentary.
 - The JSON object must have a "chapters" array.
 - Do NOT return a bare array. Do NOT return a single chapter object.
-- The number of chapters should match the transcript length. Short or single-topic recordings may need only 1 chapter. Longer recordings with clear topic shifts may need 3-6.
 - Do NOT invent extra chapters just to reach a fixed count.
 /no_think`
 
 const JSON_EXAMPLE = `{"chapters":[{"title":"Introduction","summary":"The speakers introduce the topic.","startMs":0,"endMs":15000},{"title":"Main discussion","summary":"They explore the core arguments.","startMs":15000,"endMs":45000},{"title":"Conclusion","summary":"Key takeaways and final thoughts.","startMs":45000,"endMs":60000}]}`
 
-function buildLlamaPrompt(transcript: TranscriptSeg[]): string {
+function buildChaptersPrompt(transcript: TranscriptSeg[], range: ChapterRange): string {
   const transcriptText = transcript
     .map((seg) => `[${seg.id}] ${seg.startMs}-${seg.endMs}ms${seg.speaker ? ` (${seg.speaker})` : ''}: ${seg.text}`)
     .join('\n')
 
   const lastEndMs = transcript.length > 0 ? transcript[transcript.length - 1].endMs : 0
-  const range = acceptableChapterRange(transcript)
-
-  const countGuidance = range.min === 1
-    ? `${range.min}-${range.max} chapters (short transcripts may only need 1 chapter)`
+  const guidance = range.min === 1
+    ? `${range.min}-${range.max} chapters (short or single-topic content may only need 1 chapter)`
     : `${range.min}-${range.max} chapters`
 
-  return `Divide this transcript into ${countGuidance} that cover most or all of the audio. Each chapter should represent a real topic shift. Short or single-topic audio can be a single chapter. Return ONLY a valid JSON object with a "chapters" array.
+  return `Divide this transcript into ${guidance}. Return ONLY a valid JSON object with a "chapters" array.
 
 Required shape:
 ${JSON_EXAMPLE}
 
 Rules:
 - Return an object with a "chapters" array.
-- The number of chapters should reflect actual topic shifts, not a fixed count.
+- The number of chapters should reflect real topic shifts.
 - Each chapter has: title (short, specific), summary (1 sentence), startMs (milliseconds), endMs (milliseconds).
 - startMs and endMs must use timestamps from the transcript segments.
 - endMs must be greater than startMs.
@@ -83,13 +98,12 @@ Transcript:
 ${transcriptText}`
 }
 
-function buildRepairPrompt(transcript: TranscriptSeg[]): string {
+function buildRepairPrompt(transcript: TranscriptSeg[], range: ChapterRange): string {
   const transcriptText = transcript
     .map((seg) => `[${seg.id}] ${seg.startMs}-${seg.endMs}ms${seg.speaker ? ` (${seg.speaker})` : ''}: ${seg.text}`)
     .join('\n')
 
   const lastEndMs = transcript.length > 0 ? transcript[transcript.length - 1].endMs : 0
-  const range = acceptableChapterRange(transcript)
 
   return `[ERROR: Your previous response did not match the required format. You must return ONLY a valid JSON object with a "chapters" array. Do NOT return a bare array. Do NOT return a single chapter object. Do NOT include markdown, prose, comments, or reasoning.]
 
@@ -102,12 +116,10 @@ Transcript:
 ${transcriptText}`
 }
 
-function buildReasoningRetryPrompt(transcript: TranscriptSeg[]): string {
+function buildReasoningRetryPrompt(transcript: TranscriptSeg[], range: ChapterRange): string {
   const transcriptText = transcript
     .map((seg) => `[${seg.id}] ${seg.startMs}-${seg.endMs}ms${seg.speaker ? ` (${seg.speaker})` : ''}: ${seg.text}`)
     .join('\n')
-
-  const range = acceptableChapterRange(transcript)
 
   return `[IMPORTANT: Your previous response produced only reasoning/thinking content with no final answer. You MUST output ONLY the JSON object below. No reasoning. No thinking. No explanation. Return ONLY {"chapters": [...]} /no_think]
 
@@ -125,15 +137,72 @@ interface ParsedOutput {
   chapters: ReplaceChapterInput[]
   error?: string
   retryReason?: 'single_object' | 'wrong_count' | 'malformed_json' | 'unknown_format' | 'ordering'
+  diagnostics: {
+    rawParsedCount: number
+    validChapterCount: number
+    finalChapterCount: number
+    rejectionReasons: string[]
+  }
 }
 
-function parseChaptersModelOutput(
-  text: string,
-  transcript: TranscriptSeg[],
-): ParsedOutput {
+function getAnalysisModelName(providerName: string): string | null {
+  if (providerName === 'openai') {
+    return process.env.OPENAI_MODEL ?? 'gpt-4o-mini'
+  }
+  if (providerName === 'llama-cpp') {
+    return process.env.LLAMA_CPP_MODEL?.trim() || '(auto)'
+  }
+  return null
+}
+
+function formatProviderFailure(stage: string, error: string, details: AnalysisProviderErrorDetails | undefined): string {
+  if (error.includes('timed out after')) {
+    return `Chapter generation timed out during ${stage}: ${error}`
+  }
+  if (isLengthExhaustionError(error, details)) {
+    return `Chapter generation failed during ${stage}: output budget exhausted before valid chapter JSON was produced. ${error}`
+  }
+  if (details?.emptyContent) {
+    if (details.hasReasoningContent) {
+      return `Chapter generation failed during ${stage}: provider returned reasoning but no final content. ${error}`
+    }
+    return `Chapter generation failed during ${stage}: provider returned empty content. ${error}`
+  }
+  return `Chapter generation failed during ${stage}: ${error}`
+}
+
+function logChapterDiagnostics(
+  stage: string,
+  details: Record<string, string | number | boolean | null | undefined>,
+  level: 'log' | 'error' = 'log',
+): void {
+  const body = Object.entries(details)
+    .map(([k, v]) => `${k}=${String(v)}`)
+    .join(' ')
+
+  if (level === 'error') {
+    console.error(`[generateChapters] stage=${stage} ${body}`)
+    return
+  }
+  console.log(`[generateChapters] stage=${stage} ${body}`)
+}
+
+function parseChaptersModelOutput(text: string, transcript: TranscriptSeg[]): ParsedOutput {
+  const baseDiagnostics = {
+    rawParsedCount: 0,
+    validChapterCount: 0,
+    finalChapterCount: 0,
+    rejectionReasons: [] as string[],
+  }
+
   const jsonStr = extractJsonStr(text)
   if (!jsonStr) {
-    return { chapters: [], error: `Model output does not contain valid JSON. Output starts with: ${text.substring(0, 200)}`, retryReason: 'unknown_format' }
+    return {
+      chapters: [],
+      error: `Model output does not contain valid JSON. Output starts with: ${text.substring(0, 200)}`,
+      retryReason: 'unknown_format',
+      diagnostics: baseDiagnostics,
+    }
   }
 
   let parsed: unknown
@@ -141,7 +210,12 @@ function parseChaptersModelOutput(
     parsed = JSON.parse(jsonStr)
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e)
-    return { chapters: [], error: `JSON parse error: ${msg}. Output starts with: ${jsonStr.substring(0, 200)}`, retryReason: 'malformed_json' }
+    return {
+      chapters: [],
+      error: `JSON parse error: ${msg}. Output starts with: ${jsonStr.substring(0, 200)}`,
+      retryReason: 'malformed_json',
+      diagnostics: baseDiagnostics,
+    }
   }
 
   let rawChapters: unknown[]
@@ -151,20 +225,43 @@ function parseChaptersModelOutput(
   } else if (Array.isArray(parsed)) {
     rawChapters = parsed
   } else if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed) && !('chapters' in parsed)) {
-    return { chapters: [], error: 'Model returned a single chapter object instead of {"chapters": [...]}. Must return a chapters array.', retryReason: 'single_object' }
+    return {
+      chapters: [],
+      error: 'Model returned a single chapter object instead of {"chapters": [...]}. Must return a chapters array.',
+      retryReason: 'single_object',
+      diagnostics: baseDiagnostics,
+    }
   } else {
-    return { chapters: [], error: 'Model output is not a recognized JSON format (expected {"chapters": [...]}).', retryReason: 'unknown_format' }
+    return {
+      chapters: [],
+      error: 'Model output is not a recognized JSON format (expected {"chapters": [...]}).',
+      retryReason: 'unknown_format',
+      diagnostics: baseDiagnostics,
+    }
+  }
+
+  const diagnostics = {
+    rawParsedCount: rawChapters.length,
+    validChapterCount: 0,
+    finalChapterCount: 0,
+    rejectionReasons: [] as string[],
   }
 
   if (rawChapters.length === 0) {
-    return { chapters: [], error: 'Model returned an empty chapters array.', retryReason: 'wrong_count' }
+    return {
+      chapters: [],
+      error: 'Model returned an empty chapters array.',
+      retryReason: 'wrong_count',
+      diagnostics,
+    }
   }
 
+  const range = acceptableChapterRange(transcript)
   const firstStartMs = transcript.length > 0 ? transcript[0].startMs : 0
   const lastEndMs = transcript.length > 0 ? transcript[transcript.length - 1].endMs : 0
 
   let chapters: ReplaceChapterInput[] = []
-  const skippedReasons: string[] = []
+  const skippedReasons: string[] = diagnostics.rejectionReasons
 
   for (const ch of rawChapters) {
     if (typeof ch !== 'object' || ch === null) {
@@ -172,7 +269,6 @@ function parseChaptersModelOutput(
       continue
     }
     const obj = ch as Record<string, unknown>
-
     const title = String(obj.title ?? '').trim()
     const summary = String(obj.summary ?? '').trim()
     const startMs = typeof obj.startMs === 'number' ? obj.startMs : NaN
@@ -202,71 +298,105 @@ function parseChaptersModelOutput(
     chapters.push({ title, summary, startMs, endMs })
   }
 
+  diagnostics.validChapterCount = chapters.length
+
   if (chapters.length === 0) {
     const reasonStr = skippedReasons.length > 0 ? ` Reasons: ${skippedReasons.join('; ')}` : ''
-    return { chapters: [], error: `All model chapters were invalid.${reasonStr}`, retryReason: 'wrong_count' }
+    return {
+      chapters: [],
+      error: `All model chapters were invalid.${reasonStr}`,
+      retryReason: 'wrong_count',
+      diagnostics,
+    }
   }
 
   chapters.sort((a, b) => a.startMs - b.startMs)
 
-  if (chapters.length > MAX_CHAPTERS) {
-    chapters = chapters.slice(0, MAX_CHAPTERS)
+  if (chapters.length > range.max) {
+    skippedReasons.push(`dropped ${chapters.length - range.max} chapter(s) to satisfy max=${range.max}`)
+    chapters = chapters.slice(0, range.max)
   }
-
-  const range = acceptableChapterRange(transcript)
 
   if (chapters.length < range.min) {
     const parts: string[] = []
     parts.push(`expected ${range.min}-${range.max} chapters for this transcript duration, got ${chapters.length}`)
     if (skippedReasons.length > 0) parts.push(`skipped: ${skippedReasons.join('; ')}`)
-    return { chapters, error: parts.join('. ') + '.', retryReason: 'wrong_count' }
+    diagnostics.finalChapterCount = chapters.length
+    return {
+      chapters,
+      error: parts.join('. ') + '.',
+      retryReason: 'wrong_count',
+      diagnostics,
+    }
   }
 
   for (let i = 1; i < chapters.length; i++) {
     if (chapters[i].startMs < chapters[i - 1].startMs) {
-      return { chapters, error: 'Chapters are not ordered by startMs after sort.', retryReason: 'ordering' }
+      diagnostics.finalChapterCount = chapters.length
+      return {
+        chapters,
+        error: 'Chapters are not ordered by startMs after sort.',
+        retryReason: 'ordering',
+        diagnostics,
+      }
     }
   }
 
-  if (firstStartMs !== 0 || lastEndMs > 0) {
+  if (transcript.length > 0) {
+    const gapThreshold = Math.max(5000, lastEndMs * 0.05)
     const firstChapterStart = chapters[0].startMs
     const lastChapterEnd = chapters[chapters.length - 1].endMs
-    const gapThreshold = Math.max(5000, lastEndMs * 0.05)
-    if (firstChapterStart > firstStartMs + gapThreshold) {
-      if (chapters.length < MAX_CHAPTERS) {
-        chapters.unshift({ title: 'Opening', summary: 'The conversation begins.', startMs: firstStartMs, endMs: firstChapterStart })
-      }
+
+    if (firstChapterStart > firstStartMs + gapThreshold && chapters.length < range.max) {
+      chapters.unshift({ title: 'Opening', summary: 'The conversation begins.', startMs: firstStartMs, endMs: firstChapterStart })
     }
-    if (lastChapterEnd < lastEndMs - gapThreshold) {
-      if (chapters.length < MAX_CHAPTERS) {
-        chapters.push({ title: 'Closing', summary: 'Final remarks and wrap-up.', startMs: lastChapterEnd, endMs: lastEndMs })
-      }
+
+    if (lastChapterEnd < lastEndMs - gapThreshold && chapters.length < range.max) {
+      chapters.push({ title: 'Closing', summary: 'Final remarks and wrap-up.', startMs: lastChapterEnd, endMs: lastEndMs })
     }
   }
 
-  return { chapters }
+  diagnostics.finalChapterCount = chapters.length
+
+  return { chapters, diagnostics }
 }
 
-function buildMockChapters(
-  projectId: string,
-  transcript: TranscriptSeg[],
-): ReplaceChapterInput[] {
-  if (transcript.length === 0) return []
+function normalizeFinalChapters(chapters: ReplaceChapterInput[], transcript: TranscriptSeg[]): ReplaceChapterInput[] {
+  if (chapters.length === 0 || transcript.length === 0) return chapters
 
-  const lastEndMs = transcript[transcript.length - 1].endMs
-  const range = acceptableChapterRange(transcript)
+  const firstStart = transcript[0].startMs
+  const lastEnd = transcript[transcript.length - 1].endMs
+  const normalized = [...chapters]
+    .map((ch) => ({
+      ...ch,
+      startMs: Math.max(firstStart, Math.round(ch.startMs)),
+      endMs: Math.min(lastEnd, Math.round(ch.endMs)),
+    }))
+    .filter((ch) => ch.endMs > ch.startMs)
+    .sort((a, b) => a.startMs - b.startMs)
 
-  if (transcript.length < 3 || range.min === 1) {
-    if (range.max <= 2) {
-      return [{
-        title: 'Full recording',
-        summary: 'The entire segment of the recording.',
-        startMs: transcript[0].startMs,
-        endMs: lastEndMs,
-      }]
+  for (let i = 1; i < normalized.length; i++) {
+    if (normalized[i].startMs < normalized[i - 1].endMs) {
+      normalized[i].startMs = normalized[i - 1].endMs
+    }
+    if (normalized[i].endMs <= normalized[i].startMs) {
+      normalized[i].endMs = Math.min(lastEnd, normalized[i].startMs + 1000)
     }
   }
 
+  if (normalized.length > 0 && normalized[0].startMs > firstStart) {
+    normalized[0].startMs = firstStart
+  }
+  if (normalized.length > 0 && normalized[normalized.length - 1].endMs < lastEnd) {
+    normalized[normalized.length - 1].endMs = lastEnd
+  }
+
+  return normalized
+}
+
+function buildMockChapters(transcript: TranscriptSeg[]): ReplaceChapterInput[] {
+  if (transcript.length === 0) return []
+  const range = acceptableChapterRange(transcript)
   const chapterCount = Math.min(range.max, Math.max(range.min, transcript.length < 6 ? 2 : 3))
   const segmentPerChapter = Math.floor(transcript.length / chapterCount)
   const chapters: ReplaceChapterInput[] = []
@@ -292,128 +422,241 @@ function isRetryableEmptyContent(details: AnalysisProviderErrorDetails | undefin
   return details.emptyContent === true && details.hasReasoningContent === true
 }
 
+function isLengthExhaustionError(error: string, details: AnalysisProviderErrorDetails | undefined): boolean {
+  if (details?.finishReason === 'length') return true
+  const lower = error.toLowerCase()
+  return lower.includes('exhausted') || lower.includes('max_completion_tokens') || lower.includes('max_tokens')
+}
+
+async function generateWithTimeout(input: AnalysisInput, stage: string): Promise<Awaited<ReturnType<ReturnType<typeof getAnalysisProvider>['generate']>>> {
+  const provider = getAnalysisProvider()
+  const timeoutPromise = new Promise<Awaited<ReturnType<typeof provider.generate>>>((resolve) => {
+    const id = setTimeout(() => {
+      clearTimeout(id)
+      resolve({ success: false, error: `[${stage}] timed out after ${ANALYSIS_STAGE_TIMEOUT_MS}ms` })
+    }, ANALYSIS_STAGE_TIMEOUT_MS)
+  })
+  return Promise.race([provider.generate(input), timeoutPromise])
+}
+
 export async function generateChapters(projectId: string): Promise<GenerateResult> {
+  console.log(`[generateChapters] started projectId=${projectId}`)
   const project = await getMediaProjectById(projectId)
   if (!project) {
     return { success: false, error: `Project not found: ${projectId}` }
   }
-
   if (project.transcript.length === 0) {
     return { success: false, error: 'Cannot generate chapters: project has no transcript segments' }
   }
 
-  const provider = getAnalysisProvider()
   const providerName = process.env.ANALYSIS_PROVIDER ?? 'mock'
-
-  let chapterInputs: ReplaceChapterInput[]
+  const modelName = getAnalysisModelName(providerName)
+  const range = acceptableChapterRange(project.transcript)
+  const requestedCount = Math.max(range.min, Math.min(range.max, Math.round((range.min + range.max) / 2)))
 
   if (providerName === 'mock') {
-    chapterInputs = buildMockChapters(projectId, project.transcript)
-  } else {
-    const range = acceptableChapterRange(project.transcript)
+    const chapters = buildMockChapters(project.transcript)
+    const replaceResult = await replaceProjectChapters(projectId, chapters)
+    return { success: true, count: replaceResult.insertedCount }
+  }
 
-    const result = await provider.generate(
-      buildAnalysisInput(chaptersProfile, {
+  const useRepresentative = shouldUseRepresentativeContext(project.transcript)
+  const contextResult = useRepresentative
+    ? buildRepresentativeTranscriptContext(project.transcript, { maxSegments: REPRESENTATIVE_CONTEXT_MAX_SEGMENTS })
+    : {
+        segments: project.transcript,
+        diagnostics: {
+          totalSegments: project.transcript.length,
+          selectedSegments: project.transcript.length,
+          durationMs: getTranscriptDurationMs(project.transcript),
+          approxChars: project.transcript.reduce((sum, s) => sum + s.text.length, 0),
+          approxTokens: Math.max(1, Math.round(project.transcript.reduce((sum, s) => sum + s.text.length, 0) / 4)),
+        },
+      }
+
+  logChapterDiagnostics('context', {
+    provider: providerName,
+    model: modelName ?? 'n/a',
+    mode: useRepresentative ? 'representative' : 'full',
+    transcriptSegments: contextResult.diagnostics.totalSegments,
+    selectedSegments: contextResult.diagnostics.selectedSegments,
+    estChars: contextResult.diagnostics.approxChars,
+    estTokens: contextResult.diagnostics.approxTokens,
+    requestedRange: `${range.min}-${range.max}`,
+    requestedCount,
+    outputBudget: getCappedMaxTokens(chaptersProfile),
+  })
+
+  const firstResult = await generateWithTimeout(
+    buildAnalysisInput(chaptersProfile, {
+      systemPrompt: SYSTEM_PROMPT,
+      userPrompt: buildChaptersPrompt(contextResult.segments, range),
+    }),
+    'chapters:first-pass',
+  )
+
+  let finalResult = firstResult
+  let finalStage = 'chapters:first-pass'
+
+  if (!firstResult.success && (isRetryableEmptyContent(firstResult.details) || isLengthExhaustionError(firstResult.error, firstResult.details))) {
+    const retryPrompt = isLengthExhaustionError(firstResult.error, firstResult.details)
+      ? buildRepairPrompt(contextResult.segments, range)
+      : buildReasoningRetryPrompt(contextResult.segments, range)
+
+    logChapterDiagnostics('retry-requested', {
+      provider: providerName,
+      model: modelName ?? 'n/a',
+      reason: isLengthExhaustionError(firstResult.error, firstResult.details) ? 'length' : 'reasoning-empty',
+      firstPassError: firstResult.error,
+    })
+
+    const retryResult = await generateWithTimeout(
+      buildRetryAnalysisInput(chaptersProfile, {
         systemPrompt: SYSTEM_PROMPT,
-        userPrompt: buildLlamaPrompt(project.transcript),
+        userPrompt: retryPrompt,
       }),
+      'chapters:retry',
     )
 
-    let finalResult = result
-
-    if (!result.success && isRetryableEmptyContent(result.details)) {
-      console.log('[generateChapters] First attempt returned reasoning-only content. Retrying with stronger no-thinking prompt.')
-
-      const retryResult = await provider.generate(
-        buildRetryAnalysisInput(chaptersProfile, {
-          systemPrompt: SYSTEM_PROMPT,
-          userPrompt: buildReasoningRetryPrompt(project.transcript),
-        }),
-      )
-
-      if (retryResult.success) {
-        finalResult = retryResult
-      } else {
-        return { success: false, error: result.error }
-      }
+    if (retryResult.success) {
+      finalResult = retryResult
+      finalStage = 'chapters:retry'
+    } else {
+      const failure = formatProviderFailure('retry', retryResult.error, retryResult.details)
+      logChapterDiagnostics('provider-failure', {
+        provider: providerName,
+        model: modelName ?? 'n/a',
+        stage: 'retry',
+        finishReason: retryResult.details?.finishReason,
+        emptyContent: retryResult.details?.emptyContent,
+        hasReasoningContent: retryResult.details?.hasReasoningContent,
+        error: retryResult.error,
+      }, 'error')
+      return { success: false, error: failure }
     }
-
-    if (!finalResult.success) {
-      return { success: false, error: `Analysis provider failed: ${finalResult.error}` }
-    }
-
-    const parsed = parseChaptersModelOutput(finalResult.text, project.transcript)
-
-    if (parsed.chapters.length === 0 && parsed.error) {
-      if (parsed.retryReason) {
-        console.log(`[generateChapters] Parse error (${parsed.retryReason}): ${parsed.error}. Retrying with repair prompt.`)
-
-        const repairResult = await provider.generate(
-          buildRetryAnalysisInput(chaptersProfile, {
-            systemPrompt: SYSTEM_PROMPT,
-            userPrompt: buildRepairPrompt(project.transcript),
-          }),
-        )
-
-        if (repairResult.success) {
-          const repairParsed = parseChaptersModelOutput(repairResult.text, project.transcript)
-          if (repairParsed.chapters.length >= range.min) {
-            chapterInputs = repairParsed.chapters
-            try {
-              const replaceResult = await replaceProjectChapters(projectId, chapterInputs)
-              return { success: true, count: replaceResult.insertedCount }
-            } catch (err) {
-              const message = err instanceof Error ? err.message : 'Failed to save chapters'
-              return { success: false, error: message }
-            }
-          }
-          return { success: false, error: repairParsed.error ?? 'Repair attempt also failed to produce valid chapters.' }
-        }
-        return { success: false, error: `Analysis provider failed on repair attempt: ${repairResult.error}` }
-      }
-      return { success: false, error: parsed.error }
-    }
-
-    if (parsed.chapters.length > 0 && parsed.chapters.length < range.min && parsed.error) {
-      if (parsed.retryReason) {
-        console.log(`[generateChapters] Chapter count too low (${parsed.chapters.length} < ${range.min}): ${parsed.error}. Retrying with repair prompt.`)
-
-        const repairResult = await provider.generate(
-          buildRetryAnalysisInput(chaptersProfile, {
-            systemPrompt: SYSTEM_PROMPT,
-            userPrompt: buildRepairPrompt(project.transcript),
-          }),
-        )
-
-        if (repairResult.success) {
-          const repairParsed = parseChaptersModelOutput(repairResult.text, project.transcript)
-          if (repairParsed.chapters.length >= range.min) {
-            chapterInputs = repairParsed.chapters
-            try {
-              const replaceResult = await replaceProjectChapters(projectId, chapterInputs)
-              return { success: true, count: replaceResult.insertedCount }
-            } catch (err) {
-              const message = err instanceof Error ? err.message : 'Failed to save chapters'
-              return { success: false, error: message }
-            }
-          }
-          return { success: false, error: repairParsed.error ?? `Repair attempt produced ${repairParsed.chapters.length} chapters, need at least ${range.min}.` }
-        }
-        return { success: false, error: `Analysis provider failed on repair attempt: ${repairResult.error}` }
-      }
-      return { success: false, error: parsed.error }
-    }
-
-    chapterInputs = parsed.chapters
   }
 
-  try {
-    const replaceResult = await replaceProjectChapters(projectId, chapterInputs)
-    return { success: true, count: replaceResult.insertedCount }
-  } catch (err) {
-    const message = err instanceof Error ? err.message : 'Failed to save chapters'
-    return { success: false, error: message }
+  if (!finalResult.success) {
+    const failure = formatProviderFailure('first pass', finalResult.error, finalResult.details)
+    logChapterDiagnostics('provider-failure', {
+      provider: providerName,
+      model: modelName ?? 'n/a',
+      stage: 'first-pass',
+      finishReason: finalResult.details?.finishReason,
+      emptyContent: finalResult.details?.emptyContent,
+      hasReasoningContent: finalResult.details?.hasReasoningContent,
+      error: finalResult.error,
+    }, 'error')
+    return { success: false, error: failure }
   }
+
+  let parsed = parseChaptersModelOutput(finalResult.text, project.transcript)
+  logChapterDiagnostics('parse', {
+    provider: providerName,
+    model: modelName ?? 'n/a',
+    sourceStage: finalStage,
+    rawParsedCount: parsed.diagnostics.rawParsedCount,
+    validChapterCount: parsed.diagnostics.validChapterCount,
+    postParseCount: parsed.diagnostics.finalChapterCount,
+    retryReason: parsed.retryReason ?? 'none',
+    rejectionReasons: parsed.diagnostics.rejectionReasons.length > 0 ? parsed.diagnostics.rejectionReasons.join(' | ') : 'none',
+    parseError: parsed.error ?? 'none',
+  })
+
+  if (parsed.error) {
+    logChapterDiagnostics('repair-requested', {
+      provider: providerName,
+      model: modelName ?? 'n/a',
+      retryReason: parsed.retryReason ?? 'unknown',
+      parseError: parsed.error,
+    })
+
+    const repairResult = await generateWithTimeout(
+      buildRetryAnalysisInput(chaptersProfile, {
+        systemPrompt: SYSTEM_PROMPT,
+        userPrompt: buildRepairPrompt(contextResult.segments, range),
+      }),
+      'chapters:repair',
+    )
+
+    if (!repairResult.success) {
+      const failure = formatProviderFailure('repair', repairResult.error, repairResult.details)
+      logChapterDiagnostics('provider-failure', {
+        provider: providerName,
+        model: modelName ?? 'n/a',
+        stage: 'repair',
+        finishReason: repairResult.details?.finishReason,
+        emptyContent: repairResult.details?.emptyContent,
+        hasReasoningContent: repairResult.details?.hasReasoningContent,
+        error: repairResult.error,
+      }, 'error')
+      return { success: false, error: failure }
+    }
+
+    parsed = parseChaptersModelOutput(repairResult.text, project.transcript)
+    logChapterDiagnostics('parse-repair', {
+      provider: providerName,
+      model: modelName ?? 'n/a',
+      rawParsedCount: parsed.diagnostics.rawParsedCount,
+      validChapterCount: parsed.diagnostics.validChapterCount,
+      postParseCount: parsed.diagnostics.finalChapterCount,
+      retryReason: parsed.retryReason ?? 'none',
+      rejectionReasons: parsed.diagnostics.rejectionReasons.length > 0 ? parsed.diagnostics.rejectionReasons.join(' | ') : 'none',
+      parseError: parsed.error ?? 'none',
+    })
+
+    if (parsed.error) {
+      return {
+        success: false,
+        error: `Chapter generation failed: could not parse valid chapters after repair. ${parsed.error}`,
+      }
+    }
+  }
+
+  const normalized = normalizeFinalChapters(parsed.chapters, project.transcript)
+  if (normalized.length === 0) {
+    logChapterDiagnostics('normalization-empty', {
+      provider: providerName,
+      model: modelName ?? 'n/a',
+      rawParsedCount: parsed.diagnostics.rawParsedCount,
+      validChapterCount: parsed.diagnostics.validChapterCount,
+      postParseCount: parsed.diagnostics.finalChapterCount,
+      normalizedCount: 0,
+      rejectionReasons: parsed.diagnostics.rejectionReasons.length > 0 ? parsed.diagnostics.rejectionReasons.join(' | ') : 'none',
+    }, 'error')
+    return {
+      success: false,
+      error: 'Chapter generation failed: final chapter list is empty after validation and normalization.',
+    }
+  }
+
+  const replaceResult = await replaceProjectChapters(projectId, normalized)
+
+  logChapterDiagnostics('saved', {
+    provider: providerName,
+    model: modelName ?? 'n/a',
+    finalSavedCount: replaceResult.insertedCount,
+    requestedRange: `${range.min}-${range.max}`,
+    requestedCount,
+    rawParsedCount: parsed.diagnostics.rawParsedCount,
+    validChapterCount: parsed.diagnostics.validChapterCount,
+    postParseCount: parsed.diagnostics.finalChapterCount,
+    normalizedCount: normalized.length,
+    rejectionReasons: parsed.diagnostics.rejectionReasons.length > 0 ? parsed.diagnostics.rejectionReasons.join(' | ') : 'none',
+  })
+
+  if (replaceResult.insertedCount === 0) {
+    return {
+      success: false,
+      error: 'Chapter generation failed: final saved chapter count is 0.',
+    }
+  }
+
+  return { success: true, count: replaceResult.insertedCount }
 }
 
-export { parseChaptersModelOutput, acceptableChapterRange }
+export {
+  parseChaptersModelOutput,
+  acceptableChapterRange,
+  shouldUseRepresentativeContext,
+}

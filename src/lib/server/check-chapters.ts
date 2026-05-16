@@ -4,7 +4,13 @@ import { replaceProjectChapters } from '@/db/queries/update-chapters'
 import type { ReplaceChapterInput } from '@/db/queries/update-chapters'
 import { getMediaProjectById } from '@/db/queries/get-media-project'
 import { deleteMediaProject } from '@/db/queries/delete-media-project'
-import { generateChapters, parseChaptersModelOutput, acceptableChapterRange } from '@/lib/server/generate-chapters'
+import { buildRepresentativeTranscriptContext } from '@/lib/server/context/build-representative-transcript-context'
+import {
+  generateChapters,
+  parseChaptersModelOutput,
+  acceptableChapterRange,
+  shouldUseRepresentativeContext,
+} from '@/lib/server/generate-chapters'
 
 async function check() {
   console.log('Testing chapter generation and replacement\n')
@@ -362,7 +368,7 @@ async function check() {
   }
   console.log('   10i. Single chapter acceptable for 42s transcript: OK')
 
-  // 10j. Too many chapters (8, should be truncated to 6)
+  // 10j. Too many chapters (8, should be truncated to range max)
   const tooManyChapters = Array.from({ length: 8 }, (_, i) => ({
     title: `Chapter ${i + 1}`,
     summary: `Part ${i + 1}.`,
@@ -371,11 +377,11 @@ async function check() {
   }))
   const tooManyJson = JSON.stringify({ chapters: tooManyChapters })
   const parsedMany = parseChaptersModelOutput(tooManyJson, sampleTranscript)
-  if (parsedMany.chapters.length !== 6) {
-    console.error(`   FAIL: Should truncate to 6 chapters, got ${parsedMany.chapters.length}`)
+  if (parsedMany.chapters.length !== medRange.max) {
+    console.error(`   FAIL: Should truncate to ${medRange.max} chapters, got ${parsedMany.chapters.length}`)
     process.exit(1)
   }
-  console.log('   10j. Too many chapters (truncated to 6): OK')
+  console.log(`   10j. Too many chapters (truncated to ${medRange.max}): OK`)
 
 // 10k. Missing title (skipped invalid, gap may fill)
   const missingTitle = JSON.stringify({
@@ -526,7 +532,48 @@ async function check() {
   }
   console.log('   10s. All invalid chapters: OK (error + 0 chapters)')
 
-  console.log('\n11. Cleaning up...')
+  console.log('\n11. Testing representative-context long transcript helpers...')
+
+  // 11a. short transcript should stay single-pass path
+  if (shouldUseRepresentativeContext(sampleTranscript)) {
+    console.error('   FAIL: short transcript should not use representative context path')
+    process.exit(1)
+  }
+  console.log('   11a. Short transcript stays single-pass: OK')
+
+  // 11b. long transcript should use representative context path
+  if (!shouldUseRepresentativeContext(longTranscript)) {
+    console.error('   FAIL: long transcript should use representative context path')
+    process.exit(1)
+  }
+  console.log('   11b. Long transcript uses representative path: OK')
+
+  // 11c. representative context covers beginning/middle/end
+  const rep = buildRepresentativeTranscriptContext(longTranscript, { maxSegments: 8 })
+  if (rep.segments.length === 0) {
+    console.error('   FAIL: representative context returned zero segments')
+    process.exit(1)
+  }
+  if (rep.segments[0].id !== longTranscript[0].id) {
+    console.error('   FAIL: representative context should include beginning segment')
+    process.exit(1)
+  }
+  if (rep.segments[rep.segments.length - 1].id !== longTranscript[longTranscript.length - 1].id) {
+    console.error('   FAIL: representative context should include ending segment')
+    process.exit(1)
+  }
+  const hasMiddle = rep.segments.some((s) => s.startMs >= 300000 && s.endMs <= 500000)
+  if (!hasMiddle) {
+    console.error('   FAIL: representative context should include middle-range segment')
+    process.exit(1)
+  }
+  if (rep.diagnostics.selectedSegments > rep.diagnostics.totalSegments) {
+    console.error('   FAIL: representative diagnostics selectedSegments cannot exceed totalSegments')
+    process.exit(1)
+  }
+  console.log(`   11c. Representative context covers beginning/middle/end (selected=${rep.diagnostics.selectedSegments}/${rep.diagnostics.totalSegments}): OK`)
+
+  console.log('\n12. Cleaning up...')
   await deleteMediaProject(projectId)
   await deleteMediaProject(emptyProjectId)
   console.log('   Deleted test projects')
