@@ -260,11 +260,18 @@ export async function answerProjectQuestion(
     result = mockResult
   } else {
     const selector = getContextSelector()
-    const { segments: contextSegments } = await selector.selectContext(
+    const contextResult = await selector.selectContext(
       project.transcript,
       question,
       { projectId: project.id },
     )
+    const contextSegments = contextResult.segments
+
+    if (process.env.NODE_ENV !== 'production') {
+      console.log(
+        `[context-selection] strategy=${contextResult.strategy} config=${process.env.CONTEXT_STRATEGY ?? 'full'} total=${project.transcript.length} selected=${contextResult.segments.length} tokens≈${contextResult.estimatedTokens}`,
+      )
+    }
 
     const maxTokens = Math.min(ANALYSIS_MAX_TOKENS, MAX_TOKENS_CAP)
 
