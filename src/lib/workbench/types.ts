@@ -89,6 +89,11 @@ export interface Chapter {
   summary: string
 }
 
+export interface WaveformData {
+  peaks: number[][]
+  durationMs: number
+}
+
 export interface MediaProject {
   id: string
   title: string
@@ -102,4 +107,5 @@ export interface MediaProject {
   qaMessages: QaMessage[]
   extractedItems: ExtractedItem[]
   chapters: Chapter[]
+  waveform?: WaveformData
 }

@@ -1,7 +1,7 @@
 import { db } from '@/db/index'
 import { mediaProjects } from '@/db/schema'
 import { eq } from 'drizzle-orm'
-import type { JobState, RuntimeMode } from '@/lib/workbench/types'
+import type { JobState, RuntimeMode, WaveformData } from '@/lib/workbench/types'
 
 export interface CreateMediaProjectInput {
   id: string
@@ -39,6 +39,23 @@ export async function updateMediaProjectJobState(
     .update(mediaProjects)
     .set({
       jobState: JSON.stringify(jobState),
+      updatedAt: new Date(),
+    })
+    .where(eq(mediaProjects.id, projectId))
+    .returning()
+
+  return result
+}
+
+export async function updateProjectWaveformData(
+  projectId: string,
+  waveform: WaveformData | null,
+) {
+  const [result] = await db
+    .update(mediaProjects)
+    .set({
+      waveformPeaksJson: waveform ? JSON.stringify(waveform.peaks) : null,
+      waveformDurationMs: waveform ? waveform.durationMs : null,
       updatedAt: new Date(),
     })
     .where(eq(mediaProjects.id, projectId))

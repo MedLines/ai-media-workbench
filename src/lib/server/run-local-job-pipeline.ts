@@ -1,8 +1,10 @@
 import { getMediaProjectById } from '@/db/queries/get-media-project'
 import { updateMediaProjectJobState } from '@/db/queries/update-media-project'
+import { updateProjectWaveformData } from '@/db/queries/update-media-project'
 import { replaceProjectTranscriptSegments } from '@/db/queries/update-transcript-segments'
 import { getTranscriptionProvider } from '@/lib/server/transcription/get-transcription-provider'
 import { cleanTranscriptionSegments } from '@/lib/server/transcription/clean-transcription-segments'
+import { generateWaveformPeaks } from '@/lib/server/generate-waveform-peaks'
 import type { JobState } from '@/lib/workbench/types'
 
 export interface RunFakeLocalJobPipelineOptions {
@@ -39,6 +41,20 @@ export async function runFakeLocalJobPipeline(
       const errorState: JobState = { status: 'error', error: errorMessage, progress: step.progress }
       await updateMediaProjectJobState(projectId, errorState).catch(() => {})
       return { success: false, error: errorMessage, finalState: errorState }
+    }
+
+    if (step.status === 'converting') {
+      const mediaPath = project.audioUrl ?? ''
+      if (mediaPath) {
+        const waveform = await generateWaveformPeaks(mediaPath)
+        if (waveform) {
+          try {
+            await updateProjectWaveformData(projectId, waveform)
+          } catch (err) {
+            console.error('[pipeline] Failed to persist waveform data:', err instanceof Error ? err.message : err)
+          }
+        }
+      }
     }
 
     if (step.status === 'transcribing') {

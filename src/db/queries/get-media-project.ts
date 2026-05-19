@@ -9,6 +9,7 @@ import type {
   AssistantQaContent,
   Chapter,
   ReviewStatus,
+  WaveformData,
 } from '@/lib/workbench/types'
 import { parseJobState } from '@/lib/workbench/parse-job-state'
 
@@ -116,6 +117,16 @@ export async function getMediaProjectById(projectId: string) {
     ? chaptersRows.reduce((max, ch) => ch.createdAt > max ? ch.createdAt : max, chaptersRows[0].createdAt)
     : null
 
+  let waveform: WaveformData | undefined
+  try {
+    if (project.waveformPeaksJson && project.waveformDurationMs && project.waveformDurationMs > 0) {
+      const peaks = JSON.parse(project.waveformPeaksJson)
+      if (Array.isArray(peaks) && peaks.length > 0) {
+        waveform = { peaks, durationMs: project.waveformDurationMs }
+      }
+    }
+  } catch {}
+
   return {
     id: project.id,
     title: project.title,
@@ -133,5 +144,6 @@ export async function getMediaProjectById(projectId: string) {
     hasStaleContent,
     latestExtractedItemCreatedAt,
     latestChapterCreatedAt,
+    waveform,
   }
 }
