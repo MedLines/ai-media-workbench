@@ -39,6 +39,7 @@ export function ProjectProcessingPanel({
   const isActive = ACTIVE_STATUSES.includes(jobState.status) || isStarting
   const isTerminal = TERMINAL_STATUSES.includes(jobState.status)
   const showStartButton = runtimeMode === 'local' && jobState.status === 'idle' && !isStarting
+  const showReprocessButton = runtimeMode === 'local' && (jobState.status === 'completed' || jobState.status === 'error') && !isStarting
 
   const startPolling = useCallback(() => {
     if (pollingRef.current) return
@@ -107,40 +108,62 @@ export function ProjectProcessingPanel({
   }, [projectId])
 
   return (
-    <div className="rounded-lg border border-white/10 bg-zinc-900 p-4 space-y-3">
-      <div className="flex justify-between text-sm">
-        <span className="text-zinc-500">Status</span>
-        <span className="text-zinc-50">{STATUS_LABELS[jobState.status]}</span>
+    <div className="space-y-3 rounded-[18px] border border-[#303236] bg-[#090909] p-4">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-[#707070]">Mode</p>
+          <p className="mt-1 text-sm font-medium text-[#f5f5f5]">{runtimeMode}</p>
+        </div>
+        <div className="text-right">
+          <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-[#707070]">Complete</p>
+          <p className="mt-1 text-sm font-medium tabular-nums text-[#f5f5f5]">{jobState.progress ?? 0}%</p>
+        </div>
       </div>
 
-      {jobState.progress > 0 && (
-        <div className="w-full bg-zinc-800 rounded-full h-2">
+      <div className="rounded-full bg-[#151515] p-1">
+        <div className="h-2 rounded-full bg-[#101010]">
           <div
-            className="bg-zinc-300 rounded-full h-2 transition-all duration-500"
+            className="h-2 rounded-full bg-[#d6d6d6] transition-[width] duration-500 ease-out"
             style={{ width: `${jobState.progress}%` }}
           />
         </div>
-      )}
+      </div>
+
+      <div className="rounded-[14px] border border-[#202020] bg-[#111111] px-3 py-2">
+        <div className="flex items-center justify-between gap-3 text-sm">
+          <span className="text-[#7f7f7f]">Status</span>
+          <span className="text-[#f5f5f5]">{STATUS_LABELS[jobState.status]}</span>
+        </div>
+      </div>
 
       {'error' in jobState && jobState.error && (
-        <p className="text-red-400 text-sm">Error: {jobState.error}</p>
+        <p className="text-sm text-red-400">Error: {jobState.error}</p>
       )}
 
       {actionError && (
-        <p className="text-red-400 text-sm">{actionError}</p>
+        <p className="text-sm text-red-400">{actionError}</p>
       )}
 
       {showStartButton && (
         <button
           onClick={handleStart}
-          className="w-full rounded-md border border-white/10 bg-zinc-800 px-4 py-2 text-sm font-medium text-zinc-300 hover:bg-zinc-700 hover:text-zinc-50 disabled:opacity-50"
+          className="w-full rounded-[14px] border border-[#303236] bg-[#151515] px-4 py-2.5 text-sm font-medium text-[#d0d0d0] transition-[border-color,color] duration-150 hover:border-[#ff6a1a] hover:text-[#ff6a1a] active:scale-[0.96] disabled:opacity-50"
         >
           Start processing
         </button>
       )}
 
+      {showReprocessButton && (
+        <button
+          onClick={handleStart}
+          className="w-full rounded-[14px] border border-[#303236] bg-[#151515] px-4 py-2.5 text-sm font-medium text-[#d0d0d0] transition-[border-color,color] duration-150 hover:border-[#ff6a1a] hover:text-[#ff6a1a] active:scale-[0.96] disabled:opacity-50"
+        >
+          Reprocess
+        </button>
+      )}
+
       {isActive && !isTerminal && (
-        <p className="text-sm text-zinc-500">Processing...</p>
+        <p className="text-sm text-[#7f7f7f]">Processing...</p>
       )}
     </div>
   )
