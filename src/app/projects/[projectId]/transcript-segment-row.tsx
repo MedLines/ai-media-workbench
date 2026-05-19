@@ -74,11 +74,11 @@ export function TranscriptSegmentRow({
     return (
       <li
         ref={refCallback}
-        className={`flex gap-4 rounded-lg px-3 py-2.5 ${isSelected ? 'bg-zinc-800/80 outline outline-1 outline-white/20' : 'bg-zinc-900 outline outline-1 outline-white/10'}`}
+        className={`flex gap-4 rounded-[16px] border p-4 ${isSelected ? 'border-[#8a6e1a] bg-[#4a3a06]' : 'border-[#2a2a2a] bg-[#161616]'}`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="shrink-0 w-24 pt-0.5 text-right flex flex-col items-end gap-1.5">
-          <span className="tabular-nums text-xs text-zinc-500">
+          <span className="tabular-nums text-xs text-[#8f8f8f]">
             {formatTime(seg.startMs)}
           </span>
         </div>
@@ -137,22 +137,22 @@ export function TranscriptSegmentRow({
     <li
       ref={refCallback}
       onClick={() => onSegmentClick(seg)}
-      className={`group flex gap-4 rounded-lg px-3 py-2.5 cursor-pointer transition-colors ${
+      className={`group flex gap-4 rounded-[16px] border p-4 cursor-pointer transition-[border-color,background-color,opacity] duration-150 ease-out ${
         isSelected
-          ? 'bg-zinc-800/80 outline outline-1 outline-white/20'
+          ? 'border-[#8a6e1a] bg-[#4a3a06]'
           : isHighlighted
-            ? 'bg-yellow-500/10 outline outline-1 outline-yellow-500/30'
+            ? 'border-[#8a6e1a] bg-[#4a3a06]'
             : isPlaying
-              ? 'bg-emerald-500/10 outline outline-1 outline-emerald-500/30'
+              ? 'border-[#0b5a40] bg-[#072519]'
               : isActiveMatch
-                ? 'bg-yellow-500/20 outline outline-1 outline-yellow-500/50'
+                ? 'border-[#8a6e1a] bg-[#4a3a06]'
                 : isMatch
-                  ? 'hover:bg-white/5'
-                  : 'opacity-40 hover:bg-white/5'
+                  ? 'border-[#2a2a2a] bg-[#161616] hover:border-[#3a3a3a]'
+                  : 'border-[#111111] bg-[#000000] opacity-45 hover:border-[#2a2a2a]'
       }`}
     >
       <div className="shrink-0 w-24 pt-0.5 text-right flex flex-col items-end gap-1.5">
-        <span className="tabular-nums text-xs text-zinc-500">
+        <span className="tabular-nums text-xs text-[#8f8f8f]">
           {formatTime(seg.startMs)}
         </span>
         <div className="opacity-0 group-hover:opacity-100 flex gap-1 transition-opacity mt-1">
@@ -162,7 +162,7 @@ export function TranscriptSegmentRow({
               e.stopPropagation()
               handleEdit()
             }}
-            className="rounded bg-zinc-800/80 px-2 py-1 text-[11px] font-medium uppercase tracking-wider text-zinc-400 transition-colors hover:bg-zinc-700 hover:text-zinc-200"
+            className="rounded bg-[#111111] px-2 py-1 text-[11px] font-medium uppercase tracking-wider text-[#8f8f8f] transition-colors hover:bg-[#1a1a1a] hover:text-[#d8d8d8]"
             aria-label="Edit segment"
           >
             Edit
@@ -171,7 +171,7 @@ export function TranscriptSegmentRow({
             href={`/projects/${projectId}/clip?startMs=${seg.startMs}&endMs=${seg.endMs}`}
             download
             onClick={(e) => e.stopPropagation()}
-            className="rounded bg-zinc-800/80 px-2 py-1 text-[11px] font-medium uppercase tracking-wider text-zinc-400 transition-colors hover:bg-zinc-700 hover:text-zinc-200 text-center"
+            className="rounded bg-[#111111] px-2 py-1 text-[11px] font-medium uppercase tracking-wider text-[#8f8f8f] transition-colors hover:bg-[#1a1a1a] hover:text-[#d8d8d8] text-center"
             title="Download clip"
           >
             Clip
@@ -180,11 +180,11 @@ export function TranscriptSegmentRow({
       </div>
       <div className="min-w-0 flex-1">
         {seg.speaker && (
-          <div className={`text-[11px] font-medium uppercase tracking-wider mb-0.5 ${isMatch ? 'text-zinc-400' : 'text-zinc-600'}`}>
+          <div className={`mb-0.5 text-[11px] font-medium uppercase tracking-wider ${isMatch ? 'text-[#8f8f8f]' : 'text-[#5c5c5c]'}`}>
             {highlightedSpeaker}
           </div>
         )}
-        <div className="text-sm leading-relaxed text-zinc-100">{highlightedText}</div>
+        <div className="text-sm leading-relaxed text-[#f5f5f5]">{highlightedText}</div>
       </div>
     </li>
   )
