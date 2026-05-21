@@ -33,7 +33,7 @@ export function ClearQaHistoryButton({ projectId }: ClearQaHistoryButtonProps) {
         <button
           type="button"
           onClick={() => setConfirming(true)}
-          className="w-full h-11 rounded-full border border-[#7c2929] bg-[#121212] px-3 text-[10px] font-semibold text-[#f87171] transition-colors hover:border-[#ff6a1a] hover:text-[#ff6a1a] active:scale-[0.98] whitespace-nowrap flex items-center justify-center"
+          className="w-full h-[35px] rounded-[8px] border border-[#7c2929] bg-[#121212] px-3 text-[10px] font-semibold text-[#f87171] transition-colors hover:border-[#ff6a1a] hover:text-[#ff6a1a] active:scale-[0.98] whitespace-nowrap flex items-center justify-center"
         >
           Clear Q&A history
         </button>
@@ -44,7 +44,7 @@ export function ClearQaHistoryButton({ projectId }: ClearQaHistoryButtonProps) {
 
   return (
     <div>
-      <div className="w-full h-[35px] rounded-full border border-[#7c2929] bg-[#121212] px-3 flex items-center justify-center gap-2">
+      <div className="w-full h-[35px] rounded-[8px] border border-[#7c2929] bg-[#121212] px-3 flex items-center justify-center gap-2">
         <span className="text-[10px] font-semibold text-red-400">
           Clear all history?
         </span>

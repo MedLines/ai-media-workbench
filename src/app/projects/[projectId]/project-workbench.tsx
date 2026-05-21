@@ -262,13 +262,7 @@ export function ProjectWorkbench({
               mediaKind={mediaKind}
               mediaSrc={mediaSrc}
               durationLabel={formatDuration(durationMs)}
-              rangeLabel={
-                activeRange
-                  ? `${formatTime(activeRange.startMs)} selected`
-                  : currentPlaybackSegment
-                    ? `${formatTime(currentPlaybackSegment.startMs)} segment`
-                    : 'Ready'
-              }
+              rangeLabel={formatTime(playbackMs)}
               waveform={waveform}
               onReady={(wavesurfer) => {
                 wavesurferRef.current = wavesurfer
@@ -338,7 +332,7 @@ export function ProjectWorkbench({
             >
               ↓
             </button>
-            <span className="rounded bg-[#222222] px-1.5 py-0.5 text-[10px] text-[#888888] select-none font-mono">
+            <span className="w-11 min-w-[44px] max-w-[44px] rounded-[4px] bg-[#222222] px-1.5 py-0.5 text-[10px] text-[#888888] select-none font-mono text-center">
               ⌘K
             </span>
           </div>
@@ -347,7 +341,7 @@ export function ProjectWorkbench({
         {/* Scrollable Transcript rows list (XU4dl) */}
         <div className="flex-1 mt-[8px] border border-[#222222] rounded-xl p-3 flex flex-col min-h-0 bg-[#0A0A0A]">
           <div
-            className="flex-1 overflow-y-auto pr-[4px] space-y-1 scrollbar-dark"
+            className="flex-1 overflow-y-auto pt-[8px] pr-[0px] space-y-1 scrollbar-dark"
             style={{
               WebkitMaskImage: 'linear-gradient(to bottom, transparent 0%, black 16px, black calc(100% - 16px), transparent 100%)',
               maskImage: 'linear-gradient(to bottom, transparent 0%, black 16px, black calc(100% - 16px), transparent 100%)',
@@ -405,11 +399,11 @@ export function ProjectWorkbench({
       <aside className="w-[420px] shrink-0 flex flex-col justify-center bg-[#0A0A0A] h-full">
         <div className="flex flex-col gap-4 h-full border border-[#222222] rounded-xl overflow-hidden pt-[8px] pr-[8px] pb-[8px] pl-[8px]">
         {/* Tab switcher (fFcHn) */}
-        <div className="grid grid-cols-2 gap-1 bg-[#121212] border border-[#222222] rounded-full p-1 h-11 shrink-0">
+        <div className="grid grid-cols-2 gap-1 bg-[#121212] border border-[#222222] rounded-[8px] p-1 h-11 shrink-0">
           <button
             type="button"
             onClick={() => setPanel('qa')}
-            className={`rounded-full text-xs font-semibold flex items-center justify-center transition-colors ${
+            className={`rounded-[6px] text-xs font-semibold flex items-center justify-center transition-colors ${
               panel === 'qa' ? 'text-white bg-[#222222]' : 'text-[#888888] hover:text-white'
             }`}
           >
@@ -418,7 +412,7 @@ export function ProjectWorkbench({
           <button
             type="button"
             onClick={() => setPanel('items')}
-            className={`rounded-full text-xs font-semibold flex items-center justify-center transition-colors ${
+            className={`rounded-[6px] text-xs font-semibold flex items-center justify-center transition-colors ${
               panel === 'items' ? 'text-white bg-[#222222]' : 'text-[#888888] hover:text-white'
             }`}
           >
@@ -442,18 +436,28 @@ export function ProjectWorkbench({
               />
             </div>
           ) : (
-            <div className="flex-1 min-h-0 overflow-y-auto pb-4 scrollbar-dark space-y-4 pr-1">
-              <GenerateExtractedItemsButton
-                projectId={projectId}
-                initialCount={extractedItems.length}
-                initialLatestCreatedAt={initialLatestExtractedItemCreatedAt}
-              />
-              <ItemsPanel
-                projectId={projectId}
-                extractedItems={extractedItems}
-                onCitationClick={handleCitationClick}
-              />
-            </div>
+            <>
+              <div className="shrink-0">
+                <GenerateExtractedItemsButton
+                  projectId={projectId}
+                  initialCount={extractedItems.length}
+                  initialLatestCreatedAt={initialLatestExtractedItemCreatedAt}
+                />
+              </div>
+              <div
+                className="flex-1 min-h-0 overflow-y-auto pt-[16px] pb-[0px] scrollbar-dark space-y-4 pr-[0px]"
+                style={{
+                  WebkitMaskImage: 'linear-gradient(to bottom, transparent 0%, black 16px, black calc(100% - 16px), transparent 100%)',
+                  maskImage: 'linear-gradient(to bottom, transparent 0%, black 16px, black calc(100% - 16px), transparent 100%)',
+                }}
+              >
+                <ItemsPanel
+                  projectId={projectId}
+                  extractedItems={extractedItems}
+                  onCitationClick={handleCitationClick}
+                />
+              </div>
+            </>
           )}
         </div>
         </div>
@@ -552,6 +556,8 @@ function ChaptersPanel({
   currentChapter: Chapter | null
   onChapterClick: (ch: Chapter) => void
 }) {
+  const [expandedId, setExpandedId] = useState<string | null>(null)
+
   if (chapters.length === 0) {
     return (
       <div className="rounded-[14px] border border-dashed border-[#303236] bg-[#090909] px-3 py-6 text-xs text-center text-[#707070]">
@@ -564,29 +570,42 @@ function ChaptersPanel({
     <div className="space-y-1">
       {chapters.map((ch) => {
         const isActive = currentChapter?.id === ch.id
+        const isExpanded = expandedId === ch.id
         return (
           <button
             key={ch.id}
             type="button"
-            onClick={() => onChapterClick(ch)}
-            className={`w-full text-left rounded-md px-2.5 py-2 flex items-start gap-2 border border-transparent transition-colors ${
-              isActive
+            onClick={() => {
+              setExpandedId(isExpanded ? null : ch.id)
+              onChapterClick(ch)
+            }}
+            className={`w-full text-left rounded-md px-2.5 py-2 flex items-start gap-2 border transition-colors ${
+              isActive && isExpanded
                 ? 'bg-[#1A100C] border-[#ff6a1a]/10'
-                : 'bg-transparent hover:bg-[#121212]'
+                : isActive
+                  ? 'bg-[#1A100C] border-transparent'
+                  : isExpanded
+                    ? 'bg-[#121212] border-[#222222]'
+                    : 'bg-transparent border-transparent hover:bg-[#121212]'
             }`}
           >
             <span className={`text-[11px] font-semibold tabular-nums pt-0.5 shrink-0 ${isActive ? 'text-[#ff6a1a]' : 'text-[#888888]'}`}>
               {formatTime(ch.startMs)}
             </span>
             <div className="min-w-0 flex-1">
-              <h4 className={`text-xs leading-snug font-semibold truncate ${isActive ? 'text-white' : 'text-[#AAAAAA]'}`}>
+              <h4 className={`text-xs leading-snug font-semibold truncate ${isActive || isExpanded ? 'text-white' : 'text-[#AAAAAA]'}`}>
                 {ch.title}
               </h4>
-              {isActive && (
-                <p className="text-[10px] leading-relaxed text-[#8f8f8f] mt-1 line-clamp-3">
-                  {ch.summary}
-                </p>
-              )}
+              <div
+                className="grid transition-all duration-200 ease-in-out"
+                style={{ gridTemplateRows: isExpanded ? '1fr' : '0fr' }}
+              >
+                <div className="overflow-hidden">
+                  <p className="text-[10px] leading-relaxed text-[#8f8f8f] mt-1">
+                    {ch.summary}
+                  </p>
+                </div>
+              </div>
             </div>
           </button>
         )
@@ -613,14 +632,16 @@ function ItemsPanel({
   }
 
   return (
-    <div className="space-y-3 pb-8">
+    <div className="space-y-3 pb-[16px]">
       {extractedItems.map((item) => (
-        <article key={item.id} className="rounded-xl border border-[#202020] bg-[#090909] p-3.5">
+        <article key={item.id} className="rounded-[8px] border border-[#202020] bg-[#090909] p-3.5">
           <div className="mb-2 flex items-center justify-between gap-2">
             <span className="rounded-full border border-[#303236] bg-[#151515] px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-[#bdbdbd]">
               {extractedItemTypeLabel[item.type]}
             </span>
-            <span className="text-xs tabular-nums text-[#ff6a1a]">{formatTime(item.timestamp)}</span>
+            <span className="text-xs tabular-nums text-[#ff6a1a]">
+              {formatTime(item.citations.ranges[0]?.startMs ?? item.timestamp)}
+            </span>
           </div>
           <h2 className="mb-1 text-xs font-bold text-white">{item.title}</h2>
           <p className="text-pretty text-xs leading-relaxed text-[#a9a9a9]">{item.content}</p>
@@ -634,7 +655,7 @@ function ItemsPanel({
                   <button
                     type="button"
                     onClick={() => onCitationClick(range.startMs, range.endMs, range.segmentId)}
-                    className="flex-1 flex items-center justify-center gap-1 rounded px-2 py-1 text-[10px] font-semibold bg-[#0A0A0A] border border-[#222222] text-[#888888] hover:text-white hover:border-[#333333] transition"
+                    className="flex-1 flex items-center justify-center gap-1 rounded-[8px] px-2 py-1 text-[10px] font-semibold bg-[#0A0A0A] border border-[#222222] text-[#888888] hover:text-white hover:border-[#333333] transition"
                     title="Play source"
                   >
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="h-[10px] w-[10px]"><path d="M8 5v14l11-7z"/></svg>
@@ -643,7 +664,7 @@ function ItemsPanel({
                   <a
                     href={clipHref(projectId, range.startMs, range.endMs)}
                     download
-                    className="flex-1 flex items-center justify-center gap-1 rounded px-2 py-1 text-[10px] font-semibold bg-[#0A0A0A] border border-[#222222] text-[#888888] hover:text-white hover:border-[#333333] transition"
+                    className="flex-1 flex items-center justify-center gap-1 rounded-[8px] px-2 py-1 text-[10px] font-semibold bg-[#0A0A0A] border border-[#222222] text-[#888888] hover:text-white hover:border-[#333333] transition"
                     title="Download clip"
                   >
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-[10px] w-[10px]"><circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><path d="M14.47 14.48 20 20"/><path d="M12 12l-3.88 3.88"/></svg>

@@ -55,7 +55,7 @@ export function AskQuestionPanel({
       )}
 
       <div
-        className="flex-1 min-h-0 overflow-y-auto space-y-4 scrollbar-dark pt-[8px] pr-[8px] pb-[8px] pl-[8px]"
+        className="flex-1 min-h-0 overflow-y-auto space-y-4 scrollbar-dark pt-[16px] pr-[8px] pb-[16px] pl-[8px]"
         style={{
           WebkitMaskImage: 'linear-gradient(to bottom, transparent 0%, black 16px, black calc(100% - 16px), transparent 100%)',
           maskImage: 'linear-gradient(to bottom, transparent 0%, black 16px, black calc(100% - 16px), transparent 100%)',
@@ -71,7 +71,7 @@ export function AskQuestionPanel({
                 if (msg.role === 'user') {
                   return (
                     <div key={msg.id} className="flex items-start gap-2.5 flex-row-reverse">
-                      <div className="w-7 h-7 shrink-0 rounded-full bg-[#2563eb] flex items-center justify-center text-[8px] font-bold text-white uppercase select-none">
+                      <div className="w-7 h-7 shrink-0 rounded-full bg-[#333333] flex items-center justify-center text-[8px] font-bold text-white uppercase select-none">
                         You
                       </div>
                       <div className="bg-[#121212] border border-[#222222] rounded-[14px_14px_2px_14px] p-2.5 text-xs text-white max-w-[80%] break-words">
@@ -128,7 +128,7 @@ export function AskQuestionPanel({
 
       <div className="shrink-0 pt-4">
         <form onSubmit={handleSubmit} className="relative">
-          <div className="bg-[#121212] border border-[#222222] rounded-3xl h-11 px-2.5 flex items-center justify-between gap-2">
+          <div className="bg-[#121212] border border-[#222222] rounded-[8px] h-11 px-2.5 flex items-center justify-between gap-2">
             <input
               type="text"
               value={question}

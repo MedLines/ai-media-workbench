@@ -25,11 +25,11 @@ export function ExportDropdown({ projectId, hasTranscript }: ExportDropdownProps
   }, [])
 
   return (
-    <div className="relative inline-block text-left" ref={dropdownRef}>
+    <div className="relative inline-block text-left rounded-[32px]" ref={dropdownRef}>
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="inline-flex h-7 items-center justify-center gap-1.5 rounded-full border border-[#222222] bg-[#121212] px-3.5 text-xs font-medium text-[#c5c5c5] transition-colors hover:border-[#ff6a1a] hover:text-[#ff6a1a] active:scale-[0.98]"
+        className="inline-flex h-7 items-center justify-center gap-1.5 rounded-[8px] border border-[#222222] bg-[#121212] px-3.5 text-xs font-medium text-[#c5c5c5] transition-colors hover:border-[#ff6a1a] hover:text-[#ff6a1a] active:scale-[0.98]"
       >
         <span>Export</span>
         <ChevronDown className={`h-3 w-3 transition-transform duration-150 ${isOpen ? 'rotate-180' : ''}`} />

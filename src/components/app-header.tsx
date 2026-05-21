@@ -26,7 +26,7 @@ export function AppHeader() {
       <div className="flex items-center gap-3">
         <Link
           href="/projects/new"
-          className="flex items-center justify-center rounded-[60px] border border-[#222222] bg-[#121212] px-3 py-1.5 text-xs font-medium text-[#c5c5c5] transition-colors hover:border-[#ff6a1a] hover:text-[#ff6a1a]"
+          className="flex items-center justify-center rounded-[8px] border border-[#222222] bg-[#121212] px-3 py-1.5 text-xs font-medium text-[#c5c5c5] transition-colors hover:border-[#ff6a1a] hover:text-[#ff6a1a]"
         >
           + New
         </Link>

@@ -4,7 +4,7 @@ import { useState, useTransition } from 'react'
 import type { TranscriptSegment } from '@/lib/workbench/types'
 import { formatTime } from '@/lib/workbench/format-time'
 import { updateTranscriptSegmentAction } from './actions'
-import { Scissors, Pencil } from 'lucide-react'
+import { Scissors, Pencil, Play } from 'lucide-react'
 
 interface TranscriptSegmentRowProps {
   seg: TranscriptSegment
@@ -80,11 +80,9 @@ export function TranscriptSegmentRow({
         className="flex gap-3 rounded-lg bg-[#111111] p-3 text-sm"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="shrink-0 w-16 pt-0.5 text-right flex flex-col items-end gap-1">
-          <span className="tabular-nums text-xs font-semibold text-[#ff6a1a]">
-            {formatTime(seg.startMs)}
-          </span>
-        </div>
+        <span className="shrink-0 tabular-nums text-xs font-semibold text-[#ff6a1a]">
+          {formatTime(seg.startMs)}
+        </span>
         <div className="min-w-0 flex-1 space-y-2">
           {seg.speaker !== undefined && (
             <input
@@ -140,17 +138,16 @@ export function TranscriptSegmentRow({
     <li
       ref={refCallback}
       onClick={() => onSegmentClick(seg)}
-      className={`group flex items-center gap-3 rounded-[8px] p-2.5 cursor-pointer transition-colors duration-200 ${
+      className={`group flex items-center gap-3 rounded-[8px] pt-[8px] pr-[16px] pb-[8px] pl-[16px] cursor-pointer transition-colors duration-200 ${
         isRowActive
           ? 'bg-[#111111]'
           : 'bg-transparent hover:bg-[#111111]/40'
       } ${!isMatch ? 'opacity-40' : ''}`}
     >
-      <div className="shrink-0 w-16 pt-0.5 text-right flex flex-col items-end gap-1.5">
-        <span className={`tabular-nums text-[12px] font-semibold ${isRowActive ? 'text-[#ff6a1a]' : 'text-[#888888]'}`}>
+        <span className={`shrink-0 tabular-nums text-[12px] font-semibold flex items-center gap-1 ${isRowActive ? 'text-[#ff6a1a]' : 'text-[#888888]'}`}>
+          <Play className="h-[10px] w-[10px] opacity-60" />
           {formatTime(seg.startMs)}
         </span>
-      </div>
       <div className="min-w-0 flex-1">
         {seg.speaker && (
           <div className={`mb-1.5 text-xs font-semibold uppercase tracking-wider ${isRowActive ? 'text-[#707070]' : 'text-[#4d4d4d]'}`}>
@@ -166,7 +163,7 @@ export function TranscriptSegmentRow({
           href={`/projects/${projectId}/clip?startMs=${seg.startMs}&endMs=${seg.endMs}`}
           download
           onClick={(e) => e.stopPropagation()}
-          className={`rounded px-2.5 py-1 flex items-center gap-1 text-[10px] font-semibold transition ${
+          className={`rounded-[8px] px-2.5 py-1 flex items-center gap-1 text-[10px] font-semibold transition ${
             isRowActive
               ? 'bg-[#1A100C] border border-[#331a0d] text-[#ff6a1a] hover:brightness-110'
               : 'bg-[#0A0A0A] border border-[#222222] text-[#888888] hover:text-white hover:border-[#333333]'
@@ -182,7 +179,7 @@ export function TranscriptSegmentRow({
             e.stopPropagation()
             handleEdit()
           }}
-          className={`rounded px-2.5 py-1 flex items-center gap-1 text-[10px] font-semibold transition ${
+          className={`rounded-[8px] px-2.5 py-1 flex items-center gap-1 text-[10px] font-semibold transition ${
             isRowActive
               ? 'bg-[#1A100C] border border-[#331a0d] text-[#ff6a1a] hover:brightness-110'
               : 'bg-[#0A0A0A] border border-[#222222] text-[#888888] hover:text-white hover:border-[#333333]'
