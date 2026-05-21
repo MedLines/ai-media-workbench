@@ -1,14 +1,43 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
+
+interface StaleContentBannerProps {
+  projectId: string
+  hasMediaWithTranscript: boolean
+}
 
 export function StaleContentBanner({
+  projectId,
   hasMediaWithTranscript,
-}: {
-  hasMediaWithTranscript: boolean
-}) {
-  const [dismissed, setDismissed] = useState(false)
+}: StaleContentBannerProps) {
+  const [dismissed, setDismissed] = useState(true)
+
+  useEffect(() => {
+    const isDismissed = localStorage.getItem(`dismissed-stale-banner-${projectId}`) === 'true'
+    if (isDismissed !== dismissed) {
+      const handle = setTimeout(() => {
+        setDismissed(isDismissed)
+      }, 0)
+      return () => clearTimeout(handle)
+    }
+  }, [projectId, dismissed])
+
+  const handleDismiss = () => {
+    localStorage.setItem(`dismissed-stale-banner-${projectId}`, 'true')
+    setDismissed(true)
+  }
+
+  const handleReviewClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    e.preventDefault()
+    const el = document.getElementById('project-transcript-panel')
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth' })
+    }
+  }
+
   if (dismissed) return null
+
   return (
     <div className="relative mb-6 flex flex-col gap-3 rounded-[18px] border border-[#7c5a1e] bg-[#5b4c39] px-4 py-4 pr-10 text-sm text-amber-100 sm:flex-row sm:items-center sm:justify-between sm:px-[18px] sm:pr-12">
       <div>
@@ -20,6 +49,7 @@ export function StaleContentBanner({
       {hasMediaWithTranscript && (
         <a
           href="#project-transcript-panel"
+          onClick={handleReviewClick}
           className="inline-flex h-10 shrink-0 items-center justify-center rounded-full border border-[#303236] bg-[#171717] px-4 text-sm font-medium text-[#d8d8d8] transition-[border-color,color] duration-150 hover:border-[#ff6a1a] hover:text-[#ff6a1a] active:scale-[0.96]"
         >
           Review changes
@@ -27,7 +57,7 @@ export function StaleContentBanner({
       )}
       <button
         type="button"
-        onClick={() => setDismissed(true)}
+        onClick={handleDismiss}
         className="absolute right-3 top-3 flex size-7 items-center justify-center rounded-full text-amber-400/50 transition-colors hover:bg-amber-900/40 hover:text-amber-300"
         aria-label="Dismiss"
       >

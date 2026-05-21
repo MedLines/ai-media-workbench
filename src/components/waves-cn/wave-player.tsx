@@ -234,7 +234,7 @@ export function WavePlayer({
         <WavesurferPlayer
           url={src}
           media={audioEl ?? undefined}
-          height={waveHeight ?? 56}
+          height={waveHeight ?? 16}
           barWidth={barWidth ?? 2}
           barGap={barGap ?? 1}
           barRadius={barRadius ?? 10}
@@ -256,40 +256,41 @@ export function WavePlayer({
         )}
 
         {!hideTransportControls && (
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-3 h-4">
+            <div className="flex items-center gap-1.5 h-4">
               <Button
                 size="icon"
                 variant="secondary"
-                className="h-9 w-9"
+                className="h-4 w-4 rounded-sm flex items-center justify-center p-0 shrink-0"
                 onClick={togglePlay}
                 aria-label={isPlaying ? "Pause" : "Play"}
               >
-                {isPlaying ? <Pause size={17} /> : <Play size={17} />}
+                {isPlaying ? <Pause className="size-2.5" /> : <Play className="size-2.5" />}
               </Button>
               <Button
                 size="icon"
                 variant="ghost"
-                className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                className="h-4 w-4 rounded-sm text-muted-foreground hover:text-foreground flex items-center justify-center p-0 shrink-0"
                 onClick={restart}
                 aria-label="Restart"
               >
-                <RotateCcw size={15} />
+                <RotateCcw className="size-2.5" />
               </Button>
             </div>
 
-            <div className="ml-auto flex items-center gap-2">
-              <div className="flex w-36 items-center gap-2">
+            <div className="ml-auto flex items-center gap-2 h-4">
+              <div className="flex w-24 items-center gap-1.5 h-4">
                 <Button
                   size="icon"
                   variant="ghost"
-                  className="h-7 w-7 shrink-0 text-muted-foreground hover:text-foreground"
+                  className="h-4 w-4 shrink-0 text-muted-foreground hover:text-foreground flex items-center justify-center p-0"
                   onClick={toggleMute}
                   aria-label={isMuted ? "Unmute" : "Mute"}
                 >
-                  {isMuted ? <VolumeX size={15} /> : <Volume2 size={15} />}
+                  {isMuted ? <VolumeX className="size-2.5" /> : <Volume2 className="size-2.5" />}
                 </Button>
                 <Slider
+                  className="h-2 w-full"
                   value={[isMuted ? 0 : volume]}
                   min={0}
                   max={1}

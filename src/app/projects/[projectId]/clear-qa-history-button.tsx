@@ -29,40 +29,43 @@ export function ClearQaHistoryButton({ projectId }: ClearQaHistoryButtonProps) {
 
   if (!confirming) {
     return (
-      <button
-        type="button"
-        onClick={() => setConfirming(true)}
-        className="text-xs text-red-400 hover:text-red-300"
-      >
-        Clear Q&A history
-      </button>
+      <div>
+        <button
+          type="button"
+          onClick={() => setConfirming(true)}
+          className="w-full h-11 rounded-full border border-[#7c2929] bg-[#121212] px-3 text-[10px] font-semibold text-[#f87171] transition-colors hover:border-[#ff6a1a] hover:text-[#ff6a1a] active:scale-[0.98] whitespace-nowrap flex items-center justify-center"
+        >
+          Clear Q&A history
+        </button>
+        {error && <p className="mt-1.5 text-[10px] text-red-400">{error}</p>}
+      </div>
     )
   }
 
   return (
-    <div className="flex items-center gap-2">
-      <span className="text-xs text-red-400">
-        Clear all Q&A history?
-      </span>
-      <button
-        type="button"
-        onClick={handleConfirm}
-        disabled={isPending}
-        className="text-xs font-medium text-red-400 hover:text-red-300 disabled:opacity-50"
-      >
-        {isPending ? 'Clearing...' : 'Confirm'}
-      </button>
-      <button
-        type="button"
-        onClick={() => { setConfirming(false); setError(null) }}
-        disabled={isPending}
-        className="text-xs text-zinc-500 hover:text-zinc-300"
-      >
-        Cancel
-      </button>
-      {error && (
-        <span className="text-xs text-red-400">{error}</span>
-      )}
+    <div>
+      <div className="w-full h-[35px] rounded-full border border-[#7c2929] bg-[#121212] px-3 flex items-center justify-center gap-2">
+        <span className="text-[10px] font-semibold text-red-400">
+          Clear all history?
+        </span>
+        <button
+          type="button"
+          onClick={handleConfirm}
+          disabled={isPending}
+          className="text-[10px] font-bold text-[#fecaca] hover:text-white disabled:opacity-50"
+        >
+          {isPending ? 'Clearing...' : 'Yes'}
+        </button>
+        <button
+          type="button"
+          onClick={() => { setConfirming(false); setError(null) }}
+          disabled={isPending}
+          className="text-[10px] font-semibold text-[#888888] hover:text-white"
+        >
+          No
+        </button>
+      </div>
+      {error && <p className="mt-1.5 text-[10px] text-red-400">{error}</p>}
     </div>
   )
 }

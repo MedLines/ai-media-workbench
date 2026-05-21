@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
+import { ChevronLeft } from 'lucide-react'
 import { getMediaProjectById } from '@/db/queries/media-projects'
 import { detectMediaKind } from '@/lib/workbench/detect-media-kind'
 import { ProjectProcessingPanel } from './project-processing-panel'
@@ -8,6 +9,7 @@ import { DeleteProjectButton } from './delete-project-button'
 import { GenerateExtractedItemsButton } from './generate-extracted-items-button'
 import { GenerateChaptersButton } from './generate-chapters-button'
 import { StaleContentBanner } from './stale-content-banner'
+import { ExportDropdown } from './export-dropdown'
 
 export default async function ProjectDetailPage({
   params,
@@ -27,150 +29,140 @@ export default async function ProjectDetailPage({
   const mediaKind = detectMediaKind(project.audioUrl)
 
   return (
-    <div className="bg-[#353638] px-4 py-6 text-[#f4f4f4] sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-[1440px]">
-        <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div>
-            <h1 className="text-balance text-xl font-semibold text-[#f5f5f5] sm:text-2xl">{project.title}</h1>
-            {project.description && (
-              <p className="mt-1 max-w-3xl text-pretty text-sm text-[#a5a5a5]">{project.description}</p>
-            )}
-            <div className="mt-3 flex flex-wrap gap-2">
-              <span className="inline-flex h-8 items-center rounded-[16px] border border-[#1f6f42]/70 bg-[#07150d] px-3 text-[11px] font-medium text-[#34d06c]">
-                {project.jobState.status === 'completed' ? 'Completed' : project.jobState.status}
-              </span>
-              <span className="inline-flex h-8 items-center rounded-[16px] border border-[#313335] bg-[#151515] px-3 text-[11px] font-medium text-[#c5c5c5]">{project.transcript.length} segments</span>
-              <span className="inline-flex h-8 items-center rounded-[16px] border border-[#313335] bg-[#151515] px-3 text-[11px] font-medium text-[#c5c5c5]">{project.chapters.length} chapters</span>
-              <span className="inline-flex h-8 items-center rounded-[16px] border border-[#313335] bg-[#151515] px-3 text-[11px] font-medium text-[#c5c5c5]">{project.extractedItems.length} items</span>
-              <span className="inline-flex h-8 items-center rounded-[16px] border border-[#313335] bg-[#151515] px-3 text-[11px] font-medium text-[#c5c5c5]">{project.qaMessages.length} Q&A</span>
-            </div>
-          </div>
+    <div className="h-[calc(100vh-48px)] overflow-hidden bg-[#0A0A0A] text-[#f4f4f4] flex flex-col font-sans antialiased">
+      {/* Premium V7 Navigation Bar (A8BNza style, height 48px) */}
+      <header className="h-12 border-b border-[#222222] bg-[#0A0A0A] flex items-center justify-between pl-[32px] pr-[32px] pt-[0px] pb-[0px] shrink-0 select-none">
+        <div className="flex items-center gap-3">
           <Link
-            href="/projects/new"
-            className="inline-flex h-8 items-center justify-center rounded-full border border-[#303236] bg-[#171717] px-4 text-sm font-medium text-[#d8d8d8] transition-[border-color,color] duration-150 hover:border-[#ff6a1a] hover:text-[#ff6a1a] active:scale-[0.96]"
+            href="/projects"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-[#a5a5a5] hover:text-[#ff6a1a] transition-colors"
           >
-            New project
+            <ChevronLeft className="h-4 w-4" />
+            <span>Projects</span>
           </Link>
+          
+          <div className="h-3 w-[1px] bg-[#222222]" />
+          
+          <span className="text-sm font-semibold text-[#f5f5f5] max-w-[320px] sm:max-w-[480px] truncate">
+            {project.title}
+          </span>
+
+          <ProjectProcessingPanel
+            projectId={project.id}
+            initialJobState={project.jobState}
+            runtimeMode={project.runtimeMode}
+            compact
+            mode="status"
+          />
         </div>
 
-        {project.hasStaleContent && (
-          <StaleContentBanner hasMediaWithTranscript={hasMediaWithTranscript} />
-        )}
+        <div className="flex items-center gap-3">
+          <ProjectProcessingPanel
+            projectId={project.id}
+            initialJobState={project.jobState}
+            runtimeMode={project.runtimeMode}
+            compact
+            mode="actions"
+          />
+          <ExportDropdown projectId={project.id} hasTranscript={project.transcript.length > 0} />
+          <DeleteProjectButton projectId={project.id} projectTitle={project.title} compact />
+        </div>
+      </header>
 
-        <div className={`grid grid-cols-1 gap-6 ${hasMediaWithTranscript ? '' : 'xl:grid-cols-[minmax(0,1fr)_300px]'}`}>
-          {hasMediaWithTranscript ? (
-            <ProjectWorkbench
-              projectId={project.id}
-              segments={project.transcript}
-              extractedItems={project.extractedItems}
-              chapters={project.chapters}
-              qaMessages={project.qaMessages}
-              mediaSrc={`/projects/${project.id}/media`}
-              mediaKind={mediaKind}
-              initialJobState={project.jobState}
-              runtimeMode={project.runtimeMode}
-              projectTitle={project.title}
-              initialLatestExtractedItemCreatedAt={project.latestExtractedItemCreatedAt?.toISOString() ?? null}
-              initialLatestChapterCreatedAt={project.latestChapterCreatedAt?.toISOString() ?? null}
-              waveform={project.waveform}
-            />
-          ) : (
-            <>
-              <div className="min-w-0 space-y-4">
+      {/* Main Content Area */}
+      {hasMediaWithTranscript ? (
+        <main className="flex-1 min-h-0 flex flex-col bg-[#0A0A0A]">
+          {project.hasStaleContent && (
+            <div className="border-b border-[#222222]">
+              <StaleContentBanner projectId={project.id} hasMediaWithTranscript={hasMediaWithTranscript} />
+            </div>
+          )}
+          <ProjectWorkbench
+            projectId={project.id}
+            segments={project.transcript}
+            extractedItems={project.extractedItems}
+            chapters={project.chapters}
+            qaMessages={project.qaMessages}
+            mediaSrc={`/projects/${project.id}/media`}
+            mediaKind={mediaKind}
+            initialJobState={project.jobState}
+            runtimeMode={project.runtimeMode}
+            initialLatestExtractedItemCreatedAt={project.latestExtractedItemCreatedAt?.toISOString() ?? null}
+            initialLatestChapterCreatedAt={project.latestChapterCreatedAt?.toISOString() ?? null}
+            waveform={project.waveform}
+          />
+        </main>
+      ) : (
+        <main className="flex-1 overflow-y-auto bg-[#0A0A0A] px-4 py-8 sm:px-6 lg:px-8">
+          <div className="mx-auto max-w-5xl space-y-6">
+            {project.hasStaleContent && (
+              <StaleContentBanner projectId={project.id} hasMediaWithTranscript={hasMediaWithTranscript} />
+            )}
+
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_340px]">
+              {/* Left Column: Media Player / Status */}
+              <div className="space-y-4">
                 {project.audioUrl && (
-                  <section className="overflow-hidden rounded-xl border border-white/10 bg-black">
+                  <section className="overflow-hidden rounded-2xl border border-[#222222] bg-[#0C0C0C] p-2">
                     {mediaKind === 'video' ? (
-                      <video controls src={`/projects/${project.id}/media`} className="w-full aspect-video" />
+                      <video controls src={`/projects/${project.id}/media`} className="w-full aspect-video rounded-xl bg-black" />
                     ) : (
-                      <div className="bg-zinc-900 p-4">
+                      <div className="bg-[#121212] p-4 rounded-xl">
                         <audio controls src={`/projects/${project.id}/media`} className="w-full" />
                       </div>
                     )}
                   </section>
                 )}
+                
                 {project.transcript.length > 0 ? (
-                  <div className="mt-6 rounded-md border border-white/10 bg-zinc-900/50 p-4 text-sm text-zinc-400">
+                  <div className="rounded-2xl border border-[#222222] bg-[#0C0C0C] p-6 text-sm text-[#a5a5a5]">
                     Transcript exists but no media file is available for playback.
                   </div>
                 ) : (
-                  <div className="mt-6 rounded-xl border border-dashed border-white/10 bg-zinc-900/30 p-8 text-center text-sm text-zinc-500">
-                    No transcript yet. Start processing from the sidebar to generate one.
+                  <div className="rounded-2xl border border-dashed border-[#222222] bg-[#0C0C0C] p-10 text-center text-sm text-[#707070]">
+                    No transcript yet. Start processing from the header to generate one.
                   </div>
                 )}
               </div>
 
-              <aside className="xl:sticky xl:top-20 xl:self-start">
-                <div className="space-y-6 rounded-[24px] border border-[#2f3032] bg-[#000000] p-4 shadow-[0_0_0_1px_rgba(0,0,0,0.65)]">
-                  <section className="space-y-3">
-                    <h2 className="text-xs font-semibold uppercase tracking-wider text-[#707070]">Processing</h2>
-                    <ProjectProcessingPanel
-                      projectId={project.id}
-                      initialJobState={project.jobState}
-                      runtimeMode={project.runtimeMode}
-                    />
-                  </section>
+              {/* Right Column: Sidebar Controls */}
+              <aside className="space-y-6">
+                <div className="space-y-5 rounded-2xl border border-[#222222] bg-[#0C0C0C] p-5 shadow-[0_4px_20px_rgba(0,0,0,0.5)]">
+                  {project.transcript.length > 0 ? (
+                    <>
+                      <section className="space-y-3">
+                        <h2 className="text-[10px] font-bold uppercase tracking-wider text-[#707070]">Generate</h2>
+                        <div className="space-y-2">
+                          <GenerateExtractedItemsButton
+                            projectId={project.id}
+                            initialCount={project.extractedItems.length}
+                            initialLatestCreatedAt={project.latestExtractedItemCreatedAt?.toISOString() ?? null}
+                          />
+                          <GenerateChaptersButton
+                            projectId={project.id}
+                            initialCount={project.chapters.length}
+                            initialLatestCreatedAt={project.latestChapterCreatedAt?.toISOString() ?? null}
+                          />
+                        </div>
+                      </section>
 
-                  {project.transcript.length > 0 && (
-                    <section className="space-y-3 border-t border-[#202020] pt-4">
-                      <h2 className="text-xs font-semibold uppercase tracking-wider text-[#707070]">Generate</h2>
-                      <div className="space-y-2">
-                        <GenerateExtractedItemsButton
-                          projectId={project.id}
-                          initialCount={project.extractedItems.length}
-                          initialLatestCreatedAt={project.latestExtractedItemCreatedAt?.toISOString() ?? null}
-                        />
-                        <GenerateChaptersButton
-                          projectId={project.id}
-                          initialCount={project.chapters.length}
-                          initialLatestCreatedAt={project.latestChapterCreatedAt?.toISOString() ?? null}
-                        />
-                      </div>
+                      <section className="space-y-3 border-t border-[#222222] pt-4">
+                        <h2 className="text-[10px] font-bold uppercase tracking-wider text-[#ef4444]">Danger Zone</h2>
+                        <DeleteProjectButton projectId={project.id} projectTitle={project.title} />
+                      </section>
+                    </>
+                  ) : (
+                    <section className="space-y-3">
+                      <h2 className="text-[10px] font-bold uppercase tracking-wider text-[#ef4444]">Danger Zone</h2>
+                      <DeleteProjectButton projectId={project.id} projectTitle={project.title} />
                     </section>
                   )}
-
-                  {(project.transcript.length > 0 ||
-                    project.chapters.length > 0 ||
-                    project.extractedItems.length > 0 ||
-                    project.qaMessages.length > 0) && (
-                    <section className="space-y-3 border-t border-white/5 pt-4">
-                      <h2 className="text-xs font-semibold uppercase tracking-wider text-[#707070]">Export</h2>
-                      <div className="flex flex-col gap-2">
-                        {project.transcript.length > 0 && (
-                          <>
-                            <a
-                              href={`/projects/${project.id}/transcript?format=txt`}
-                              className="rounded-full border border-[#303236] bg-[#151515] px-3 py-2 text-center text-sm text-[#cfcfcf] transition hover:border-[#ff6a1a] hover:text-[#ff6a1a]"
-                            >
-                              Transcript (.txt)
-                            </a>
-                            <a
-                              href={`/projects/${project.id}/transcript?format=md`}
-                              className="rounded-full border border-[#303236] bg-[#151515] px-3 py-2 text-center text-sm text-[#cfcfcf] transition hover:border-[#ff6a1a] hover:text-[#ff6a1a]"
-                            >
-                              Transcript (.md)
-                            </a>
-                          </>
-                        )}
-                        <a
-                          href={`/projects/${project.id}/report`}
-                          className="rounded-full border border-[#303236] bg-[#151515] px-3 py-2 text-center text-sm text-[#cfcfcf] transition hover:border-[#ff6a1a] hover:text-[#ff6a1a]"
-                        >
-                          Full Report (.md)
-                        </a>
-                      </div>
-                    </section>
-                  )}
-
-                  <section className="space-y-3 border-t border-[#202020] pt-4">
-                    <h2 className="text-xs font-semibold uppercase tracking-wider text-red-500">Danger Zone</h2>
-                    <DeleteProjectButton projectId={project.id} projectTitle={project.title} />
-                  </section>
                 </div>
               </aside>
-            </>
-          )}
-        </div>
-      </div>
+            </div>
+          </div>
+        </main>
+      )}
     </div>
   )
 }

@@ -131,21 +131,39 @@
 
 .scrollbar-dark {
   scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+.scrollbar-dark:hover {
   scrollbar-color: #303030 transparent;
 }
 .scrollbar-dark::-webkit-scrollbar {
   width: 6px;
+  height: 6px;
 }
 .scrollbar-dark::-webkit-scrollbar-track {
   background: transparent;
 }
 .scrollbar-dark::-webkit-scrollbar-thumb {
-  background: #303030;
+  background: transparent;
   border-radius: 3px;
 }
-.scrollbar-dark::-webkit-scrollbar-thumb:hover {
+.scrollbar-dark:hover::-webkit-scrollbar-thumb {
+  background: #303030;
+}
+.scrollbar-dark:hover::-webkit-scrollbar-thumb:hover {
   background: #4a4a4a;
+}
+.scrollbar-dark::-webkit-scrollbar-button:single-button {
+  display: block;
+  height: 0;
+  width: 0;
 }
 .scrollbar-dark::-webkit-scrollbar-button {
   display: none;
+  height: 0;
+  width: 0;
+  background: transparent;
+}
+.scrollbar-dark::-webkit-scrollbar-corner {
+  background: transparent;
 }

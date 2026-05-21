@@ -5,7 +5,7 @@ import { useState, useTransition } from 'react'
 import type { QaMessage } from '@/lib/workbench/types'
 import { formatTime } from '@/lib/workbench/format-time'
 import { askProjectQuestionAction } from './actions'
-import { ClearQaHistoryButton } from './clear-qa-history-button'
+import { ArrowUp, Scissors, Play } from 'lucide-react'
 
 function clipHref(projectId: string, startMs: number, endMs: number): string {
   return `/projects/${projectId}/clip?startMs=${startMs}&endMs=${endMs}`
@@ -46,28 +46,37 @@ export function AskQuestionPanel({
   }
 
   return (
-    <section className={cn('flex h-full min-h-0 flex-col gap-4', className)}>
+    <section className={cn('flex h-full min-h-0 flex-col', className)}>
       {showHeader && (
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between shrink-0">
           <h3 className="text-sm font-semibold text-zinc-50">Q&A</h3>
           <span className="text-xs text-zinc-500">{qaMessages.length}</span>
         </div>
       )}
 
-      <div className="flex min-h-0 flex-1 flex-col gap-4">
-        <div className="min-h-0 flex-1 overflow-y-auto pr-2 scrollbar-thin">
-          {qaMessages.length === 0 ? (
-            <div className="rounded-[18px] border border-dashed border-[#303236] bg-[#090909] px-4 py-10 text-sm text-[#707070]">
-              Ask a question about the transcript, chapter themes, or extracted insights to start the conversation.
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {qaMessages.map((msg) => {
+      <div
+        className="flex-1 min-h-0 overflow-y-auto space-y-4 scrollbar-dark pt-[8px] pr-[8px] pb-[8px] pl-[8px]"
+        style={{
+          WebkitMaskImage: 'linear-gradient(to bottom, transparent 0%, black 16px, black calc(100% - 16px), transparent 100%)',
+          maskImage: 'linear-gradient(to bottom, transparent 0%, black 16px, black calc(100% - 16px), transparent 100%)',
+        }}
+      >
+        {qaMessages.length === 0 ? (
+          <div className="rounded-[18px] border border-dashed border-[#303236] bg-[#090909] px-4 py-10 text-center text-sm text-[#707070]">
+            Ask a question about the transcript, chapter themes, or extracted insights to start the conversation.
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {qaMessages.map((msg) => {
                 if (msg.role === 'user') {
                   return (
-                    <div key={msg.id} className="ml-auto max-w-[85%] space-y-1 rounded-[18px] border border-[#2a2a2a] bg-[#151515] p-4">
-                      <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">You</p>
-                      <p className="text-sm font-medium text-zinc-100">{msg.content}</p>
+                    <div key={msg.id} className="flex items-start gap-2.5 flex-row-reverse">
+                      <div className="w-7 h-7 shrink-0 rounded-full bg-[#2563eb] flex items-center justify-center text-[8px] font-bold text-white uppercase select-none">
+                        You
+                      </div>
+                      <div className="bg-[#121212] border border-[#222222] rounded-[14px_14px_2px_14px] p-2.5 text-xs text-white max-w-[80%] break-words">
+                        {msg.content}
+                      </div>
                     </div>
                   )
                 }
@@ -77,67 +86,67 @@ export function AskQuestionPanel({
                 const citations = typeof content === 'string' ? { ranges: [] } : content.citations
 
                 return (
-                  <div key={msg.id} className="mr-auto max-w-[92%] space-y-3 rounded-[18px] border border-[#202020] bg-[#111111] p-4">
-                    <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">Assistant</p>
-                    <p className="text-sm leading-relaxed text-zinc-300">{text}</p>
-                    {citations.ranges.length > 0 && (
-                      <div className="mt-1 flex flex-wrap gap-2 border-t border-[#202020] pt-3">
-                        {citations.ranges.map((range, i) => (
-                          <span key={`${range.segmentId}-${i}`} className="inline-flex items-center divide-x divide-[#303236] overflow-hidden rounded-full border border-[#303236] bg-[#151515]">
-                            <button
-                              type="button"
-                              onClick={() => onCitationClick(range.startMs, range.endMs, range.segmentId)}
-                              className="px-2.5 py-1 text-xs font-medium tabular-nums text-[#ff6a1a] transition-[background-color,color] hover:bg-[#ff6a1a] hover:text-[#050505]"
-                              title="Play source"
-                            >
-                              {formatTime(range.startMs)}
-                            </button>
-                            <a
-                              href={clipHref(projectId, range.startMs, range.endMs)}
-                              download
-                              className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-[#777777] transition-[background-color,color] hover:bg-[#171717] hover:text-[#cfcfcf]"
-                              title="Download clip"
-                            >
-                              Clip
-                            </a>
-                          </span>
-                        ))}
-                      </div>
-                    )}
+                  <div key={msg.id} className="flex items-start gap-2.5">
+                    <div className="w-7 h-7 shrink-0 rounded-full bg-[#ff6a1a] flex items-center justify-center text-[8px] font-bold text-white uppercase select-none">
+                      AI
+                    </div>
+                    <div className="bg-[#0f0f0f] border border-[#1a1a1a] rounded-[14px_14px_2px_14px] p-2.5 text-xs text-[#CCCCCC] max-w-[80%] break-words space-y-3">
+                      <p className="leading-relaxed">{text}</p>
+                      {citations.ranges.length > 0 && (
+                        <div className="mt-1 grid grid-cols-2 gap-2 border-t border-[#1a1a1a] pt-2.5">
+                          {citations.ranges.map((range, i) => (
+                            <div key={`${range.segmentId}-${i}`} className="flex gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => onCitationClick(range.startMs, range.endMs, range.segmentId)}
+                                className="flex-1 flex items-center justify-center gap-1 rounded px-2 py-1 text-[10px] font-semibold bg-[#0A0A0A] border border-[#222222] text-[#888888] hover:text-white hover:border-[#333333] transition"
+                                title="Play source"
+                              >
+                                <Play className="h-[10px] w-[10px]" />
+                                {formatTime(range.startMs)}
+                              </button>
+                              <a
+                                href={clipHref(projectId, range.startMs, range.endMs)}
+                                download
+                                className="flex-1 flex items-center justify-center gap-1 rounded px-2 py-1 text-[10px] font-semibold bg-[#0A0A0A] border border-[#222222] text-[#888888] hover:text-white hover:border-[#333333] transition"
+                                title="Download clip"
+                              >
+                                <Scissors className="h-[10px] w-[10px]" />
+                                Clip
+                              </a>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
                   </div>
                 )
               })}
-            </div>
+</div>
           )}
-        </div>
+      </div>
 
-        <div className="border-t border-[#202020] pt-4">
-          <form onSubmit={handleSubmit} className="space-y-2">
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={question}
-                onChange={(e) => setQuestion(e.target.value)}
-                placeholder="Ask a question about this media..."
-                className="flex-1 rounded-[14px] border border-[#303236] bg-[#090909] px-3 py-2.5 text-sm text-zinc-50 placeholder-zinc-500 transition-[border-color] focus:border-white/20 focus:outline-none focus:ring-1 focus:ring-white/20"
-                disabled={isPending}
-              />
-              <button
-                type="submit"
-                disabled={isPending || !question.trim()}
-                className="rounded-[14px] border border-[#303236] bg-[#151515] px-4 py-2 text-sm font-medium text-zinc-300 transition-[border-color,color] hover:border-[#ff6a1a] hover:text-zinc-50 active:scale-[0.96] disabled:opacity-50"
-              >
-                {isPending ? '...' : 'Ask'}
-              </button>
-            </div>
-            {error && <p className="text-xs text-red-400">{error}</p>}
-          </form>
-          {qaMessages.length > 0 && (
-            <div className="pt-3 text-right">
-              <ClearQaHistoryButton projectId={projectId} />
-            </div>
-          )}
-        </div>
+      <div className="shrink-0 pt-4">
+        <form onSubmit={handleSubmit} className="relative">
+          <div className="bg-[#121212] border border-[#222222] rounded-3xl h-11 px-2.5 flex items-center justify-between gap-2">
+            <input
+              type="text"
+              value={question}
+              onChange={(e) => setQuestion(e.target.value)}
+              placeholder="Ask a question about this transcript..."
+              className="flex-1 bg-transparent text-xs text-white placeholder-[#888888] focus:outline-none border-none py-2"
+              disabled={isPending}
+            />
+            <button
+              type="submit"
+              disabled={isPending || !question.trim()}
+              className="h-7 w-7 rounded-full bg-[#ff6a1a] text-white flex items-center justify-center hover:brightness-110 active:scale-95 transition disabled:opacity-40 shrink-0"
+            >
+              <ArrowUp className="h-3.5 w-3.5" />
+            </button>
+          </div>
+          {error && <p className="text-[10px] text-red-400 mt-1 pl-3">{error}</p>}
+        </form>
       </div>
     </section>
   )

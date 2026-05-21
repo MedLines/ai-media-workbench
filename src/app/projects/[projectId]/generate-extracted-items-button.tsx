@@ -117,12 +117,12 @@ export function GenerateExtractedItemsButton({ projectId, initialCount, initialL
       <button
         onClick={handleGenerate}
         disabled={isRunning}
-        className="w-full rounded-[16px] border border-[#303236] bg-[#27272a] px-4 py-3 text-sm font-medium text-[#d4d4d8] transition-[border-color,color] duration-150 hover:border-[#ff6a1a] hover:text-[#ff6a1a] active:scale-[0.96] disabled:opacity-50"
+        className="w-full h-[35px] rounded-full border border-[#222222] bg-[#121212] px-3 text-[10px] font-semibold text-[#c5c5c5] transition-colors hover:border-[#ff6a1a] hover:text-[#ff6a1a] active:scale-[0.98] disabled:opacity-50 whitespace-nowrap flex items-center justify-center"
       >
-        {isRunning ? 'Generating items...' : (initialCount > 0 ? 'Regenerate extracted items' : 'Generate extracted items')}
+        {isRunning ? 'Generating...' : (initialCount > 0 ? 'Regenerate extracts' : 'Generate extracts')}
       </button>
       {error && (
-        <p className="mt-2 text-sm text-red-400">{error}</p>
+        <p className="mt-1.5 text-[10px] text-red-400">{error}</p>
       )}
     </div>
   )

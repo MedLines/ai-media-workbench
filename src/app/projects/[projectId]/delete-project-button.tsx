@@ -6,15 +6,51 @@ import { deleteProjectAction } from './actions'
 interface DeleteProjectButtonProps {
   projectId: string
   projectTitle: string
+  compact?: boolean
 }
 
-export function DeleteProjectButton({ projectId, projectTitle }: DeleteProjectButtonProps) {
+export function DeleteProjectButton({ projectId, projectTitle, compact = false }: DeleteProjectButtonProps) {
   const [confirming, setConfirming] = useState(false)
   const [deleting, setDeleting] = useState(false)
 
   function handleConfirm() {
     setDeleting(true)
     deleteProjectAction(projectId)
+  }
+
+  if (compact) {
+    if (!confirming) {
+      return (
+        <button
+          type="button"
+          onClick={() => setConfirming(true)}
+          className="inline-flex h-7 items-center justify-center gap-1.5 rounded-full border border-[#7c2929] bg-[#1a0a0a] px-3.5 text-xs font-medium text-[#f87171] transition-colors hover:bg-[#3a1010] active:scale-[0.98]"
+        >
+          {deleting ? 'Deleting...' : 'Delete'}
+        </button>
+      )
+    }
+    return (
+      <div className="flex items-center gap-2">
+        <span className="text-[10px] text-red-400 truncate max-w-[160px]">{projectTitle}</span>
+        <button
+          type="button"
+          onClick={handleConfirm}
+          disabled={deleting}
+          className="inline-flex h-7 items-center justify-center rounded-full border border-[#7c2929] bg-[#5a1919] px-3 text-xs font-medium text-[#fecaca] transition-colors hover:bg-[#6f1f1f] active:scale-[0.96] disabled:opacity-50"
+        >
+          {deleting ? '...' : 'Yes'}
+        </button>
+        <button
+          type="button"
+          onClick={() => setConfirming(false)}
+          disabled={deleting}
+          className="inline-flex h-7 items-center justify-center rounded-full border border-[#222222] bg-[#121212] px-3 text-xs font-medium text-[#c5c5c5] transition-colors hover:border-[#ff6a1a] hover:text-[#ff6a1a] active:scale-[0.96]"
+        >
+          No
+        </button>
+      </div>
+    )
   }
 
   if (!confirming) {

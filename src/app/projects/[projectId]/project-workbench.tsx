@@ -1,7 +1,5 @@
 'use client'
 
-import WavePlayer from '@/components/waves-cn/wave-player'
-import WaveVideo from '@/components/waves-cn/wave-video'
 import { formatTime } from '@/lib/workbench/format-time'
 import type {
   Chapter,
@@ -16,11 +14,13 @@ import type {
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react'
 import { AskQuestionPanel } from './ask-question-panel'
-import { DeleteProjectButton } from './delete-project-button'
+import { ClearQaHistoryButton } from './clear-qa-history-button'
 import { GenerateChaptersButton } from './generate-chapters-button'
 import { GenerateExtractedItemsButton } from './generate-extracted-items-button'
-import { ProjectProcessingPanel } from './project-processing-panel'
 import { TranscriptSegmentRow } from './transcript-segment-row'
+import WavePlayer from '@/components/waves-cn/wave-player'
+import WaveVideo from '@/components/waves-cn/wave-video'
+import { Search } from 'lucide-react'
 
 interface PlaybackController {
   setTime: (seconds: number) => void
@@ -28,8 +28,7 @@ interface PlaybackController {
   pause: () => void
 }
 
-type SecondaryPanel = 'chapters' | 'items' | 'qa'
-type PlaybackView = 'video' | 'transcript'
+type SecondaryPanel = 'items' | 'qa'
 
 const extractedItemTypeLabel: Record<ExtractedItem['type'], string> = {
   quote: 'Quote',
@@ -64,7 +63,7 @@ function highlightMatches(text: string, query: string): React.ReactNode {
       parts.push(text.slice(lastIndex, matchIndex))
     }
     parts.push(
-      <mark key={key++} className="rounded bg-[#ff6a1a] px-0.5 text-[#050505]">
+      <mark key={key++} className="rounded bg-[#ff6a1a] px-0.5 text-[#050505] font-medium">
         {text.slice(matchIndex, matchIndex + query.length)}
       </mark>
     )
@@ -87,7 +86,6 @@ interface ProjectWorkbenchProps {
   mediaKind: MediaKind
   initialJobState: JobState
   runtimeMode: RuntimeMode
-  projectTitle: string
   initialLatestExtractedItemCreatedAt: string | null
   initialLatestChapterCreatedAt: string | null
   waveform?: WaveformData
@@ -103,7 +101,6 @@ export function ProjectWorkbench({
   mediaKind,
   initialJobState,
   runtimeMode,
-  projectTitle,
   initialLatestExtractedItemCreatedAt,
   initialLatestChapterCreatedAt,
   waveform,
@@ -115,8 +112,7 @@ export function ProjectWorkbench({
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [highlightedSegmentId, setHighlightedSegmentId] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
-  const [panel, setPanel] = useState<SecondaryPanel>('chapters')
-  const [playbackView, setPlaybackView] = useState<PlaybackView>(mediaKind === 'video' ? 'video' : 'transcript')
+  const [panel, setPanel] = useState<SecondaryPanel>('qa')
   const [activeMatchIndex, setActiveMatchIndex] = useState(0)
   const [activeRange, setActiveRange] = useState<ActiveRange | null>(null)
   const [playbackMs, setPlaybackMs] = useState(0)
@@ -172,19 +168,30 @@ export function ProjectWorkbench({
 
   const focusStartMs = currentPlaybackSegment?.startMs ?? playbackFocusMs
 
-  const inlineTranscriptSegmentId = currentPlaybackSegment?.id ?? selectedSegment?.id ?? localSegments[0]?.id ?? null
-
   const currentChapter = useMemo(() => {
     if (chapters.length === 0) return null
     return chapters.find((chapter) => focusStartMs >= chapter.startMs && focusStartMs < chapter.endMs) ?? chapters[0]
   }, [chapters, focusStartMs])
-
 
   useEffect(() => {
     if (!activeSegmentId) return
     const el = segmentRefs.current.get(activeSegmentId)
     el?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
   }, [activeSegmentId])
+
+  useEffect(() => {
+    if (!currentPlaybackSegment) return
+    const el = segmentRefs.current.get(currentPlaybackSegment.id)
+    if (!el) return
+    const container = el.closest('.overflow-y-auto')
+    if (!container) return
+    const containerRect = container.getBoundingClientRect()
+    const elRect = el.getBoundingClientRect()
+    const margin = 12
+    if (elRect.top < containerRect.top + margin || elRect.bottom > containerRect.bottom - margin) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }, [currentPlaybackSegment?.id])
 
   const playRange = useCallback((startMs: number, endMs: number, segmentId: string | null) => {
     const player = wavesurferRef.current
@@ -246,156 +253,112 @@ export function ProjectWorkbench({
   }
 
   return (
-    <div className="grid grid-cols-1 gap-2 xl:grid-cols-[minmax(0,1fr)_360px]">
-      <div className="min-w-0 space-y-2">
-        <div className="grid gap-2 xl:grid-cols-[260px_minmax(0,1fr)] xl:items-start">
-          <aside className="space-y-2 xl:sticky xl:top-20">
-            <section className="rounded-[24px] border border-[#2f3032] bg-[#000000] p-[18px]">
-              <h2 className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-[#707070]">Status</h2>
-              <ProjectProcessingPanel
-                projectId={projectId}
-                initialJobState={initialJobState}
-                runtimeMode={runtimeMode}
-              />
-            </section>
-
-            {(segments.length > 0 || chapters.length > 0 || extractedItems.length > 0 || qaMessages.length > 0) && (
-              <section className="rounded-[24px] border border-[#2f3032] bg-[#000000] p-[18px]">
-                <h2 className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-[#707070]">Export</h2>
-                <div className="flex flex-col gap-2">
-                  {segments.length > 0 && (
-                    <>
-                      <a
-                        href={`/projects/${projectId}/transcript?format=txt`}
-                        className="rounded-full border border-[#303236] bg-[#151515] px-4 py-3 text-center text-sm text-[#cfcfcf] transition-[border-color,color] duration-150 hover:border-[#ff6a1a] hover:text-[#ff6a1a] active:scale-[0.96]"
-                      >
-                        Transcript (.txt)
-                      </a>
-                      <a
-                        href={`/projects/${projectId}/transcript?format=md`}
-                        className="rounded-full border border-[#303236] bg-[#151515] px-4 py-3 text-center text-sm text-[#cfcfcf] transition-[border-color,color] duration-150 hover:border-[#ff6a1a] hover:text-[#ff6a1a] active:scale-[0.96]"
-                      >
-                        Transcript (.md)
-                      </a>
-                    </>
-                  )}
-                  <a
-                    href={`/projects/${projectId}/report`}
-                    className="rounded-full border border-[#303236] bg-[#151515] px-4 py-3 text-center text-sm text-[#cfcfcf] transition-[border-color,color] duration-150 hover:border-[#ff6a1a] hover:text-[#ff6a1a] active:scale-[0.96]"
-                  >
-                    Full Report (.md)
-                  </a>
-                </div>
-              </section>
-            )}
-
-            <section className="rounded-[24px] border border-[#522123] bg-[#1b0d0d] p-[18px]">
-              <h2 className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-red-500">Danger Zone</h2>
-              <DeleteProjectButton projectId={projectId} projectTitle={projectTitle} />
-            </section>
-          </aside>
-
-          <section className="min-w-0 rounded-[20px] border border-[#2f3032] bg-[#161616] p-[16px] xl:self-start">
-            <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#707070]">Playback</p>
-                <h2 className="mt-2 max-w-3xl text-balance text-[24px] font-semibold leading-tight text-[#f5f5f5] md:text-[28px]">
-                  Navigate the transcript against the source media
-                </h2>
-                <p className="mt-2 text-pretty text-sm text-[#8f8f8f]">
-                  Playback stays synced with chapters, transcript search, extracted citations, and Q&A references.
-                </p>
-              </div>
-              {mediaKind === 'video' && (
-                <div className="flex items-center gap-2">
-                  <PlaybackViewPill active={playbackView === 'video'} onClick={() => setPlaybackView('video')}>
-                    Video
-                  </PlaybackViewPill>
-                  <PlaybackViewPill active={playbackView === 'transcript'} onClick={() => setPlaybackView('transcript')}>
-                    Transcript
-                  </PlaybackViewPill>
-                </div>
-              )}
-            </div>
-
-            <div className="mt-2">
-              <MediaDeck
-                mediaKind={mediaKind}
-                playbackView={playbackView}
-                mediaSrc={mediaSrc}
-                durationLabel={formatDuration(durationMs)}
-                rangeLabel={
-                  activeRange
-                    ? `${formatTime(activeRange.startMs)} selected range`
-                    : currentPlaybackSegment
-                      ? `${formatTime(currentPlaybackSegment.startMs)} active segment`
-                      : selectedSegment
-                        ? `${formatTime(selectedSegment.startMs)} active segment`
-                      : 'Transcript ready'
-                }
-                transcriptSegments={localSegments}
-                inlineTranscriptSegmentId={inlineTranscriptSegmentId}
-                currentPlaybackSegment={currentPlaybackSegment}
-                waveform={waveform}
-                onReady={(wavesurfer) => {
-                  wavesurferRef.current = wavesurfer
-                }}
-                onDestroy={() => {
-                  wavesurferRef.current = null
-                }}
-                onTimeUpdate={handlePlayerTimeUpdate}
-              />
-            </div>
-          </section>
-        </div>
-
-        <section id="project-transcript-panel" className="rounded-[24px] border border-[#2f3032] bg-[#161616] p-4">
-          <div className="rounded-[16px] border border-[#303236] bg-[#171717] px-4 py-3">
-            <div className="flex flex-col gap-3 md:flex-row md:items-center">
-              <label htmlFor="project-transcript-search" className="sr-only">
-                Search transcript
-              </label>
-              <input
-                id="project-transcript-search"
-                type="search"
-                placeholder="Search transcript"
-                value={searchQuery}
-                onChange={(e) => handleSearchChange(e.target.value)}
-                className="min-h-10 flex-1 bg-transparent text-sm font-medium text-[#f5f5f5] placeholder:text-[#f5f5f5] focus:outline-none"
-              />
-              <div className="flex items-center gap-2 text-xs text-[#8a8a8a]">
-                <span className="tabular-nums">
-                  {matchedSegmentIds.length > 0 ? `${safeMatchIndex + 1}/${matchedSegmentIds.length}` : normalizedQuery ? '0/0' : ''}
-                </span>
-                <button
-                  type="button"
-                  disabled={matchedSegmentIds.length === 0}
-                  onClick={handlePrevMatch}
-className="grid min-h-[40px] size-10 place-items-center rounded-full border border-[#303236] text-[#c8c8c8] transition-[border-color,color] hover:border-[#ff6a1a] hover:text-[#ff6a1a] disabled:opacity-40 active:scale-[0.96]"
-                aria-label="Previous transcript match"
-              >
-                ↑
-              </button>
-              <button
-                type="button"
-                disabled={matchedSegmentIds.length === 0}
-                onClick={handleNextMatch}
-                className="grid min-h-[40px] size-10 place-items-center rounded-full border border-[#303236] text-[#c8c8c8] transition-[border-color,color] hover:border-[#ff6a1a] hover:text-[#ff6a1a] disabled:opacity-40 active:scale-[0.96]"
-                  aria-label="Next transcript match"
-                >
-                  ↓
-                </button>
-              </div>
-            </div>
+    <div className="flex flex-1 gap-2 px-6 pt-[24px] pb-6 overflow-hidden h-full min-h-0 bg-[#0A0A0A]">
+      {/* LEFT COLUMN: Sidebar (width 280px) */}
+      <aside className="w-[420px] shrink-0 flex flex-col overflow-hidden scrollbar-dark">
+        <section className="flex-1 flex flex-col min-h-0 bg-black border border-[#222222] rounded-xl overflow-hidden">
+          <div className="shrink-0">
+            <MediaDeck
+              mediaKind={mediaKind}
+              mediaSrc={mediaSrc}
+              durationLabel={formatDuration(durationMs)}
+              rangeLabel={
+                activeRange
+                  ? `${formatTime(activeRange.startMs)} selected`
+                  : currentPlaybackSegment
+                    ? `${formatTime(currentPlaybackSegment.startMs)} segment`
+                    : 'Ready'
+              }
+              waveform={waveform}
+              onReady={(wavesurfer) => {
+                wavesurferRef.current = wavesurfer
+              }}
+              onDestroy={() => {
+                wavesurferRef.current = null
+              }}
+              onTimeUpdate={handlePlayerTimeUpdate}
+            />
           </div>
 
-          <div className="scrollbar-dark mt-4 h-[min(56vh,720px)] overflow-y-auto rounded-[20px] border border-[#101010] bg-[#000000] p-4">
+          <div className="flex-1 flex flex-col min-h-0 pt-[8px] pr-[8px] pb-[8px] pl-[8px]">
+            <div className="flex items-center justify-between gap-2 mb-2 px-1">
+              <h2 className="text-[11px] font-semibold uppercase tracking-[0.15em] text-[#888888]">Chapters</h2>
+              <div className="shrink-0">
+                <GenerateChaptersButton
+                  projectId={projectId}
+                  initialCount={chapters.length}
+                  initialLatestCreatedAt={initialLatestChapterCreatedAt}
+                />
+              </div>
+            </div>
+            <div className="flex-1 overflow-y-auto pr-[4px] mt-[8px] space-y-1 scrollbar-dark">
+              <ChaptersPanel
+                projectId={projectId}
+                chapters={chapters}
+                currentChapter={currentChapter}
+                onChapterClick={handleChapterClick}
+              />
+            </div>
+          </div>
+        </section>
+      </aside>
+
+      {/* MIDDLE COLUMN: Transcript (Flex-1) */}
+      <section className="flex-1 min-w-0 flex flex-col h-full overflow-hidden gap-0" id="project-transcript-panel">
+        {/* Rounded-full Pill Search Bar (KoQP4) */}
+        <div className="flex h-11 items-center justify-between rounded-[14px] border border-[#222222] bg-[#121212] px-4 shrink-0">
+          <div className="flex flex-1 items-center gap-2.5">
+            <Search className="h-4 w-4 text-[#888888]" />
+            <input
+              id="project-transcript-search"
+              type="search"
+              placeholder="Search transcript, insights, or speakers..."
+              value={searchQuery}
+              onChange={(e) => handleSearchChange(e.target.value)}
+              className="w-full bg-transparent text-sm text-[#f5f5f5] placeholder:text-[#888888] focus:outline-none border-none py-1"
+            />
+          </div>
+          <div className="flex items-center gap-2 text-xs text-[#8a8a8a]">
+            <span className="tabular-nums">
+              {matchedSegmentIds.length > 0 ? `${safeMatchIndex + 1}/${matchedSegmentIds.length}` : normalizedQuery ? '0/0' : ''}
+            </span>
+            <button
+              type="button"
+              disabled={matchedSegmentIds.length === 0}
+              onClick={handlePrevMatch}
+              className="text-xs font-semibold text-[#888888] hover:text-white disabled:opacity-30 px-1"
+            >
+              ↑
+            </button>
+            <button
+              type="button"
+              disabled={matchedSegmentIds.length === 0}
+              onClick={handleNextMatch}
+              className="text-xs font-semibold text-[#888888] hover:text-white disabled:opacity-30 px-1"
+            >
+              ↓
+            </button>
+            <span className="rounded bg-[#222222] px-1.5 py-0.5 text-[10px] text-[#888888] select-none font-mono">
+              ⌘K
+            </span>
+          </div>
+        </div>
+
+        {/* Scrollable Transcript rows list (XU4dl) */}
+        <div className="flex-1 mt-[8px] border border-[#222222] rounded-xl p-3 flex flex-col min-h-0 bg-[#0A0A0A]">
+          <div
+            className="flex-1 overflow-y-auto pr-[4px] space-y-1 scrollbar-dark"
+            style={{
+              WebkitMaskImage: 'linear-gradient(to bottom, transparent 0%, black 16px, black calc(100% - 16px), transparent 100%)',
+              maskImage: 'linear-gradient(to bottom, transparent 0%, black 16px, black calc(100% - 16px), transparent 100%)',
+            }}
+          >
             {localSegments.length === 0 ? (
               <div className="rounded-[14px] border border-dashed border-[#303236] bg-[#090909] px-4 py-10 text-center text-sm text-[#707070]">
                 No transcript yet. Start processing to generate searchable transcript segments.
               </div>
             ) : (
-              <ol className="space-y-3 text-sm">
+              <ol className="space-y-1 text-sm pb-10">
                 {localSegments.map((seg) => {
                   const isMatch = matchSet ? matchSet.has(seg.id) : true
                   const isActiveMatch = activeSegmentId === seg.id
@@ -435,111 +398,84 @@ className="grid min-h-[40px] size-10 place-items-center rounded-full border bord
               </ol>
             )}
           </div>
-        </section>
-      </div>
+        </div>
+      </section>
 
-      <aside className="min-h-[720px] rounded-[24px] border border-[#2f3032] bg-[#000000] p-2 xl:sticky xl:top-20 xl:h-[calc(100vh-104px)]">
-        <div className="flex h-full min-h-0 flex-col gap-4">
-          <div className="grid grid-cols-3 gap-2 rounded-[22px] border border-[#202020] bg-[#090909] p-1.5">
-            {([
-              ['chapters', 'Chapters'],
-              ['items', 'Extracts'],
-              ['qa', 'Q&A'],
-            ] as [SecondaryPanel, string][]).map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setPanel(key)}
-                className={`
-                  h-10 rounded-full text-xs font-medium transition-[background-color,color] duration-150 ease-out active:scale-[0.96]
-                  ${panel === key
-                    ? 'bg-[#343434] text-[#f5f5f5]'
-                    : 'text-[#6d6d6d] hover:bg-[#171717] hover:text-[#bdbdbd]'}
-                `}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+      {/* RIGHT COLUMN: Sidebar Q&A / Extracts */}
+      <aside className="w-[420px] shrink-0 flex flex-col justify-center bg-[#0A0A0A] h-full">
+        <div className="flex flex-col gap-4 h-full border border-[#222222] rounded-xl overflow-hidden pt-[8px] pr-[8px] pb-[8px] pl-[8px]">
+        {/* Tab switcher (fFcHn) */}
+        <div className="grid grid-cols-2 gap-1 bg-[#121212] border border-[#222222] rounded-full p-1 h-11 shrink-0">
+          <button
+            type="button"
+            onClick={() => setPanel('qa')}
+            className={`rounded-full text-xs font-semibold flex items-center justify-center transition-colors ${
+              panel === 'qa' ? 'text-white bg-[#222222]' : 'text-[#888888] hover:text-white'
+            }`}
+          >
+            Q&A
+          </button>
+          <button
+            type="button"
+            onClick={() => setPanel('items')}
+            className={`rounded-full text-xs font-semibold flex items-center justify-center transition-colors ${
+              panel === 'items' ? 'text-white bg-[#222222]' : 'text-[#888888] hover:text-white'
+            }`}
+          >
+            Extracts
+          </button>
+        </div>
 
-          {panel === 'chapters' && (
-            <div className="px-2">
-              <GenerateChaptersButton
-                projectId={projectId}
-                initialCount={chapters.length}
-                initialLatestCreatedAt={initialLatestChapterCreatedAt}
-              />
-            </div>
-          )}
-
-          {panel === 'items' && (
-            <div className="px-2">
-              <GenerateExtractedItemsButton
-                projectId={projectId}
-                initialCount={extractedItems.length}
-                initialLatestCreatedAt={initialLatestExtractedItemCreatedAt}
-              />
-            </div>
-          )}
-
-          <div className="scrollbar-dark min-h-0 flex-1 overflow-y-auto px-2 pb-5">
-            {panel === 'chapters' && (
-              <ChaptersPanel
-                projectId={projectId}
-                chapters={chapters}
-                currentChapter={currentChapter}
-                onChapterClick={handleChapterClick}
-              />
-            )}
-            {panel === 'items' && (
-              <ItemsPanel projectId={projectId} extractedItems={extractedItems} onCitationClick={handleCitationClick} />
-            )}
-            {panel === 'qa' && (
+        {/* Selected tab content area */}
+        <div className="flex-1 min-h-0 flex flex-col">
+          {panel === 'qa' ? (
+            <div className="flex-1 min-h-0 flex flex-col">
+              <div className="shrink-0">
+                <ClearQaHistoryButton projectId={projectId} />
+              </div>
               <AskQuestionPanel
                 projectId={projectId}
                 qaMessages={qaMessages}
                 onCitationClick={handleCitationClick}
                 showHeader={false}
-                className="min-h-full"
+                className="flex-1 min-h-0"
               />
-            )}
-          </div>
+            </div>
+          ) : (
+            <div className="flex-1 min-h-0 overflow-y-auto pb-4 scrollbar-dark space-y-4 pr-1">
+              <GenerateExtractedItemsButton
+                projectId={projectId}
+                initialCount={extractedItems.length}
+                initialLatestCreatedAt={initialLatestExtractedItemCreatedAt}
+              />
+              <ItemsPanel
+                projectId={projectId}
+                extractedItems={extractedItems}
+                onCitationClick={handleCitationClick}
+              />
+            </div>
+          )}
+        </div>
         </div>
       </aside>
     </div>
   )
 }
 
-function MetricPill({ children }: { children: React.ReactNode }) {
-  return (
-    <span className="inline-flex h-6 items-center rounded-full border border-[#313335] bg-[#151515] px-3 text-[11px] font-medium text-[#c5c5c5]">
-      {children}
-    </span>
-  )
-}
-
 function MediaDeck({
   mediaKind,
-  playbackView,
   mediaSrc,
   rangeLabel,
   durationLabel,
-  transcriptSegments,
-  inlineTranscriptSegmentId,
-  currentPlaybackSegment,
   waveform,
   onReady,
   onDestroy,
   onTimeUpdate,
 }: {
   mediaKind: MediaKind
-  playbackView: PlaybackView
   mediaSrc: string
   rangeLabel: string
   durationLabel: string
-  transcriptSegments: TranscriptSegment[]
-  inlineTranscriptSegmentId: string | null
-  currentPlaybackSegment: TranscriptSegment | null
   waveform?: WaveformData
   onReady: (wavesurfer: PlaybackController) => void
   onDestroy: () => void
@@ -547,162 +483,60 @@ function MediaDeck({
 }) {
   if (mediaKind === 'video') {
     return (
-      <div className="rounded-[16px] border border-[#202020] bg-[#090909] p-[8px]">
-        {playbackView === 'transcript' && (
-          <div className="space-y-2">
-            <InlineTranscriptStage
-              segments={transcriptSegments}
-              activeSegmentId={inlineTranscriptSegmentId}
-            />
-          </div>
-        )}
-
-        <div className={playbackView === 'transcript' ? 'mt-2' : undefined}>
-          <WaveVideo
-            url={mediaSrc}
-            waveColor="#303030ff"
-            progressColor="#ff6a1a"
-            waveHeight={56}
-            barWidth={2}
-            barGap={1}
-            barRadius={10}
-            showVideo={playbackView === 'video'}
-            hideTimeDisplay
-            waveform={waveform}
-            className="max-w-none space-y-2"
-            videoClassName="aspect-video min-h-[320px] w-full rounded-[8px] border border-[#202020] bg-[#050505]"
-            waveformClassName="rounded-[8px] border border-[#202020] bg-[#090909] px-4 py-4 text-[#f5f5f5]"
-            waveClassName="min-w-0"
-            waveHeader={<PlaybackDockHeader rangeLabel={rangeLabel} durationLabel={durationLabel} />}
-            onWaveSurferReady={onReady}
-            onWaveSurferDestroy={onDestroy}
-            onTimeUpdate={onTimeUpdate}
-          />
-        </div>
-      </div>
-    )
-  }
-
-  return (
-    <div className="rounded-[16px] border border-[#202020] bg-[#090909] p-[8px]">
-      <div className="space-y-2">
-        <InlineTranscriptStage
-          segments={transcriptSegments}
-          activeSegmentId={inlineTranscriptSegmentId}
-        />
-        <WavePlayer
-          src={mediaSrc}
-          waveColor="#303030ff"
+      <div className="bg-black p-2 space-y-2 rounded-tr-[9999px]">
+        <WaveVideo
+          url={mediaSrc}
+          waveColor="#303030"
           progressColor="#ff6a1a"
-          waveHeight={56}
+          waveHeight={40}
           barWidth={2}
           barGap={1}
           barRadius={10}
+          showVideo={true}
           hideTimeDisplay
           waveform={waveform}
-          waveHeader={<PlaybackDockHeader rangeLabel={rangeLabel} durationLabel={durationLabel} />}
-          className="max-w-none space-y-4"
-          waveformClassName="rounded-[8px] border border-[#202020] bg-[#090909] px-4 py-4 text-[#f5f5f5]"
+          className="max-w-none space-y-2"
+          videoClassName="aspect-video w-full rounded-[8px] border border-[#202020] bg-black"
+          waveformClassName="rounded-[8px] border border-[#202020] bg-[#090909] px-3 py-2 text-[#f5f5f5]"
           waveClassName="min-w-0"
+          waveHeader={<PlaybackDockHeader rangeLabel={rangeLabel} durationLabel={durationLabel} />}
           onWaveSurferReady={onReady}
           onWaveSurferDestroy={onDestroy}
           onTimeUpdate={onTimeUpdate}
         />
       </div>
+    )
+  }
+
+  return (
+    <div className="bg-black pt-[8px] pr-[8px] pb-[8px] pl-[8px]">
+      <WavePlayer
+        src={mediaSrc}
+        waveColor="#303030"
+        progressColor="#ff6a1a"
+        waveHeight={48}
+        barWidth={2}
+        barGap={1}
+        barRadius={10}
+        hideTimeDisplay
+        waveform={waveform}
+        waveHeader={<PlaybackDockHeader rangeLabel={rangeLabel} durationLabel={durationLabel} />}
+        className="max-w-none space-y-2"
+        waveformClassName="rounded-[8px] border border-[#202020] bg-[#090909] px-3 py-2.5 text-[#f5f5f5]"
+        waveClassName="min-w-0"
+        onWaveSurferReady={onReady}
+        onWaveSurferDestroy={onDestroy}
+        onTimeUpdate={onTimeUpdate}
+      />
     </div>
   )
 }
 
 function PlaybackDockHeader({ rangeLabel, durationLabel }: { rangeLabel: string; durationLabel: string }) {
   return (
-    <div className="mb-3 flex items-center justify-between gap-3 text-[11px] tabular-nums text-[#8a8a8a]">
-      <span className="uppercase tracking-[0.18em] text-[#707070]">{rangeLabel}</span>
+    <div className="mb-2 flex items-center justify-between gap-2 text-[10px] tabular-nums text-[#8a8a8a]">
+      <span className="uppercase tracking-[0.15em] text-[#707070]">{rangeLabel}</span>
       <span>{durationLabel}</span>
-    </div>
-  )
-}
-
-function PlaybackViewPill({
-  children,
-  active = false,
-  onClick,
-}: {
-  children: React.ReactNode
-  active?: boolean
-  onClick?: () => void
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`inline-flex h-10 items-center rounded-full border px-4 text-sm font-medium transition-[background-color,color,border-color] duration-150 ease-out active:scale-[0.96] ${
-        active
-          ? 'border-[#303236] bg-[#171717] text-[#f5f5f5]'
-          : 'border-[#303236] bg-[#111111] text-[#bdbdbd] hover:border-[#4b4d50] hover:text-[#f0f0f0]'
-      }`}
-    >
-      {children}
-    </button>
-  )
-}
-
-function InlineTranscriptStage({
-  segments,
-  activeSegmentId,
-}: {
-  segments: TranscriptSegment[]
-  activeSegmentId: string | null
-}) {
-  const activeIndex = segments.findIndex((segment) => segment.id === activeSegmentId)
-  const safeIndex = activeIndex >= 0 ? activeIndex : 0
-  const previousSegment = safeIndex > 0 ? segments[safeIndex - 1] : null
-  const activeSegment = segments[safeIndex] ?? null
-  const nextSegment = safeIndex < segments.length - 1 ? segments[safeIndex + 1] : null
-
-  return (
-    <div className="flex h-[277px] flex-col rounded-[8px] border border-[#202020] bg-[#050505] px-6 py-8">
-      <div className="grid flex-1 content-center gap-3 overflow-hidden [grid-template-rows:56px_80px_56px]">
-        <InlineTranscriptLine segment={previousSegment} dimmed />
-        <InlineTranscriptLine segment={activeSegment} active />
-        <InlineTranscriptLine segment={nextSegment} dimmed />
-      </div>
-    </div>
-  )
-}
-
-function InlineTranscriptLine({
-  segment,
-  active = false,
-  dimmed = false,
-}: {
-  segment: TranscriptSegment | null
-  active?: boolean
-  dimmed?: boolean
-}) {
-  const rowHeight = active ? 'h-[80px]' : 'h-[56px]'
-
-  if (!segment) {
-    return <div className={rowHeight} aria-hidden="true" />
-  }
-
-  return (
-    <div
-      className={`${rowHeight} overflow-hidden will-change-[transform,opacity] transition-[transform,opacity,filter] duration-500 ease-out ${
-        active ? 'translate-y-0 opacity-100' : 'translate-y-0 opacity-30'
-      } ${dimmed ? 'scale-[0.985]' : 'scale-100'}`}
-    >
-      {segment.speaker && (
-        <p className={`mb-2 text-xs uppercase tracking-[0.18em] ${active ? 'text-[#707070]' : 'text-[#4d4d4d]'}`}>
-          {segment.speaker}
-        </p>
-      )}
-      <p className={`max-w-3xl overflow-hidden text-balance font-semibold leading-tight [display:-webkit-box] [-webkit-box-orient:vertical] ${
-        active
-          ? 'text-2xl text-[#f5f5f5] [-webkit-line-clamp:3]'
-          : 'text-xl text-[#f5f5f5] [-webkit-line-clamp:2]'
-     }`}>
-        {segment.text}
-      </p>
     </div>
   )
 }
@@ -720,81 +554,43 @@ function ChaptersPanel({
 }) {
   if (chapters.length === 0) {
     return (
-      <div className="rounded-[14px] border border-dashed border-[#303236] bg-[#090909] px-4 py-10 text-sm text-[#707070]">
-        No chapters yet. Generate chapters from this panel to build the outline.
+      <div className="rounded-[14px] border border-dashed border-[#303236] bg-[#090909] px-3 py-6 text-xs text-center text-[#707070]">
+        No chapters yet. Click generate above.
       </div>
     )
   }
 
-  const upcomingChapters = currentChapter
-    ? chapters.filter((chapter) => chapter.id !== currentChapter.id)
-    : chapters
-
-  const currentChapterIndex = currentChapter
-    ? chapters.findIndex((chapter) => chapter.id === currentChapter.id)
-    : -1
-
   return (
-    <div className="space-y-4">
-      {currentChapter && (
-        <article className="rounded-[16px] border border-[#7c4a1d] bg-[#090909] p-4">
-          <div className="mb-4 flex items-start justify-between gap-3">
-            <div>
-              <h2 className="text-balance text-sm font-semibold leading-tight text-[#e5e5e5]">
-                {formatTime(currentChapter.startMs)} {currentChapter.title}
-              </h2>
+    <div className="space-y-1">
+      {chapters.map((ch) => {
+        const isActive = currentChapter?.id === ch.id
+        return (
+          <button
+            key={ch.id}
+            type="button"
+            onClick={() => onChapterClick(ch)}
+            className={`w-full text-left rounded-md px-2.5 py-2 flex items-start gap-2 border border-transparent transition-colors ${
+              isActive
+                ? 'bg-[#1A100C] border-[#ff6a1a]/10'
+                : 'bg-transparent hover:bg-[#121212]'
+            }`}
+          >
+            <span className={`text-[11px] font-semibold tabular-nums pt-0.5 shrink-0 ${isActive ? 'text-[#ff6a1a]' : 'text-[#888888]'}`}>
+              {formatTime(ch.startMs)}
+            </span>
+            <div className="min-w-0 flex-1">
+              <h4 className={`text-xs leading-snug font-semibold truncate ${isActive ? 'text-white' : 'text-[#AAAAAA]'}`}>
+                {ch.title}
+              </h4>
+              {isActive && (
+                <p className="text-[10px] leading-relaxed text-[#8f8f8f] mt-1 line-clamp-3">
+                  {ch.summary}
+                </p>
+              )}
             </div>
-            <span className="shrink-0 text-xs text-[#ff6a1a]">Active</span>
-          </div>
-          <p className="text-pretty text-xs leading-relaxed text-[#8f8f8f]">{currentChapter.summary}</p>
-          <div className="mt-4 flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => onChapterClick(currentChapter)}
-              className="rounded-full border border-[#303236] bg-[#111111] px-3 py-1.5 text-xs font-medium text-[#d0d0d0] transition-[border-color,color] hover:border-[#ff6a1a] hover:text-[#ff6a1a] active:scale-[0.96]"
-            >
-              Play clip
-            </button>
-            <a
-              href={clipHref(projectId, currentChapter.startMs, currentChapter.endMs)}
-              download
-              className="rounded-full border border-[#303236] bg-[#111111] px-3 py-1.5 text-xs font-medium text-[#d0d0d0] transition-[border-color,color] hover:border-[#ff6a1a] hover:text-[#ff6a1a] active:scale-[0.96]"
-            >
-              View source
-            </a>
-          </div>
-        </article>
-      )}
-
-      <ol className="space-y-3">
-        {upcomingChapters.map((ch) => {
-          const chapterIndex = chapters.findIndex((chapter) => chapter.id === ch.id)
-          const relationLabel = currentChapterIndex === -1
-            ? null
-            : chapterIndex < currentChapterIndex
-              ? 'Before'
-              : 'After'
-
-          return (
-            <li
-              key={ch.id}
-              className="group rounded-[16px] border border-[#202020] bg-[#090909] p-4 transition-[border-color,background-color] duration-150 ease-out hover:border-[#ff6a1a]/60 hover:bg-[#121212]"
-            >
-              <button
-                type="button"
-                onClick={() => onChapterClick(ch)}
-                className="w-full text-left"
-              >
-                <div className="mb-2 flex items-center justify-between gap-3">
-                  <h2 className="text-balance text-sm font-semibold text-[#eeeeee] group-hover:text-[#ffffff]">{formatTime(ch.startMs)} {ch.title}</h2>
-                  <span className="shrink-0 text-xs text-[#707070]">{relationLabel}</span>
-                </div>
-                <p className="text-pretty text-xs leading-relaxed text-[#8d8d8d]">{ch.summary}</p>
-              </button>
-            </li>
-          )
-        })}
-      </ol>
+          </button>
+        )
+      })}
     </div>
   )
 }
@@ -810,48 +606,50 @@ function ItemsPanel({
 }) {
   if (extractedItems.length === 0) {
     return (
-      <div className="rounded-[14px] border border-dashed border-[#303236] bg-[#090909] px-4 py-10 text-sm text-[#707070]">
-        No extracted items yet. Generate extracts from this panel.
+      <div className="rounded-[14px] border border-dashed border-[#303236] bg-[#090909] px-4 py-8 text-xs text-center text-[#707070]">
+        No extracted items yet. Click generate above.
       </div>
     )
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 pb-8">
       {extractedItems.map((item) => (
-        <article key={item.id} className="rounded-[16px] border border-[#202020] bg-[#090909] p-4">
-          <div className="mb-2 flex items-center justify-between gap-3">
-            <span className="rounded-full border border-[#303236] bg-[#151515] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-[#bdbdbd]">
+        <article key={item.id} className="rounded-xl border border-[#202020] bg-[#090909] p-3.5">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <span className="rounded-full border border-[#303236] bg-[#151515] px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-[#bdbdbd]">
               {extractedItemTypeLabel[item.type]}
             </span>
             <span className="text-xs tabular-nums text-[#ff6a1a]">{formatTime(item.timestamp)}</span>
           </div>
-          <h2 className="mb-1 text-sm font-semibold text-[#eeeeee]">{item.title}</h2>
+          <h2 className="mb-1 text-xs font-bold text-white">{item.title}</h2>
           <p className="text-pretty text-xs leading-relaxed text-[#a9a9a9]">{item.content}</p>
-          <div className="mt-2 text-[10px] font-semibold uppercase tracking-wide text-[#696969]">
+          <div className="mt-2 text-[9px] font-bold uppercase tracking-wide text-zinc-600">
             {item.reviewStatus}
           </div>
           {item.citations.ranges.length > 0 && (
-            <div className="mt-3 flex flex-wrap gap-2 border-t border-[#202020] pt-3">
+            <div className="mt-2.5 grid grid-cols-2 gap-1.5 border-t border-[#1a1a1a] pt-2.5">
               {item.citations.ranges.map((range, rangeIndex) => (
-                <span key={`${range.segmentId}-${rangeIndex}`} className="inline-flex overflow-hidden rounded-full border border-[#303236] bg-[#151515]">
+                <div key={`${range.segmentId}-${rangeIndex}`} className="flex gap-1.5">
                   <button
                     type="button"
                     onClick={() => onCitationClick(range.startMs, range.endMs, range.segmentId)}
-                    className="px-2.5 py-1 text-xs font-medium tabular-nums text-[#ff6a1a] transition hover:bg-[#ff6a1a] hover:text-[#050505]"
+                    className="flex-1 flex items-center justify-center gap-1 rounded px-2 py-1 text-[10px] font-semibold bg-[#0A0A0A] border border-[#222222] text-[#888888] hover:text-white hover:border-[#333333] transition"
                     title="Play source"
                   >
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="h-[10px] w-[10px]"><path d="M8 5v14l11-7z"/></svg>
                     {formatTime(range.startMs)}
                   </button>
                   <a
                     href={clipHref(projectId, range.startMs, range.endMs)}
                     download
-                    className="border-l border-[#303236] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-[#777777] transition hover:bg-[#171717] hover:text-[#cfcfcf]"
+                    className="flex-1 flex items-center justify-center gap-1 rounded px-2 py-1 text-[10px] font-semibold bg-[#0A0A0A] border border-[#222222] text-[#888888] hover:text-white hover:border-[#333333] transition"
                     title="Download clip"
                   >
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-[10px] w-[10px]"><circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><path d="M14.47 14.48 20 20"/><path d="M12 12l-3.88 3.88"/></svg>
                     Clip
                   </a>
-                </span>
+                </div>
               ))}
             </div>
           )}

@@ -23,12 +23,16 @@ interface ProjectProcessingPanelProps {
   projectId: string
   initialJobState: JobState
   runtimeMode: RuntimeMode
+  compact?: boolean
+  mode?: 'full' | 'status' | 'actions'
 }
 
 export function ProjectProcessingPanel({
   projectId,
   initialJobState,
   runtimeMode,
+  compact = false,
+  mode = 'full',
 }: ProjectProcessingPanelProps) {
   const router = useRouter()
   const [jobState, setJobState] = useState<JobState>(initialJobState)
@@ -106,6 +110,90 @@ export function ProjectProcessingPanel({
       setIsStarting(false)
     }
   }, [projectId])
+
+  const statusPill = (
+    <span className={`inline-flex h-5 items-center rounded-full border px-2 text-[10px] font-semibold tracking-wide transition-colors ${
+      jobState.status === 'completed' 
+        ? 'border-[#1f6f42]/40 bg-[#07150d] text-[#34d06c]' 
+        : jobState.status === 'error'
+          ? 'border-[#7c2929]/40 bg-[#1f0a0a] text-[#ff6b6b]'
+          : 'border-[#222222] bg-[#121212] text-[#a5a5a5]'
+    }`}>
+      {STATUS_LABELS[jobState.status]} {isActive && !isTerminal && `(${jobState.progress ?? 0}%)`}
+    </span>
+  )
+
+  const actionButtons = (
+    <>
+      {showStartButton && (
+        <button
+          onClick={handleStart}
+          disabled={isStarting}
+          className="inline-flex h-7 items-center justify-center gap-1.5 rounded-full border border-[#222222] bg-[#121212] px-3.5 text-xs font-medium text-[#c5c5c5] transition-colors hover:border-[#ff6a1a] hover:text-[#ff6a1a] active:scale-[0.98] disabled:opacity-50"
+        >
+          {isStarting ? 'Starting...' : 'Start'}
+        </button>
+      )}
+
+      {showReprocessButton && (
+        <button
+          onClick={handleStart}
+          disabled={isStarting}
+          className="inline-flex h-7 items-center justify-center gap-1.5 rounded-full border border-[#222222] bg-[#121212] px-3.5 text-xs font-medium text-[#c5c5c5] transition-colors hover:border-[#ff6a1a] hover:text-[#ff6a1a] active:scale-[0.98] disabled:opacity-50"
+        >
+          {isStarting ? 'Starting...' : 'Reprocess'}
+        </button>
+      )}
+    </>
+  )
+
+  const progressBar = isActive && !isTerminal ? (
+    <div className="w-16 rounded-full bg-[#151515] p-0.5">
+      <div className="h-1 rounded-full bg-[#101010]">
+        <div
+          className="h-1 rounded-full bg-[#ff6a1a] transition-[width] duration-500 ease-out"
+          style={{ width: `${jobState.progress}%` }}
+        />
+      </div>
+    </div>
+  ) : null
+
+  const errorDisplay = actionError ? (
+    <span className="text-[10px] text-red-400 max-w-[120px] truncate" title={actionError}>
+      {actionError}
+    </span>
+  ) : null
+
+  if (compact && mode === 'status') {
+    return (
+      <div className="flex items-center gap-2">
+        {statusPill}
+        {progressBar}
+        {errorDisplay}
+      </div>
+    )
+  }
+
+  if (compact && mode === 'actions') {
+    return (
+      <div className="flex items-center gap-2">
+        {actionButtons}
+        {progressBar}
+        {errorDisplay}
+      </div>
+    )
+  }
+
+  if (compact) {
+    return (
+      <div className="flex items-center gap-2">
+        {statusPill}
+        {actionButtons}
+        {progressBar}
+        {errorDisplay}
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-3 rounded-[18px] border border-[#303236] bg-[#090909] p-4">
