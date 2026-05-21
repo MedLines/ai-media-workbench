@@ -185,7 +185,7 @@ export function WaveVideo({
   };
 
   return (
-    <div className={cn("w-full space-y-3 max-w-2xl", className)} style={style}>
+    <div className={cn("w-full space-y-3", className)} style={style}>
       <video
         ref={videoRef}
         src={url}
@@ -193,9 +193,8 @@ export function WaveVideo({
         playsInline
         className={cn(
           showVideo
-            ? "w-full mx-auto bg-black"
+            ? cn("w-full bg-black object-cover", videoClassName)
             : "pointer-events-none absolute h-0 w-0 overflow-hidden opacity-0",
-          videoClassName,
         )}
         style={videoStyle}
         {...videoProps}
@@ -247,21 +246,21 @@ export function WaveVideo({
             <div className="flex items-center gap-1.5">
               <Button
                 size="icon"
-                variant="ghost"
-                className="h-8 w-8 text-muted-foreground hover:text-foreground"
-                onClick={restart}
-                aria-label="Restart"
-              >
-                <RotateCcw size={15} />
-              </Button>
-              <Button
-                size="icon"
                 variant="secondary"
                 className="h-9 w-9"
                 onClick={togglePlay}
                 aria-label={isPlaying ? "Pause" : "Play"}
               >
                 {isPlaying ? <Pause size={17} /> : <Play size={17} />}
+              </Button>
+              <Button
+                size="icon"
+                variant="ghost"
+                className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                onClick={restart}
+                aria-label="Restart"
+              >
+                <RotateCcw size={15} />
               </Button>
             </div>
 

@@ -3,7 +3,7 @@ import Link from 'next/link'
 export function AppHeader() {
   return (
     <header className="sticky top-0 z-50 border-b border-white/10 bg-black/80 backdrop-blur-md">
-      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4">
+      <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between px-4">
         <div className="flex items-center gap-8">
           <Link href="/projects" className="flex items-center gap-2.5 transition-opacity hover:opacity-80">
             <div className="flex h-5 w-5 items-center justify-center rounded bg-zinc-200">

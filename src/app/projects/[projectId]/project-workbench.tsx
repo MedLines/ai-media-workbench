@@ -172,12 +172,13 @@ export function ProjectWorkbench({
 
   const focusStartMs = currentPlaybackSegment?.startMs ?? playbackFocusMs
 
+  const inlineTranscriptSegmentId = currentPlaybackSegment?.id ?? selectedSegment?.id ?? localSegments[0]?.id ?? null
+
   const currentChapter = useMemo(() => {
     if (chapters.length === 0) return null
     return chapters.find((chapter) => focusStartMs >= chapter.startMs && focusStartMs < chapter.endMs) ?? chapters[0]
   }, [chapters, focusStartMs])
 
-  const inlineTranscriptSegmentId = currentPlaybackSegment?.id ?? selectedSegment?.id ?? localSegments[0]?.id ?? null
 
   useEffect(() => {
     if (!activeSegmentId) return
@@ -245,10 +246,10 @@ export function ProjectWorkbench({
   }
 
   return (
-    <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
-      <div className="min-w-0 space-y-6">
-        <div className="grid gap-6 xl:grid-cols-[260px_minmax(0,1fr)] xl:items-start">
-          <aside className="space-y-5 xl:sticky xl:top-20">
+    <div className="grid grid-cols-1 gap-2 xl:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="min-w-0 space-y-2">
+        <div className="grid gap-2 xl:grid-cols-[260px_minmax(0,1fr)] xl:items-start">
+          <aside className="space-y-2 xl:sticky xl:top-20">
             <section className="rounded-[24px] border border-[#2f3032] bg-[#000000] p-[18px]">
               <h2 className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-[#707070]">Status</h2>
               <ProjectProcessingPanel
@@ -294,7 +295,7 @@ export function ProjectWorkbench({
             </section>
           </aside>
 
-          <section className="min-w-0 rounded-[24px] border border-[#2f3032] bg-[#161616] p-6">
+          <section className="min-w-0 rounded-[20px] border border-[#2f3032] bg-[#161616] p-[16px] xl:self-start">
             <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#707070]">Playback</p>
@@ -317,7 +318,7 @@ export function ProjectWorkbench({
               )}
             </div>
 
-            <div className="mt-5">
+            <div className="mt-2">
               <MediaDeck
                 mediaKind={mediaKind}
                 playbackView={playbackView}
@@ -388,7 +389,7 @@ className="grid min-h-[40px] size-10 place-items-center rounded-full border bord
             </div>
           </div>
 
-          <div className="mt-4 h-[min(56vh,720px)] overflow-y-auto rounded-[20px] border border-[#101010] bg-[#000000] p-4">
+          <div className="scrollbar-dark mt-4 h-[min(56vh,720px)] overflow-y-auto rounded-[20px] border border-[#101010] bg-[#000000] p-4">
             {localSegments.length === 0 ? (
               <div className="rounded-[14px] border border-dashed border-[#303236] bg-[#090909] px-4 py-10 text-center text-sm text-[#707070]">
                 No transcript yet. Start processing to generate searchable transcript segments.
@@ -481,7 +482,7 @@ className="grid min-h-[40px] size-10 place-items-center rounded-full border bord
             </div>
           )}
 
-          <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-5">
+          <div className="scrollbar-dark min-h-0 flex-1 overflow-y-auto px-2 pb-5">
             {panel === 'chapters' && (
               <ChaptersPanel
                 projectId={projectId}
@@ -546,18 +547,17 @@ function MediaDeck({
 }) {
   if (mediaKind === 'video') {
     return (
-      <div className="rounded-[20px] border border-[#202020] bg-[#090909] p-4">
+      <div className="rounded-[16px] border border-[#202020] bg-[#090909] p-[8px]">
         {playbackView === 'transcript' && (
-          <div className="space-y-4">
+          <div className="space-y-2">
             <InlineTranscriptStage
               segments={transcriptSegments}
               activeSegmentId={inlineTranscriptSegmentId}
-              currentPlaybackSegment={currentPlaybackSegment}
             />
           </div>
         )}
 
-        <div className={playbackView === 'transcript' ? 'mt-4' : undefined}>
+        <div className={playbackView === 'transcript' ? 'mt-2' : undefined}>
           <WaveVideo
             url={mediaSrc}
             waveColor="#303030ff"
@@ -569,9 +569,9 @@ function MediaDeck({
             showVideo={playbackView === 'video'}
             hideTimeDisplay
             waveform={waveform}
-            className="max-w-none space-y-4"
-            videoClassName="aspect-video min-h-[320px] w-full rounded-[20px] border border-[#202020] bg-[#050505] object-contain"
-            waveformClassName="rounded-[20px] border border-[#202020] bg-[#090909] px-4 py-4 text-[#f5f5f5]"
+            className="max-w-none space-y-2"
+            videoClassName="aspect-video min-h-[320px] w-full rounded-[8px] border border-[#202020] bg-[#050505]"
+            waveformClassName="rounded-[8px] border border-[#202020] bg-[#090909] px-4 py-4 text-[#f5f5f5]"
             waveClassName="min-w-0"
             waveHeader={<PlaybackDockHeader rangeLabel={rangeLabel} durationLabel={durationLabel} />}
             onWaveSurferReady={onReady}
@@ -584,12 +584,11 @@ function MediaDeck({
   }
 
   return (
-    <div className="rounded-[20px] border border-[#202020] bg-[#090909] p-4">
-      <div className="space-y-4">
+    <div className="rounded-[16px] border border-[#202020] bg-[#090909] p-[8px]">
+      <div className="space-y-2">
         <InlineTranscriptStage
           segments={transcriptSegments}
           activeSegmentId={inlineTranscriptSegmentId}
-          currentPlaybackSegment={currentPlaybackSegment}
         />
         <WavePlayer
           src={mediaSrc}
@@ -603,7 +602,7 @@ function MediaDeck({
           waveform={waveform}
           waveHeader={<PlaybackDockHeader rangeLabel={rangeLabel} durationLabel={durationLabel} />}
           className="max-w-none space-y-4"
-          waveformClassName="rounded-[20px] border border-[#202020] bg-[#090909] px-4 py-4 text-[#f5f5f5]"
+          waveformClassName="rounded-[8px] border border-[#202020] bg-[#090909] px-4 py-4 text-[#f5f5f5]"
           waveClassName="min-w-0"
           onWaveSurferReady={onReady}
           onWaveSurferDestroy={onDestroy}
@@ -650,11 +649,9 @@ function PlaybackViewPill({
 function InlineTranscriptStage({
   segments,
   activeSegmentId,
-  currentPlaybackSegment,
 }: {
   segments: TranscriptSegment[]
   activeSegmentId: string | null
-  currentPlaybackSegment: TranscriptSegment | null
 }) {
   const activeIndex = segments.findIndex((segment) => segment.id === activeSegmentId)
   const safeIndex = activeIndex >= 0 ? activeIndex : 0
@@ -663,22 +660,11 @@ function InlineTranscriptStage({
   const nextSegment = safeIndex < segments.length - 1 ? segments[safeIndex + 1] : null
 
   return (
-    <div className="flex h-[420px] flex-col rounded-[20px] border border-[#202020] bg-[#050505] px-6 py-8">
-      <div className="grid flex-1 content-center gap-8 overflow-hidden [grid-template-rows:92px_144px_92px]">
+    <div className="flex h-[277px] flex-col rounded-[8px] border border-[#202020] bg-[#050505] px-6 py-8">
+      <div className="grid flex-1 content-center gap-3 overflow-hidden [grid-template-rows:56px_80px_56px]">
         <InlineTranscriptLine segment={previousSegment} dimmed />
         <InlineTranscriptLine segment={activeSegment} active />
         <InlineTranscriptLine segment={nextSegment} dimmed />
-      </div>
-
-      <div className="mt-8 flex items-center justify-between gap-4 border-t border-[#202020] pt-4">
-        <div>
-          <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-[#707070]">Current speaker</p>
-          <p className="mt-1 text-sm font-medium text-[#f5f5f5]">{currentPlaybackSegment?.speaker ?? 'Transcript sync ready'}</p>
-        </div>
-        <div className="text-right">
-          <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-[#707070]">Playback focus</p>
-          <p className="mt-1 text-pretty text-sm text-[#8d8d8d]">Auto-scrolls with the active segment</p>
-        </div>
       </div>
     </div>
   )
@@ -693,7 +679,7 @@ function InlineTranscriptLine({
   active?: boolean
   dimmed?: boolean
 }) {
-  const rowHeight = active ? 'h-[144px]' : 'h-[92px]'
+  const rowHeight = active ? 'h-[80px]' : 'h-[56px]'
 
   if (!segment) {
     return <div className={rowHeight} aria-hidden="true" />
@@ -705,13 +691,15 @@ function InlineTranscriptLine({
         active ? 'translate-y-0 opacity-100' : 'translate-y-0 opacity-30'
       } ${dimmed ? 'scale-[0.985]' : 'scale-100'}`}
     >
-      <p className={`mb-2 text-xs uppercase tracking-[0.18em] ${active ? 'text-[#707070]' : 'text-[#4d4d4d]'}`}>
-        {segment.speaker ?? 'Transcript'}
-      </p>
+      {segment.speaker && (
+        <p className={`mb-2 text-xs uppercase tracking-[0.18em] ${active ? 'text-[#707070]' : 'text-[#4d4d4d]'}`}>
+          {segment.speaker}
+        </p>
+      )}
       <p className={`max-w-3xl overflow-hidden text-balance font-semibold leading-tight [display:-webkit-box] [-webkit-box-orient:vertical] ${
         active
-          ? 'text-[32px] text-[#f5f5f5] [-webkit-line-clamp:3]'
-          : 'text-[28px] text-[#f5f5f5] [-webkit-line-clamp:2]'
+          ? 'text-2xl text-[#f5f5f5] [-webkit-line-clamp:3]'
+          : 'text-xl text-[#f5f5f5] [-webkit-line-clamp:2]'
      }`}>
         {segment.text}
       </p>

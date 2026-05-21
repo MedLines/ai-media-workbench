@@ -260,21 +260,21 @@ export function WavePlayer({
             <div className="flex items-center gap-1.5">
               <Button
                 size="icon"
-                variant="ghost"
-                className="h-8 w-8 text-muted-foreground hover:text-foreground"
-                onClick={restart}
-                aria-label="Restart"
-              >
-                <RotateCcw size={15} />
-              </Button>
-              <Button
-                size="icon"
                 variant="secondary"
                 className="h-9 w-9"
                 onClick={togglePlay}
                 aria-label={isPlaying ? "Pause" : "Play"}
               >
                 {isPlaying ? <Pause size={17} /> : <Play size={17} />}
+              </Button>
+              <Button
+                size="icon"
+                variant="ghost"
+                className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                onClick={restart}
+                aria-label="Restart"
+              >
+                <RotateCcw size={15} />
               </Button>
             </div>
 

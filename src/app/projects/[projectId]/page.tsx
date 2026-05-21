@@ -7,6 +7,7 @@ import { ProjectWorkbench } from './project-workbench'
 import { DeleteProjectButton } from './delete-project-button'
 import { GenerateExtractedItemsButton } from './generate-extracted-items-button'
 import { GenerateChaptersButton } from './generate-chapters-button'
+import { StaleContentBanner } from './stale-content-banner'
 
 export default async function ProjectDetailPage({
   params,
@@ -53,22 +54,7 @@ export default async function ProjectDetailPage({
         </div>
 
         {project.hasStaleContent && (
-          <div className="mb-6 flex flex-col gap-3 rounded-[18px] border border-[#7c5a1e] bg-[#5b4c39] px-4 py-4 text-sm text-amber-100 sm:flex-row sm:items-center sm:justify-between sm:px-[18px]">
-            <div>
-              <p className="font-medium text-amber-400">Generated content may be outdated.</p>
-              <p className="text-pretty text-[#f4cf72]">
-                Transcript edits happened after some items, chapters, or answers were generated. Regenerate outputs for best accuracy.
-              </p>
-            </div>
-            {hasMediaWithTranscript && (
-              <a
-                href="#project-transcript-panel"
-                className="inline-flex h-10 items-center justify-center rounded-full border border-[#303236] bg-[#171717] px-4 text-sm font-medium text-[#d8d8d8] transition-[border-color,color] duration-150 hover:border-[#ff6a1a] hover:text-[#ff6a1a] active:scale-[0.96]"
-              >
-                Review changes
-              </a>
-            )}
-          </div>
+          <StaleContentBanner hasMediaWithTranscript={hasMediaWithTranscript} />
         )}
 
         <div className={`grid grid-cols-1 gap-6 ${hasMediaWithTranscript ? '' : 'xl:grid-cols-[minmax(0,1fr)_300px]'}`}>
