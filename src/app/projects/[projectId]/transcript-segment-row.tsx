@@ -140,8 +140,8 @@ export function TranscriptSegmentRow({
       onClick={() => onSegmentClick(seg)}
       className={`group flex items-center gap-3 rounded-control pt-[8px] pr-[16px] pb-[8px] pl-[16px] cursor-pointer transition-colors duration-200 ${
         isRowActive
-          ? 'bg-surface-active'
-          : 'bg-transparent hover:bg-surface-active/40'
+          ? 'bg-surface-selected'
+          : 'bg-transparent hover:bg-surface-hover'
       } ${!isMatch ? 'opacity-40' : ''}`}
     >
         <span className={`shrink-0 tabular-nums text-[12px] font-semibold flex items-center gap-1 ${isRowActive ? 'text-accent' : 'text-text-muted'}`}>
@@ -163,11 +163,7 @@ export function TranscriptSegmentRow({
           href={`/projects/${projectId}/clip?startMs=${seg.startMs}&endMs=${seg.endMs}`}
           download
           onClick={(e) => e.stopPropagation()}
-          className={`rounded-control px-2.5 py-1 flex items-center gap-1 text-[10px] font-semibold transition ${
-            isRowActive
-              ? 'bg-accent-muted border border-border-accent text-accent hover:brightness-110'
-              : 'bg-app-bg border border-border text-text-muted hover:text-white hover:border-[#333333]'
-          }`}
+          className={`rounded-control px-2.5 py-1 flex items-center gap-1 text-[10px] font-semibold transition bg-accent border border-accent/30 text-primary-foreground hover:brightness-110`}
           title="Download clip"
         >
           <Scissors className="h-[11px] w-[11px]" />
@@ -179,11 +175,7 @@ export function TranscriptSegmentRow({
             e.stopPropagation()
             handleEdit()
           }}
-          className={`rounded-control px-2.5 py-1 flex items-center gap-1 text-[10px] font-semibold transition ${
-            isRowActive
-              ? 'bg-accent-muted border border-border-accent text-accent hover:brightness-110'
-              : 'bg-app-bg border border-border text-text-muted hover:text-white hover:border-[#333333]'
-          }`}
+          className={`rounded-control px-2.5 py-1 flex items-center gap-1 text-[10px] font-semibold transition bg-accent border border-accent/30 text-primary-foreground hover:brightness-110`}
           aria-label="Edit segment"
         >
           <Pencil className="h-[11px] w-[11px]" />

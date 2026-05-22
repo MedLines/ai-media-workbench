@@ -254,7 +254,7 @@ export function ProjectWorkbench({
     <div className="flex flex-1 gap-2 px-6 pt-[24px] pb-6 overflow-hidden h-full min-h-0 bg-app-bg">
       {/* LEFT COLUMN: Sidebar (width 280px) */}
       <aside className="w-sidebar shrink-0 flex flex-col overflow-hidden scrollbar-dark">
-        <section className="flex-1 flex flex-col min-h-0 bg-[#1b1a18] border border-border rounded-panel overflow-hidden">
+        <section className="flex-1 flex flex-col min-h-0 bg-surface-panel border border-border rounded-panel overflow-hidden">
           <div className="shrink-0">
             <MediaDeck
               mediaKind={mediaKind}
@@ -283,7 +283,7 @@ export function ProjectWorkbench({
                 />
               </div>
             </div>
-            <div className="flex-1 overflow-y-auto pr-[4px] mt-[8px] space-y-1 scrollbar-dark">
+            <div className="flex-1 overflow-y-auto pr-[0px] mt-[8px] space-y-1 scrollbar-dark">
               <ChaptersPanel
                 projectId={projectId}
                 chapters={chapters}
@@ -298,7 +298,7 @@ export function ProjectWorkbench({
       {/* MIDDLE COLUMN: Transcript (Flex-1) */}
       <section className="flex-1 min-w-0 flex flex-col h-full overflow-hidden gap-0" id="project-transcript-panel">
         {/* Rounded-full Pill Search Bar (KoQP4) */}
-        <div className="flex h-11 items-center justify-between rounded-panel border border-border bg-surface-raised px-4 shrink-0">
+        <div className="flex h-11 items-center justify-between rounded-panel border border-border bg-surface-panel px-4 shrink-0">
           <div className="flex flex-1 items-center gap-2.5">
             <Search className="h-4 w-4 text-text-muted" />
             <input
@@ -337,7 +337,7 @@ export function ProjectWorkbench({
         </div>
 
         {/* Scrollable Transcript rows list (XU4dl) */}
-        <div className="flex-1 mt-[8px] border border-border rounded-panel p-3 flex flex-col min-h-0 bg-[#1b1a18]">
+        <div className="flex-1 mt-[8px] border border-border rounded-panel p-3 flex flex-col min-h-0 bg-surface-panel">
           <div
             className="flex-1 overflow-y-auto pt-[8px] pr-[0px] space-y-1 scrollbar-dark"
             style={{
@@ -395,14 +395,14 @@ export function ProjectWorkbench({
 
       {/* RIGHT COLUMN: Sidebar Q&A / Extracts */}
       <aside className="w-sidebar shrink-0 flex flex-col justify-center bg-app-bg h-full">
-        <div className="flex flex-col gap-4 h-full border border-border rounded-panel overflow-hidden pt-[8px] pr-[8px] pb-[8px] pl-[8px]">
+        <div className="flex flex-col gap-4 h-full border border-surface-panel rounded-panel overflow-hidden pt-[8px] pr-[8px] pb-[8px] pl-[8px]">
         {/* Tab switcher (fFcHn) */}
-        <div className="grid grid-cols-2 gap-1 bg-surface-raised border border-border rounded-control p-1 h-11 shrink-0">
+        <div className="grid grid-cols-2 gap-1 bg-surface-chapter border border-border rounded-control p-1 h-11 shrink-0">
           <button
             type="button"
             onClick={() => setPanel('qa')}
             className={`rounded-control-sm text-xs font-semibold flex items-center justify-center transition-colors ${
-              panel === 'qa' ? 'text-white bg-border' : 'text-text-muted hover:text-white'
+              panel === 'qa' ? 'text-white bg-surface-row' : 'text-text-muted hover:text-white'
             }`}
           >
             Q&A
@@ -411,7 +411,7 @@ export function ProjectWorkbench({
             type="button"
             onClick={() => setPanel('items')}
             className={`rounded-control-sm text-xs font-semibold flex items-center justify-center transition-colors ${
-              panel === 'items' ? 'text-white bg-border' : 'text-text-muted hover:text-white'
+              panel === 'items' ? 'text-white bg-surface-row' : 'text-text-muted hover:text-white'
             }`}
           >
             Extracts
@@ -579,12 +579,12 @@ function ChaptersPanel({
             }}
             className={`w-full text-left rounded-md px-2.5 py-2 flex items-start gap-2 border transition-colors ${
               isActive && isExpanded
-                ? 'bg-accent-muted border-accent/10'
+                ? 'bg-surface-selected border-accent/10'
                 : isActive
-                  ? 'bg-accent-muted border-transparent'
+                  ? 'bg-surface-selected border-transparent'
                   : isExpanded
                     ? 'bg-surface-raised border-border'
-                    : 'bg-stone-800 border-transparent hover:bg-surface-raised'
+                    : 'bg-surface-chapter border-transparent hover:bg-surface-raised'
             }`}
           >
             <span className={`text-[11px] font-semibold tabular-nums pt-0.5 shrink-0 ${isActive ? 'text-accent' : 'text-text-muted'}`}>

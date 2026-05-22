@@ -56,7 +56,11 @@
   --color-surface-raised: #121212;
   --color-surface-deep: #090909;
   --color-surface-active: #111111;
-  --color-surface-hover: #151515;
+  --color-surface-hover: #101010;
+  --color-surface-panel: #171717;
+  --color-surface-row: #27272a;
+  --color-surface-chapter: #0c0a09;
+  --color-surface-selected: #2a2a2a;
   --color-surface-danger: #1a0a0a;
   --color-surface-danger-hover: #3a1010;
   --color-surface-danger-active: #5a1919;
