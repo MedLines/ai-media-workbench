@@ -33,7 +33,7 @@ export function ClearQaHistoryButton({ projectId }: ClearQaHistoryButtonProps) {
         <button
           type="button"
           onClick={() => setConfirming(true)}
-          className="w-full h-[35px] rounded-control border border-[rgba(255,106,26,0)] bg-stone-800 px-3 text-[10px] font-semibold text-text-danger transition-colors hover:border-accent hover:text-accent active:scale-[0.98] whitespace-nowrap flex items-center justify-center"
+          className="w-full h-[35px] rounded-control border-2 border-[rgba(255,106,26,0)] bg-surface-row px-3 text-[10px] font-semibold text-text-danger transition-colors hover:border-accent hover:text-accent active:scale-[0.98] whitespace-nowrap flex items-center justify-center"
         >
           Clear Q&A history
         </button>
