@@ -4,6 +4,11 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+patchedDependencies:
+  interface-kit@0.1.3:
+    hash: 14a537f2245784793a2a71796245bf6ec8e182d043b725a308235fe2e344635c
+    path: patches/interface-kit@0.1.3.patch
+
 importers:
 
   .:
@@ -25,7 +30,7 @@ importers:
         version: 0.45.2(@types/better-sqlite3@7.6.13)(better-sqlite3@12.9.0)
       interface-kit:
         specifier: ^0.1.3
-        version: 0.1.3(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
+        version: 0.1.3(patch_hash=14a537f2245784793a2a71796245bf6ec8e182d043b725a308235fe2e344635c)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
       lucide-react:
         specifier: ^1.16.0
         version: 1.16.0(react@19.2.4)
@@ -6049,7 +6054,7 @@ snapshots:
 
   ini@1.3.8: {}
 
-  interface-kit@0.1.3(react-dom@19.2.4(react@19.2.4))(react@19.2.4):
+  interface-kit@0.1.3(patch_hash=14a537f2245784793a2a71796245bf6ec8e182d043b725a308235fe2e344635c)(react-dom@19.2.4(react@19.2.4))(react@19.2.4):
     dependencies:
       motion: 12.39.0(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
       react: 19.2.4

@@ -1,11 +1,11 @@
 'use client'
 
 import { cn } from '@/lib/utils'
-import { useState, useTransition } from 'react'
+import { useState, useTransition, useMemo } from 'react'
 import type { QaMessage } from '@/lib/workbench/types'
 import { formatTime } from '@/lib/workbench/format-time'
 import { askProjectQuestionAction } from './actions'
-import { ArrowUp, Scissors, Play } from 'lucide-react'
+import { ArrowUp, Scissors, Play, Loader2 } from 'lucide-react'
 
 function clipHref(projectId: string, startMs: number, endMs: number): string {
   return `/projects/${projectId}/clip?startMs=${startMs}&endMs=${endMs}`
@@ -29,18 +29,28 @@ export function AskQuestionPanel({
   const [question, setQuestion] = useState('')
   const [isPending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
+  const [pendingQuestion, setPendingQuestion] = useState<string | null>(null)
+
+  const lastUserMsg = useMemo(() => {
+    return [...qaMessages].reverse().find(m => m.role === 'user')
+  }, [qaMessages])
+
+  const showOptimistic = pendingQuestion !== null && lastUserMsg?.content !== pendingQuestion
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (!question.trim()) return
 
+    const text = question.trim()
     setError(null)
+    setPendingQuestion(text)
+    setQuestion('')
+
     startTransition(async () => {
-      const result = await askProjectQuestionAction(projectId, question)
-      if (result.success) {
-        setQuestion('')
-      } else {
+      const result = await askProjectQuestionAction(projectId, text)
+      if (!result.success) {
         setError(result.error)
+        setPendingQuestion(null)
       }
     })
   }
@@ -61,7 +71,7 @@ export function AskQuestionPanel({
           maskImage: 'linear-gradient(to bottom, transparent 0%, black 16px, black calc(100% - 16px), transparent 100%)',
         }}
       >
-        {qaMessages.length === 0 ? (
+        {qaMessages.length === 0 && !showOptimistic ? (
           <div className="rounded-[18px] border border-dashed border-[#303236] bg-[#090909] px-4 py-10 text-center text-sm text-[#707070]">
             Ask a question about the transcript, chapter themes, or extracted insights to start the conversation.
           </div>
@@ -122,6 +132,30 @@ export function AskQuestionPanel({
                   </div>
                 )
               })}
+
+            {showOptimistic && (
+              <>
+                <div className="flex items-start gap-2.5 flex-row-reverse">
+                  <div className="w-7 h-7 shrink-0 rounded-full bg-[#333333] flex items-center justify-center text-[8px] font-bold text-white uppercase select-none">
+                    You
+                  </div>
+                  <div className="bg-[#121212] border border-[#222222] rounded-[14px_14px_2px_14px] p-2.5 text-xs text-white max-w-[80%] break-words">
+                    {pendingQuestion}
+                  </div>
+                </div>
+                <div className="flex items-start gap-2.5">
+                  <div className="w-7 h-7 shrink-0 rounded-full bg-[#ff6a1a] flex items-center justify-center text-[8px] font-bold text-white uppercase select-none">
+                    AI
+                  </div>
+                  <div className="bg-[#0f0f0f] border border-[#1a1a1a] rounded-[14px_14px_2px_14px] p-2.5 text-xs text-[#CCCCCC] max-w-[80%] break-words space-y-3">
+                    <div className="flex items-center gap-2">
+                      <Loader2 className="h-3 w-3 animate-spin text-[#ff6a1a]" />
+                      <span className="text-[#888888]">Thinking</span>
+                    </div>
+                  </div>
+                </div>
+              </>
+            )}
 </div>
           )}
       </div>

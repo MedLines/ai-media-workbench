@@ -166,12 +166,10 @@ export function ProjectWorkbench({
       ?? null
   }, [localSegments, playbackFocusMs, selectedSegment?.id])
 
-  const focusStartMs = currentPlaybackSegment?.startMs ?? playbackFocusMs
-
   const currentChapter = useMemo(() => {
     if (chapters.length === 0) return null
-    return chapters.find((chapter) => focusStartMs >= chapter.startMs && focusStartMs < chapter.endMs) ?? chapters[0]
-  }, [chapters, focusStartMs])
+    return chapters.find((chapter) => playbackFocusMs >= chapter.startMs && playbackFocusMs < chapter.endMs) ?? chapters[0]
+  }, [chapters, playbackFocusMs])
 
   useEffect(() => {
     if (!activeSegmentId) return

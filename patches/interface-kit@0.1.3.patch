@@ -1,0 +1,38 @@
+diff --git a/dist/react.js b/dist/react.js
+index 6b470bf4d096a7261b755890036f21f9dec3fd10..c1c13b6d4b5d1520121728c1de45b151cd551bbc 100644
+--- a/dist/react.js
++++ b/dist/react.js
+@@ -4580,7 +4580,12 @@ var TAILWIND_COLORS = {
+ var SHADE_KEYS = ["50", "100", "200", "300", "400", "500", "600", "700", "800", "900", "950"];
+ var COLOR_FAMILIES = Object.keys(TAILWIND_COLORS);
+ function hexToRgb(hex) {
+-  const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
++  if (!hex) return null;
++  hex = hex.replace(/^#/, "");
++  if (hex.length === 3) {
++    hex = hex[0] + hex[0] + hex[1] + hex[1] + hex[2] + hex[2];
++  }
++  const result = /^([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+   return result ? {
+     r: parseInt(result[1], 16),
+     g: parseInt(result[2], 16),
+@@ -12123,6 +12128,7 @@ function ColorArea({
+   const isDraggingArea = useRef20(false);
+   const isDraggingHue = useRef20(false);
+   useEffect22(() => {
++    if (isDraggingArea.current || isDraggingHue.current) return;
+     const newHsv = hexToHsv(color);
+     setHue(newHsv.h);
+     setSat(newHsv.s);
+@@ -13328,6 +13334,11 @@ function parseCSSColor(colorStr) {
+     const hex = `#${m[1]}${m[1]}${m[2]}${m[2]}${m[3]}${m[3]}`;
+     return { hex, opacity: Math.round(parseInt(`${m[4]}${m[4]}`, 16) / 255 * 100) };
+   }
++  const short3 = colorStr.match(/^#([0-9a-f])([0-9a-f])([0-9a-f])$/i);
++  if (short3) {
++    const hex = `#${short3[1]}${short3[1]}${short3[2]}${short3[2]}${short3[3]}${short3[3]}`;
++    return { hex: hex.toLowerCase(), opacity: 100 };
++  }
+   console.warn("[parseCSSColor] failed to parse:", colorStr);
+   return TRANSPARENT_COLOR;
+ }
