@@ -72,7 +72,7 @@ export function AskQuestionPanel({
         }}
       >
         {qaMessages.length === 0 && !showOptimistic ? (
-          <div className="rounded-[18px] border border-dashed border-[#303236] bg-[#090909] px-4 py-10 text-center text-sm text-[#707070]">
+          <div className="rounded-card border border-dashed border-border-muted bg-surface-deep px-4 py-10 text-center text-sm text-text-dim">
             Ask a question about the transcript, chapter themes, or extracted insights to start the conversation.
           </div>
         ) : (
@@ -84,7 +84,7 @@ export function AskQuestionPanel({
                       <div className="w-7 h-7 shrink-0 rounded-full bg-[#333333] flex items-center justify-center text-[8px] font-bold text-white uppercase select-none">
                         You
                       </div>
-                      <div className="bg-[#121212] border border-[#222222] rounded-[14px_14px_2px_14px] p-2.5 text-xs text-white max-w-[80%] break-words">
+                      <div className="bg-surface-raised border border-border rounded-[14px_14px_2px_14px] p-2.5 text-xs text-white max-w-[80%] break-words">
                         {msg.content}
                       </div>
                     </div>
@@ -97,19 +97,19 @@ export function AskQuestionPanel({
 
                 return (
                   <div key={msg.id} className="flex items-start gap-2.5">
-                    <div className="w-7 h-7 shrink-0 rounded-full bg-[#ff6a1a] flex items-center justify-center text-[8px] font-bold text-white uppercase select-none">
+                    <div className="w-7 h-7 shrink-0 rounded-full bg-accent flex items-center justify-center text-[8px] font-bold text-white uppercase select-none">
                       AI
                     </div>
-                    <div className="bg-[#0f0f0f] border border-[#1a1a1a] rounded-[14px_14px_2px_14px] p-2.5 text-xs text-[#CCCCCC] max-w-[80%] break-words space-y-3">
+                    <div className="bg-surface-deep border border-border-subtle rounded-[14px_14px_2px_14px] p-2.5 text-xs text-text-button max-w-[80%] break-words space-y-3">
                       <p className="leading-relaxed">{text}</p>
                       {citations.ranges.length > 0 && (
-                        <div className="mt-1 grid grid-cols-2 gap-2 border-t border-[#1a1a1a] pt-2.5">
+                        <div className="mt-1 grid grid-cols-2 gap-2 border-t border-border-subtle pt-2.5">
                           {citations.ranges.map((range, i) => (
                             <div key={`${range.segmentId}-${i}`} className="flex gap-1.5">
                               <button
                                 type="button"
                                 onClick={() => onCitationClick(range.startMs, range.endMs, range.segmentId)}
-                                className="flex-1 flex items-center justify-center gap-1 rounded px-2 py-1 text-[10px] font-semibold bg-[#0A0A0A] border border-[#222222] text-[#888888] hover:text-white hover:border-[#333333] transition"
+                                className="flex-1 flex items-center justify-center gap-1 rounded px-2 py-1 text-[10px] font-semibold bg-app-bg border border-border text-text-muted hover:text-white hover:border-[#333333] transition"
                                 title="Play source"
                               >
                                 <Play className="h-[10px] w-[10px]" />
@@ -118,7 +118,7 @@ export function AskQuestionPanel({
                               <a
                                 href={clipHref(projectId, range.startMs, range.endMs)}
                                 download
-                                className="flex-1 flex items-center justify-center gap-1 rounded px-2 py-1 text-[10px] font-semibold bg-[#0A0A0A] border border-[#222222] text-[#888888] hover:text-white hover:border-[#333333] transition"
+                                className="flex-1 flex items-center justify-center gap-1 rounded px-2 py-1 text-[10px] font-semibold bg-app-bg border border-border text-text-muted hover:text-white hover:border-[#333333] transition"
                                 title="Download clip"
                               >
                                 <Scissors className="h-[10px] w-[10px]" />
@@ -139,18 +139,18 @@ export function AskQuestionPanel({
                   <div className="w-7 h-7 shrink-0 rounded-full bg-[#333333] flex items-center justify-center text-[8px] font-bold text-white uppercase select-none">
                     You
                   </div>
-                  <div className="bg-[#121212] border border-[#222222] rounded-[14px_14px_2px_14px] p-2.5 text-xs text-white max-w-[80%] break-words">
+                  <div className="bg-surface-raised border border-border rounded-[14px_14px_2px_14px] p-2.5 text-xs text-white max-w-[80%] break-words">
                     {pendingQuestion}
                   </div>
                 </div>
                 <div className="flex items-start gap-2.5">
-                  <div className="w-7 h-7 shrink-0 rounded-full bg-[#ff6a1a] flex items-center justify-center text-[8px] font-bold text-white uppercase select-none">
+                  <div className="w-7 h-7 shrink-0 rounded-full bg-accent flex items-center justify-center text-[8px] font-bold text-white uppercase select-none">
                     AI
                   </div>
-                  <div className="bg-[#0f0f0f] border border-[#1a1a1a] rounded-[14px_14px_2px_14px] p-2.5 text-xs text-[#CCCCCC] max-w-[80%] break-words space-y-3">
+                  <div className="bg-surface-deep border border-border-subtle rounded-[14px_14px_2px_14px] p-2.5 text-xs text-text-button max-w-[80%] break-words space-y-3">
                     <div className="flex items-center gap-2">
-                      <Loader2 className="h-3 w-3 animate-spin text-[#ff6a1a]" />
-                      <span className="text-[#888888]">Thinking</span>
+                      <Loader2 className="h-3 w-3 animate-spin text-accent" />
+                      <span className="text-text-muted">Thinking</span>
                     </div>
                   </div>
                 </div>
@@ -162,19 +162,19 @@ export function AskQuestionPanel({
 
       <div className="shrink-0 pt-4">
         <form onSubmit={handleSubmit} className="relative">
-          <div className="bg-[#121212] border border-[#222222] rounded-[8px] h-11 px-2.5 flex items-center justify-between gap-2">
+          <div className="bg-surface-raised border border-border rounded-control h-11 px-2.5 flex items-center justify-between gap-2">
             <input
               type="text"
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
               placeholder="Ask a question about this transcript..."
-              className="flex-1 bg-transparent text-xs text-white placeholder-[#888888] focus:outline-none border-none py-2"
+              className="flex-1 bg-transparent text-xs text-white placeholder:text-text-muted focus:outline-none border-none py-2"
               disabled={isPending}
             />
             <button
               type="submit"
               disabled={isPending || !question.trim()}
-              className="h-7 w-7 rounded-full bg-[#ff6a1a] text-white flex items-center justify-center hover:brightness-110 active:scale-95 transition disabled:opacity-40 shrink-0"
+              className="h-7 w-7 rounded-full bg-accent text-white flex items-center justify-center hover:brightness-110 active:scale-95 transition disabled:opacity-40 shrink-0"
             >
               <ArrowUp className="h-3.5 w-3.5" />
             </button>

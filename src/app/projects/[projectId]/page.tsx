@@ -29,21 +29,21 @@ export default async function ProjectDetailPage({
   const mediaKind = detectMediaKind(project.audioUrl)
 
   return (
-    <div className="h-[calc(100vh-48px)] overflow-hidden bg-[#0A0A0A] text-[#f4f4f4] flex flex-col font-sans antialiased">
+    <div className="h-[calc(100vh-48px)] overflow-hidden bg-app-bg text-text-primary flex flex-col font-sans antialiased">
       {/* Premium V7 Navigation Bar (A8BNza style, height 48px) */}
-      <header className="h-12 border-b border-[#222222] bg-[#0A0A0A] flex items-center justify-between pl-[32px] pr-[32px] pt-[0px] pb-[0px] shrink-0 select-none">
+      <header className="h-12 border-b border-border bg-app-bg flex items-center justify-between pl-[32px] pr-[32px] pt-[0px] pb-[0px] shrink-0 select-none">
         <div className="flex items-center gap-3">
           <Link
             href="/projects"
-            className="inline-flex items-center gap-1 text-xs font-semibold text-[#a5a5a5] hover:text-[#ff6a1a] transition-colors"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-text-secondary hover:text-accent transition-colors"
           >
             <ChevronLeft className="h-4 w-4" />
             <span>Projects</span>
           </Link>
           
-          <div className="h-3 w-[1px] bg-[#222222]" />
+          <div className="h-3 w-[1px] bg-border" />
           
-          <span className="text-sm font-semibold text-[#f5f5f5] max-w-[320px] sm:max-w-[480px] truncate">
+          <span className="text-sm font-semibold text-text-primary max-w-[320px] sm:max-w-[480px] truncate">
             {project.title}
           </span>
 
@@ -71,9 +71,9 @@ export default async function ProjectDetailPage({
 
       {/* Main Content Area */}
       {hasMediaWithTranscript ? (
-        <main className="flex-1 min-h-0 flex flex-col bg-[#0A0A0A]">
+        <main className="flex-1 min-h-0 flex flex-col bg-app-bg">
           {project.hasStaleContent && (
-            <div className="border-b border-[#222222]">
+            <div className="border-b border-border">
               <StaleContentBanner projectId={project.id} hasMediaWithTranscript={hasMediaWithTranscript} />
             </div>
           )}
@@ -93,7 +93,7 @@ export default async function ProjectDetailPage({
           />
         </main>
       ) : (
-        <main className="flex-1 overflow-y-auto bg-[#0A0A0A] px-4 py-8 sm:px-6 lg:px-8">
+        <main className="flex-1 overflow-y-auto bg-app-bg px-4 py-8 sm:px-6 lg:px-8">
           <div className="mx-auto max-w-5xl space-y-6">
             {project.hasStaleContent && (
               <StaleContentBanner projectId={project.id} hasMediaWithTranscript={hasMediaWithTranscript} />
@@ -103,11 +103,11 @@ export default async function ProjectDetailPage({
               {/* Left Column: Media Player / Status */}
               <div className="space-y-4">
                 {project.audioUrl && (
-                  <section className="overflow-hidden rounded-2xl border border-[#222222] bg-[#0C0C0C] p-2">
+                  <section className="overflow-hidden rounded-card border border-border bg-surface p-2">
                     {mediaKind === 'video' ? (
                       <video controls src={`/projects/${project.id}/media`} className="w-full aspect-video rounded-xl bg-black" />
                     ) : (
-                      <div className="bg-[#121212] p-4 rounded-xl">
+                      <div className="bg-surface-raised p-4 rounded-panel">
                         <audio controls src={`/projects/${project.id}/media`} className="w-full" />
                       </div>
                     )}
@@ -115,11 +115,11 @@ export default async function ProjectDetailPage({
                 )}
                 
                 {project.transcript.length > 0 ? (
-                  <div className="rounded-2xl border border-[#222222] bg-[#0C0C0C] p-6 text-sm text-[#a5a5a5]">
+                  <div className="rounded-card border border-border bg-surface p-6 text-sm text-text-secondary">
                     Transcript exists but no media file is available for playback.
                   </div>
                 ) : (
-                  <div className="rounded-2xl border border-dashed border-[#222222] bg-[#0C0C0C] p-10 text-center text-sm text-[#707070]">
+                  <div className="rounded-card border border-dashed border-border bg-surface p-10 text-center text-sm text-text-dim">
                     No transcript yet. Start processing from the header to generate one.
                   </div>
                 )}
@@ -127,11 +127,11 @@ export default async function ProjectDetailPage({
 
               {/* Right Column: Sidebar Controls */}
               <aside className="space-y-6">
-                <div className="space-y-5 rounded-2xl border border-[#222222] bg-[#0C0C0C] p-5 shadow-[0_4px_20px_rgba(0,0,0,0.5)]">
+                <div className="space-y-5 rounded-card border border-border bg-surface p-5 shadow-panel">
                   {project.transcript.length > 0 ? (
                     <>
                       <section className="space-y-3">
-                        <h2 className="text-[10px] font-bold uppercase tracking-wider text-[#707070]">Generate</h2>
+                        <h2 className="text-[10px] font-bold uppercase tracking-wider text-text-dim">Generate</h2>
                         <div className="space-y-2">
                           <GenerateExtractedItemsButton
                             projectId={project.id}
@@ -146,7 +146,7 @@ export default async function ProjectDetailPage({
                         </div>
                       </section>
 
-                      <section className="space-y-3 border-t border-[#222222] pt-4">
+                      <section className="space-y-3 border-t border-border pt-4">
                         <h2 className="text-[10px] font-bold uppercase tracking-wider text-[#ef4444]">Danger Zone</h2>
                         <DeleteProjectButton projectId={project.id} projectTitle={project.title} />
                       </section>

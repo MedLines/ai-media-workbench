@@ -50,6 +50,50 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+@theme {
+  --color-app-bg: #0A0A0A;
+  --color-surface: #0C0C0C;
+  --color-surface-raised: #121212;
+  --color-surface-deep: #090909;
+  --color-surface-active: #111111;
+  --color-surface-hover: #151515;
+  --color-surface-danger: #1a0a0a;
+  --color-surface-danger-hover: #3a1010;
+  --color-surface-danger-active: #5a1919;
+
+  --color-accent: #ff6a1a;
+  --color-accent-muted: #1A100C;
+
+  --color-border: #222222;
+  --color-border-strong: #202020;
+  --color-border-subtle: #1a1a1a;
+  --color-border-muted: #303236;
+  --color-border-accent: #331a0d;
+  --color-border-danger: #7c2929;
+
+  --color-text-primary: #f5f5f5;
+  --color-text-secondary: #a5a5a5;
+  --color-text-muted: #888888;
+  --color-text-dim: #707070;
+  --color-text-button: #c5c5c5;
+  --color-text-danger: #f87171;
+
+  --color-status-success: #34d06c;
+  --color-status-error: #ff6b6b;
+
+  --radius-control: 8px;
+  --radius-control-sm: 6px;
+  --radius-panel: 14px;
+  --radius-card: 18px;
+  --radius-dropdown: 32px;
+  --radius-badge: 4px;
+
+  --shadow-panel: 0 4px 20px rgba(0, 0, 0, 0.5);
+  --shadow-dropdown: 0 12px 24px rgba(0, 0, 0, 0.85);
+
+  --width-sidebar: 420px;
+}
+
 :root {
   --background: #0a0a0a;
   --foreground: #ededed;

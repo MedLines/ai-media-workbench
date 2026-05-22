@@ -114,10 +114,10 @@ export function ProjectProcessingPanel({
   const statusPill = (
     <span className={`inline-flex h-5 items-center rounded-full border px-2 text-[10px] font-semibold tracking-wide transition-colors ${
       jobState.status === 'completed' 
-        ? 'border-[#1f6f42]/40 bg-[#07150d] text-[#34d06c]' 
+        ? 'border-[#1f6f42]/40 bg-[#07150d] text-status-success' 
         : jobState.status === 'error'
-          ? 'border-[#7c2929]/40 bg-[#1f0a0a] text-[#ff6b6b]'
-          : 'border-[#222222] bg-[#121212] text-[#a5a5a5]'
+          ? 'border-[#7c2929]/40 bg-[#1f0a0a] text-status-error'
+          : 'border-border bg-surface-raised text-text-secondary'
     }`}>
       {STATUS_LABELS[jobState.status]} {isActive && !isTerminal && `(${jobState.progress ?? 0}%)`}
     </span>
@@ -129,7 +129,7 @@ export function ProjectProcessingPanel({
         <button
           onClick={handleStart}
           disabled={isStarting}
-          className="inline-flex h-7 items-center justify-center gap-1.5 rounded-full border border-[#222222] bg-[#121212] px-3.5 text-xs font-medium text-[#c5c5c5] transition-colors hover:border-[#ff6a1a] hover:text-[#ff6a1a] active:scale-[0.98] disabled:opacity-50"
+          className="inline-flex h-7 items-center justify-center gap-1.5 rounded-full border border-border bg-surface-raised px-3.5 text-xs font-medium text-text-button transition-colors hover:border-accent hover:text-accent active:scale-[0.98] disabled:opacity-50"
         >
           {isStarting ? 'Starting...' : 'Start'}
         </button>
@@ -139,7 +139,7 @@ export function ProjectProcessingPanel({
         <button
           onClick={handleStart}
           disabled={isStarting}
-          className="inline-flex h-7 items-center justify-center gap-1.5 rounded-[8px] border border-[#222222] bg-[#121212] px-3.5 text-xs font-medium text-[#c5c5c5] transition-colors hover:border-[#ff6a1a] hover:text-[#ff6a1a] active:scale-[0.98] disabled:opacity-50"
+          className="inline-flex h-7 items-center justify-center gap-1.5 rounded-control border border-border bg-surface-raised px-3.5 text-xs font-medium text-text-button transition-colors hover:border-accent hover:text-accent active:scale-[0.98] disabled:opacity-50"
         >
           {isStarting ? 'Starting...' : 'Reprocess'}
         </button>
@@ -148,10 +148,10 @@ export function ProjectProcessingPanel({
   )
 
   const progressBar = isActive && !isTerminal ? (
-    <div className="w-16 rounded-full bg-[#151515] p-0.5">
-      <div className="h-1 rounded-full bg-[#101010]">
+    <div className="w-16 rounded-full bg-surface-hover p-0.5">
+      <div className="h-1 rounded-full bg-surface-deep">
         <div
-          className="h-1 rounded-full bg-[#ff6a1a] transition-[width] duration-500 ease-out"
+          className="h-1 rounded-full bg-accent transition-[width] duration-500 ease-out"
           style={{ width: `${jobState.progress}%` }}
         />
       </div>
@@ -196,20 +196,20 @@ export function ProjectProcessingPanel({
   }
 
   return (
-    <div className="space-y-3 rounded-[18px] border border-[#303236] bg-[#090909] p-4">
+    <div className="space-y-3 rounded-card border border-border-muted bg-surface-deep p-4">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-[#707070]">Mode</p>
-          <p className="mt-1 text-sm font-medium text-[#f5f5f5]">{runtimeMode}</p>
+          <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-text-dim">Mode</p>
+          <p className="mt-1 text-sm font-medium text-text-primary">{runtimeMode}</p>
         </div>
         <div className="text-right">
-          <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-[#707070]">Complete</p>
-          <p className="mt-1 text-sm font-medium tabular-nums text-[#f5f5f5]">{jobState.progress ?? 0}%</p>
+          <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-text-dim">Complete</p>
+          <p className="mt-1 text-sm font-medium tabular-nums text-text-primary">{jobState.progress ?? 0}%</p>
         </div>
       </div>
 
-      <div className="rounded-full bg-[#151515] p-1">
-        <div className="h-2 rounded-full bg-[#101010]">
+      <div className="rounded-full bg-surface-hover p-1">
+        <div className="h-2 rounded-full bg-surface-deep">
           <div
             className="h-2 rounded-full bg-[#d6d6d6] transition-[width] duration-500 ease-out"
             style={{ width: `${jobState.progress}%` }}
@@ -217,10 +217,10 @@ export function ProjectProcessingPanel({
         </div>
       </div>
 
-      <div className="rounded-[14px] border border-[#202020] bg-[#111111] px-3 py-2">
+      <div className="rounded-panel border border-border-strong bg-surface-active px-3 py-2">
         <div className="flex items-center justify-between gap-3 text-sm">
-          <span className="text-[#7f7f7f]">Status</span>
-          <span className="text-[#f5f5f5]">{STATUS_LABELS[jobState.status]}</span>
+          <span className="text-text-dim">Status</span>
+          <span className="text-text-primary">{STATUS_LABELS[jobState.status]}</span>
         </div>
       </div>
 
@@ -235,7 +235,7 @@ export function ProjectProcessingPanel({
       {showStartButton && (
         <button
           onClick={handleStart}
-          className="w-full rounded-[14px] border border-[#303236] bg-[#151515] px-4 py-2.5 text-sm font-medium text-[#d0d0d0] transition-[border-color,color] duration-150 hover:border-[#ff6a1a] hover:text-[#ff6a1a] active:scale-[0.96] disabled:opacity-50"
+          className="w-full rounded-panel border border-border-muted bg-surface-hover px-4 py-2.5 text-sm font-medium text-text-button transition-[border-color,color] duration-150 hover:border-accent hover:text-accent active:scale-[0.96] disabled:opacity-50"
         >
           Start processing
         </button>
@@ -244,14 +244,14 @@ export function ProjectProcessingPanel({
       {showReprocessButton && (
         <button
           onClick={handleStart}
-          className="w-full rounded-[14px] border border-[#303236] bg-[#151515] px-4 py-2.5 text-sm font-medium text-[#d0d0d0] transition-[border-color,color] duration-150 hover:border-[#ff6a1a] hover:text-[#ff6a1a] active:scale-[0.96] disabled:opacity-50"
+          className="w-full rounded-panel border border-border-muted bg-surface-hover px-4 py-2.5 text-sm font-medium text-text-button transition-[border-color,color] duration-150 hover:border-accent hover:text-accent active:scale-[0.96] disabled:opacity-50"
         >
           Reprocess
         </button>
       )}
 
       {isActive && !isTerminal && (
-        <p className="text-sm text-[#7f7f7f]">Processing...</p>
+        <p className="text-sm text-text-dim">Processing...</p>
       )}
     </div>
   )

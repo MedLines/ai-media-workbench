@@ -39,7 +39,7 @@ export function StaleContentBanner({
   if (dismissed) return null
 
   return (
-    <div className="relative mb-6 flex flex-col gap-3 rounded-[18px] border border-[#7c5a1e] bg-[#5b4c39] px-4 py-4 pr-10 text-sm text-amber-100 sm:flex-row sm:items-center sm:justify-between sm:px-[18px] sm:pr-12">
+    <div className="relative mb-6 flex flex-col gap-3 rounded-card border border-[#7c5a1e] bg-[#5b4c39] px-4 py-4 pr-10 text-sm text-amber-100 sm:flex-row sm:items-center sm:justify-between sm:px-[18px] sm:pr-12">
       <div>
         <p className="font-medium text-amber-400">Generated content may be outdated.</p>
         <p className="text-pretty text-[#f4cf72]">
@@ -50,7 +50,7 @@ export function StaleContentBanner({
         <a
           href="#project-transcript-panel"
           onClick={handleReviewClick}
-          className="inline-flex h-10 shrink-0 items-center justify-center rounded-full border border-[#303236] bg-[#171717] px-4 text-sm font-medium text-[#d8d8d8] transition-[border-color,color] duration-150 hover:border-[#ff6a1a] hover:text-[#ff6a1a] active:scale-[0.96]"
+          className="inline-flex h-10 shrink-0 items-center justify-center rounded-full border border-border-muted bg-card px-4 text-sm font-medium text-text-button transition-[border-color,color] duration-150 hover:border-accent hover:text-accent active:scale-[0.96]"
         >
           Review changes
         </a>

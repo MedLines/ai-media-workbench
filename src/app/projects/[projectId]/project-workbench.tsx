@@ -63,7 +63,7 @@ function highlightMatches(text: string, query: string): React.ReactNode {
       parts.push(text.slice(lastIndex, matchIndex))
     }
     parts.push(
-      <mark key={key++} className="rounded bg-[#ff6a1a] px-0.5 text-[#050505] font-medium">
+      <mark key={key++} className="rounded bg-accent px-0.5 text-primary-foreground font-medium">
         {text.slice(matchIndex, matchIndex + query.length)}
       </mark>
     )
@@ -251,10 +251,10 @@ export function ProjectWorkbench({
   }
 
   return (
-    <div className="flex flex-1 gap-2 px-6 pt-[24px] pb-6 overflow-hidden h-full min-h-0 bg-[#0A0A0A]">
+    <div className="flex flex-1 gap-2 px-6 pt-[24px] pb-6 overflow-hidden h-full min-h-0 bg-app-bg">
       {/* LEFT COLUMN: Sidebar (width 280px) */}
-      <aside className="w-[420px] shrink-0 flex flex-col overflow-hidden scrollbar-dark">
-        <section className="flex-1 flex flex-col min-h-0 bg-black border border-[#222222] rounded-xl overflow-hidden">
+      <aside className="w-sidebar shrink-0 flex flex-col overflow-hidden scrollbar-dark">
+        <section className="flex-1 flex flex-col min-h-0 bg-[#1b1a18] border border-border rounded-panel overflow-hidden">
           <div className="shrink-0">
             <MediaDeck
               mediaKind={mediaKind}
@@ -274,7 +274,7 @@ export function ProjectWorkbench({
 
           <div className="flex-1 flex flex-col min-h-0 pt-[8px] pr-[8px] pb-[8px] pl-[8px]">
             <div className="flex items-center justify-between gap-2 mb-2 px-1">
-              <h2 className="text-[11px] font-semibold uppercase tracking-[0.15em] text-[#888888]">Chapters</h2>
+              <h2 className="text-[11px] font-semibold uppercase tracking-[0.15em] text-text-muted">Chapters</h2>
               <div className="shrink-0">
                 <GenerateChaptersButton
                   projectId={projectId}
@@ -298,19 +298,19 @@ export function ProjectWorkbench({
       {/* MIDDLE COLUMN: Transcript (Flex-1) */}
       <section className="flex-1 min-w-0 flex flex-col h-full overflow-hidden gap-0" id="project-transcript-panel">
         {/* Rounded-full Pill Search Bar (KoQP4) */}
-        <div className="flex h-11 items-center justify-between rounded-[14px] border border-[#222222] bg-[#121212] px-4 shrink-0">
+        <div className="flex h-11 items-center justify-between rounded-panel border border-border bg-surface-raised px-4 shrink-0">
           <div className="flex flex-1 items-center gap-2.5">
-            <Search className="h-4 w-4 text-[#888888]" />
+            <Search className="h-4 w-4 text-text-muted" />
             <input
               id="project-transcript-search"
               type="search"
               placeholder="Search transcript, insights, or speakers..."
               value={searchQuery}
               onChange={(e) => handleSearchChange(e.target.value)}
-              className="w-full bg-transparent text-sm text-[#f5f5f5] placeholder:text-[#888888] focus:outline-none border-none py-1"
+              className="w-full bg-transparent text-sm text-text-primary placeholder:text-text-muted focus:outline-none border-none py-1"
             />
           </div>
-          <div className="flex items-center gap-2 text-xs text-[#8a8a8a]">
+          <div className="flex items-center gap-2 text-xs text-text-dim">
             <span className="tabular-nums">
               {matchedSegmentIds.length > 0 ? `${safeMatchIndex + 1}/${matchedSegmentIds.length}` : normalizedQuery ? '0/0' : ''}
             </span>
@@ -318,7 +318,7 @@ export function ProjectWorkbench({
               type="button"
               disabled={matchedSegmentIds.length === 0}
               onClick={handlePrevMatch}
-              className="text-xs font-semibold text-[#888888] hover:text-white disabled:opacity-30 px-1"
+              className="text-xs font-semibold text-text-muted hover:text-white disabled:opacity-30 px-1"
             >
               ↑
             </button>
@@ -326,18 +326,18 @@ export function ProjectWorkbench({
               type="button"
               disabled={matchedSegmentIds.length === 0}
               onClick={handleNextMatch}
-              className="text-xs font-semibold text-[#888888] hover:text-white disabled:opacity-30 px-1"
+              className="text-xs font-semibold text-text-muted hover:text-white disabled:opacity-30 px-1"
             >
               ↓
             </button>
-            <span className="w-11 min-w-[44px] max-w-[44px] rounded-[4px] bg-[#222222] px-1.5 py-0.5 text-[10px] text-[#888888] select-none font-mono text-center">
+            <span className="w-11 min-w-[44px] max-w-[44px] rounded-badge bg-border px-1.5 py-0.5 text-[10px] text-text-muted select-none font-mono text-center">
               ⌘K
             </span>
           </div>
         </div>
 
         {/* Scrollable Transcript rows list (XU4dl) */}
-        <div className="flex-1 mt-[8px] border border-[#222222] rounded-xl p-3 flex flex-col min-h-0 bg-[#0A0A0A]">
+        <div className="flex-1 mt-[8px] border border-border rounded-panel p-3 flex flex-col min-h-0 bg-[#1b1a18]">
           <div
             className="flex-1 overflow-y-auto pt-[8px] pr-[0px] space-y-1 scrollbar-dark"
             style={{
@@ -346,7 +346,7 @@ export function ProjectWorkbench({
             }}
           >
             {localSegments.length === 0 ? (
-              <div className="rounded-[14px] border border-dashed border-[#303236] bg-[#090909] px-4 py-10 text-center text-sm text-[#707070]">
+              <div className="rounded-panel border border-dashed border-border-muted bg-surface-deep px-4 py-10 text-center text-sm text-text-dim">
                 No transcript yet. Start processing to generate searchable transcript segments.
               </div>
             ) : (
@@ -394,15 +394,15 @@ export function ProjectWorkbench({
       </section>
 
       {/* RIGHT COLUMN: Sidebar Q&A / Extracts */}
-      <aside className="w-[420px] shrink-0 flex flex-col justify-center bg-[#0A0A0A] h-full">
-        <div className="flex flex-col gap-4 h-full border border-[#222222] rounded-xl overflow-hidden pt-[8px] pr-[8px] pb-[8px] pl-[8px]">
+      <aside className="w-sidebar shrink-0 flex flex-col justify-center bg-app-bg h-full">
+        <div className="flex flex-col gap-4 h-full border border-border rounded-panel overflow-hidden pt-[8px] pr-[8px] pb-[8px] pl-[8px]">
         {/* Tab switcher (fFcHn) */}
-        <div className="grid grid-cols-2 gap-1 bg-[#121212] border border-[#222222] rounded-[8px] p-1 h-11 shrink-0">
+        <div className="grid grid-cols-2 gap-1 bg-surface-raised border border-border rounded-control p-1 h-11 shrink-0">
           <button
             type="button"
             onClick={() => setPanel('qa')}
-            className={`rounded-[6px] text-xs font-semibold flex items-center justify-center transition-colors ${
-              panel === 'qa' ? 'text-white bg-[#222222]' : 'text-[#888888] hover:text-white'
+            className={`rounded-control-sm text-xs font-semibold flex items-center justify-center transition-colors ${
+              panel === 'qa' ? 'text-white bg-border' : 'text-text-muted hover:text-white'
             }`}
           >
             Q&A
@@ -410,8 +410,8 @@ export function ProjectWorkbench({
           <button
             type="button"
             onClick={() => setPanel('items')}
-            className={`rounded-[6px] text-xs font-semibold flex items-center justify-center transition-colors ${
-              panel === 'items' ? 'text-white bg-[#222222]' : 'text-[#888888] hover:text-white'
+            className={`rounded-control-sm text-xs font-semibold flex items-center justify-center transition-colors ${
+              panel === 'items' ? 'text-white bg-border' : 'text-text-muted hover:text-white'
             }`}
           >
             Extracts
@@ -485,7 +485,7 @@ function MediaDeck({
 }) {
   if (mediaKind === 'video') {
     return (
-      <div className="bg-black p-2 space-y-2 rounded-tr-[9999px]">
+        <div className="bg-transparent p-2 space-y-2 rounded-tr-[9999px]">
         <WaveVideo
           url={mediaSrc}
           waveColor="#303030"
@@ -498,8 +498,8 @@ function MediaDeck({
           hideTimeDisplay
           waveform={waveform}
           className="max-w-none space-y-2"
-          videoClassName="aspect-video w-full rounded-[8px] border border-[#202020] bg-black"
-          waveformClassName="rounded-[8px] border border-[#202020] bg-[#090909] px-3 py-2 text-[#f5f5f5]"
+          videoClassName="aspect-video w-full rounded-control border border-border-strong bg-black"
+          waveformClassName="rounded-control border border-border-strong bg-app-bg px-3 py-2 text-text-primary"
           waveClassName="min-w-0"
           waveHeader={<PlaybackDockHeader rangeLabel={rangeLabel} durationLabel={durationLabel} />}
           onWaveSurferReady={onReady}
@@ -511,7 +511,7 @@ function MediaDeck({
   }
 
   return (
-    <div className="bg-black pt-[8px] pr-[8px] pb-[8px] pl-[8px]">
+    <div className="bg-transparent pt-[8px] pr-[8px] pb-[8px] pl-[8px]">
       <WavePlayer
         src={mediaSrc}
         waveColor="#303030"
@@ -524,7 +524,7 @@ function MediaDeck({
         waveform={waveform}
         waveHeader={<PlaybackDockHeader rangeLabel={rangeLabel} durationLabel={durationLabel} />}
         className="max-w-none space-y-2"
-        waveformClassName="rounded-[8px] border border-[#202020] bg-[#090909] px-3 py-2.5 text-[#f5f5f5]"
+        waveformClassName="rounded-control border border-border-strong bg-app-bg px-3 py-2.5 text-text-primary"
         waveClassName="min-w-0"
         onWaveSurferReady={onReady}
         onWaveSurferDestroy={onDestroy}
@@ -536,8 +536,8 @@ function MediaDeck({
 
 function PlaybackDockHeader({ rangeLabel, durationLabel }: { rangeLabel: string; durationLabel: string }) {
   return (
-    <div className="mb-2 flex items-center justify-between gap-2 text-[10px] tabular-nums text-[#8a8a8a]">
-      <span className="uppercase tracking-[0.15em] text-[#707070]">{rangeLabel}</span>
+    <div className="mb-2 flex items-center justify-between gap-2 text-[10px] tabular-nums text-text-dim">
+      <span className="uppercase tracking-[0.15em] text-text-dim">{rangeLabel}</span>
       <span>{durationLabel}</span>
     </div>
   )
@@ -558,7 +558,7 @@ function ChaptersPanel({
 
   if (chapters.length === 0) {
     return (
-      <div className="rounded-[14px] border border-dashed border-[#303236] bg-[#090909] px-3 py-6 text-xs text-center text-[#707070]">
+      <div className="rounded-panel border border-dashed border-border-muted bg-surface-deep px-3 py-6 text-xs text-center text-text-dim">
         No chapters yet. Click generate above.
       </div>
     )
@@ -579,19 +579,19 @@ function ChaptersPanel({
             }}
             className={`w-full text-left rounded-md px-2.5 py-2 flex items-start gap-2 border transition-colors ${
               isActive && isExpanded
-                ? 'bg-[#1A100C] border-[#ff6a1a]/10'
+                ? 'bg-accent-muted border-accent/10'
                 : isActive
-                  ? 'bg-[#1A100C] border-transparent'
+                  ? 'bg-accent-muted border-transparent'
                   : isExpanded
-                    ? 'bg-[#121212] border-[#222222]'
-                    : 'bg-transparent border-transparent hover:bg-[#121212]'
+                    ? 'bg-surface-raised border-border'
+                    : 'bg-stone-800 border-transparent hover:bg-surface-raised'
             }`}
           >
-            <span className={`text-[11px] font-semibold tabular-nums pt-0.5 shrink-0 ${isActive ? 'text-[#ff6a1a]' : 'text-[#888888]'}`}>
+            <span className={`text-[11px] font-semibold tabular-nums pt-0.5 shrink-0 ${isActive ? 'text-accent' : 'text-text-muted'}`}>
               {formatTime(ch.startMs)}
             </span>
             <div className="min-w-0 flex-1">
-              <h4 className={`text-xs leading-snug font-semibold truncate ${isActive || isExpanded ? 'text-white' : 'text-[#AAAAAA]'}`}>
+              <h4 className={`text-xs leading-snug font-semibold truncate ${isActive || isExpanded ? 'text-white' : 'text-text-secondary'}`}>
                 {ch.title}
               </h4>
               <div
@@ -599,7 +599,7 @@ function ChaptersPanel({
                 style={{ gridTemplateRows: isExpanded ? '1fr' : '0fr' }}
               >
                 <div className="overflow-hidden">
-                  <p className="text-[10px] leading-relaxed text-[#8f8f8f] mt-1">
+                  <p className="text-[10px] leading-relaxed text-text-muted mt-1">
                     {ch.summary}
                   </p>
                 </div>
@@ -623,7 +623,7 @@ function ItemsPanel({
 }) {
   if (extractedItems.length === 0) {
     return (
-      <div className="rounded-[14px] border border-dashed border-[#303236] bg-[#090909] px-4 py-8 text-xs text-center text-[#707070]">
+      <div className="rounded-panel border border-dashed border-border-muted bg-surface-deep px-4 py-8 text-xs text-center text-text-dim">
         No extracted items yet. Click generate above.
       </div>
     )
@@ -632,28 +632,28 @@ function ItemsPanel({
   return (
     <div className="space-y-3 pb-[16px]">
       {extractedItems.map((item) => (
-        <article key={item.id} className="rounded-[8px] border border-[#202020] bg-[#090909] p-3.5">
+        <article key={item.id} className="rounded-control border border-border-strong bg-surface-deep p-3.5">
           <div className="mb-2 flex items-center justify-between gap-2">
-            <span className="rounded-full border border-[#303236] bg-[#151515] px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-[#bdbdbd]">
+            <span className="rounded-full border border-border-muted bg-surface-hover px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-text-secondary">
               {extractedItemTypeLabel[item.type]}
             </span>
-            <span className="text-xs tabular-nums text-[#ff6a1a]">
+            <span className="text-xs tabular-nums text-accent">
               {formatTime(item.citations.ranges[0]?.startMs ?? item.timestamp)}
             </span>
           </div>
           <h2 className="mb-1 text-xs font-bold text-white">{item.title}</h2>
-          <p className="text-pretty text-xs leading-relaxed text-[#a9a9a9]">{item.content}</p>
+          <p className="text-pretty text-xs leading-relaxed text-text-secondary">{item.content}</p>
           <div className="mt-2 text-[9px] font-bold uppercase tracking-wide text-zinc-600">
             {item.reviewStatus}
           </div>
           {item.citations.ranges.length > 0 && (
-            <div className="mt-2.5 grid grid-cols-2 gap-1.5 border-t border-[#1a1a1a] pt-2.5">
+            <div className="mt-2.5 grid grid-cols-2 gap-1.5 border-t border-border-subtle pt-2.5">
               {item.citations.ranges.map((range, rangeIndex) => (
                 <div key={`${range.segmentId}-${rangeIndex}`} className="flex gap-1.5">
                   <button
                     type="button"
                     onClick={() => onCitationClick(range.startMs, range.endMs, range.segmentId)}
-                    className="flex-1 flex items-center justify-center gap-1 rounded-[8px] px-2 py-1 text-[10px] font-semibold bg-[#0A0A0A] border border-[#222222] text-[#888888] hover:text-white hover:border-[#333333] transition"
+                    className="flex-1 flex items-center justify-center gap-1 rounded-control px-2 py-1 text-[10px] font-semibold bg-app-bg border border-border text-text-muted hover:text-white hover:border-[#333333] transition"
                     title="Play source"
                   >
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="h-[10px] w-[10px]"><path d="M8 5v14l11-7z"/></svg>
@@ -662,7 +662,7 @@ function ItemsPanel({
                   <a
                     href={clipHref(projectId, range.startMs, range.endMs)}
                     download
-                    className="flex-1 flex items-center justify-center gap-1 rounded-[8px] px-2 py-1 text-[10px] font-semibold bg-[#0A0A0A] border border-[#222222] text-[#888888] hover:text-white hover:border-[#333333] transition"
+                    className="flex-1 flex items-center justify-center gap-1 rounded-control px-2 py-1 text-[10px] font-semibold bg-app-bg border border-border text-text-muted hover:text-white hover:border-[#333333] transition"
                     title="Download clip"
                   >
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-[10px] w-[10px]"><circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><path d="M14.47 14.48 20 20"/><path d="M12 12l-3.88 3.88"/></svg>
