@@ -163,10 +163,10 @@ export function TranscriptSegmentRow({
           href={`/projects/${projectId}/clip?startMs=${seg.startMs}&endMs=${seg.endMs}`}
           download
           onClick={(e) => e.stopPropagation()}
-          className={`rounded-control px-2.5 py-1 flex items-center gap-1 text-[10px] font-semibold transition bg-accent border border-accent/30 text-primary-foreground hover:brightness-110`}
+          className={`rounded-[8px] px-2.5 py-1 flex items-center gap-1 text-[10px] font-semibold transition bg-stone-950 border border-[#000000] text-zinc-50 hover:brightness-110`}
           title="Download clip"
         >
-          <Scissors className="h-[11px] w-[11px]" />
+          <Scissors className="h-[11px] w-[11px] text-zinc-50" />
           Clip
         </a>
         <button
@@ -175,10 +175,10 @@ export function TranscriptSegmentRow({
             e.stopPropagation()
             handleEdit()
           }}
-          className={`rounded-control px-2.5 py-1 flex items-center gap-1 text-[10px] font-semibold transition bg-accent border border-accent/30 text-primary-foreground hover:brightness-110`}
+          className={`rounded-[8px] px-2.5 py-1 flex items-center gap-1 text-[10px] font-semibold transition bg-stone-950 border border-[#000000] text-zinc-50 hover:brightness-110`}
           aria-label="Edit segment"
         >
-          <Pencil className="h-[11px] w-[11px]" />
+          <Pencil className="h-[11px] w-[11px] text-zinc-50" />
           Edit
         </button>
       </div>

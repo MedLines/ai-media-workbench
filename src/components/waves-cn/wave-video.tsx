@@ -46,6 +46,7 @@ export type WaveVideoProps = {
   waveHeader?: ReactNode;
   hideTimeDisplay?: boolean;
   hideTransportControls?: boolean;
+  onPlay?: () => void;
   onTimeUpdate?: (currentTime: number, duration: number) => void;
   onWaveSurferReady?: (player: InstantPlaybackController) => void;
   onWaveSurferDestroy?: () => void;
@@ -71,14 +72,22 @@ export function WaveVideo({
   waveHeader,
   hideTimeDisplay = false,
   hideTransportControls = false,
+  onPlay,
   onTimeUpdate,
   onWaveSurferReady,
   onWaveSurferDestroy,
   waveform,
 }: WaveVideoProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const onPlayRef = useRef(onPlay);
+  const onTimeUpdateRef = useRef(onTimeUpdate);
 
   const [videoEl, setVideoEl] = useState<HTMLVideoElement | null>(null);
+
+  useEffect(() => {
+    onPlayRef.current = onPlay;
+    onTimeUpdateRef.current = onTimeUpdate;
+  });
 
   useEffect(() => {
     const video = videoRef.current;
@@ -115,7 +124,10 @@ export function WaveVideo({
       setDuration(video.duration || 0);
     };
 
-    const handlePlayEvent = () => setIsPlaying(true);
+    const handlePlayEvent = () => {
+      setIsPlaying(true);
+      onPlayRef.current?.();
+    };
     const handlePauseEvent = () => setIsPlaying(false);
     const handleEnded = () => setIsPlaying(false);
     const handleTimeUpdateEvent = () => {
@@ -123,7 +135,7 @@ export function WaveVideo({
       const nextDuration = video.duration || duration;
       setCurrentTime(nextTime);
       setDuration(nextDuration);
-      onTimeUpdate?.(nextTime, nextDuration);
+      onTimeUpdateRef.current?.(nextTime, nextDuration);
     };
 
     video.volume = volume;
@@ -146,7 +158,7 @@ export function WaveVideo({
       video.removeEventListener("timeupdate", handleTimeUpdateEvent);
       video.removeEventListener("seeked", handleTimeUpdateEvent);
     };
-  }, [duration, onTimeUpdate, volume]);
+  }, [duration, volume]);
 
   const togglePlay = () => {
     const video = videoRef.current;

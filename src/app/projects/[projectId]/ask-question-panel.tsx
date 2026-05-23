@@ -6,6 +6,7 @@ import type { QaMessage } from '@/lib/workbench/types'
 import { formatTime } from '@/lib/workbench/format-time'
 import { askProjectQuestionAction } from './actions'
 import { ArrowUp, Scissors, Play, Loader2 } from 'lucide-react'
+import type { ScrollFadeStyles } from './scroll-fade-dials'
 
 function clipHref(projectId: string, startMs: number, endMs: number): string {
   return `/projects/${projectId}/clip?startMs=${startMs}&endMs=${endMs}`
@@ -17,6 +18,7 @@ interface AskQuestionPanelProps {
   onCitationClick: (startMs: number, endMs: number, segmentId: string) => void
   showHeader?: boolean
   className?: string
+  scrollFadeStyles: ScrollFadeStyles
 }
 
 export function AskQuestionPanel({
@@ -25,6 +27,7 @@ export function AskQuestionPanel({
   onCitationClick,
   showHeader = true,
   className,
+  scrollFadeStyles,
 }: AskQuestionPanelProps) {
   const [question, setQuestion] = useState('')
   const [isPending, startTransition] = useTransition()
@@ -64,19 +67,23 @@ export function AskQuestionPanel({
         </div>
       )}
 
-      <div
-        className="flex-1 min-h-0 overflow-y-auto space-y-4 scrollbar-dark pt-[16px] pr-[8px] pb-[16px] pl-[8px]"
-        style={{
-          WebkitMaskImage: 'linear-gradient(to bottom, transparent 0%, black 16px, black calc(100% - 16px), transparent 100%)',
-          maskImage: 'linear-gradient(to bottom, transparent 0%, black 16px, black calc(100% - 16px), transparent 100%)',
-        }}
-      >
-        {qaMessages.length === 0 && !showOptimistic ? (
-          <div className="rounded-card border border-dashed border-border-muted bg-surface-deep px-4 py-10 text-center text-sm text-text-dim">
-            Ask a question about the transcript, chapter themes, or extracted insights to start the conversation.
-          </div>
-        ) : (
-          <div className="space-y-4">
+      <div className="relative flex-1 min-h-0" style={{ WebkitMaskImage: scrollFadeStyles.maskImage, maskImage: scrollFadeStyles.maskImage }}>
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background: scrollFadeStyles.overlayBackground,
+            mixBlendMode: scrollFadeStyles.overlayMixBlendMode,
+          }}
+        />
+        <div
+          className="h-full min-h-0 overflow-y-auto space-y-4 scrollbar-dark pt-[16px] pr-[8px] pb-[16px] pl-[8px]"
+        >
+          {qaMessages.length === 0 && !showOptimistic ? (
+            <div className="rounded-card border border-dashed border-border-muted bg-surface-deep px-4 py-10 text-center text-sm text-text-dim">
+              Ask a question about the transcript, chapter themes, or extracted insights to start the conversation.
+            </div>
+          ) : (
+            <div className="space-y-4">
             {qaMessages.map((msg) => {
                 if (msg.role === 'user') {
                   return (
@@ -100,7 +107,7 @@ export function AskQuestionPanel({
                     <div className="w-7 h-7 shrink-0 rounded-full bg-accent flex items-center justify-center text-[8px] font-bold text-white uppercase select-none">
                       AI
                     </div>
-<div className="bg-surface-deep border border-border-subtle rounded-[2px_14px_14px_14px] p-2.5 text-xs text-text-button max-w-[80%] break-words space-y-3">
+<div className="bg-neutral-900 border border-border-subtle rounded-[2px_14px_14px_14px] p-2.5 text-xs text-text-button max-w-[80%] break-words space-y-3">
                       <p className="leading-relaxed">{text}</p>
                       {citations.ranges.length > 0 && (
                         <div className="mt-1 grid grid-cols-2 gap-2 border-t border-border-subtle pt-2.5">
@@ -109,7 +116,7 @@ export function AskQuestionPanel({
                               <button
                                 type="button"
                                 onClick={() => onCitationClick(range.startMs, range.endMs, range.segmentId)}
-                                className="flex-1 flex items-center justify-center gap-1 rounded px-2 py-1 text-[10px] font-semibold bg-surface-panel border border-border text-text-muted hover:text-white hover:border-[#333333] transition"
+                                className="flex-1 flex items-center justify-center gap-1 rounded px-2 py-1 text-[10px] font-semibold bg-zinc-800 border border-border text-text-muted hover:text-white hover:border-[#333333] transition"
                                 title="Play source"
                               >
                                 <Play className="h-[10px] w-[10px]" />
@@ -118,7 +125,7 @@ export function AskQuestionPanel({
                               <a
                                 href={clipHref(projectId, range.startMs, range.endMs)}
                                 download
-                                className="flex-1 flex items-center justify-center gap-1 rounded px-2 py-1 text-[10px] font-semibold bg-surface-panel border border-border text-text-muted hover:text-white hover:border-[#333333] transition"
+                                className="flex-1 flex items-center justify-center gap-1 rounded px-2 py-1 text-[10px] font-semibold bg-zinc-800 border border-border text-text-muted hover:text-white hover:border-[#333333] transition"
                                 title="Download clip"
                               >
                                 <Scissors className="h-[10px] w-[10px]" />
@@ -147,7 +154,7 @@ export function AskQuestionPanel({
                   <div className="w-7 h-7 shrink-0 rounded-full bg-accent flex items-center justify-center text-[8px] font-bold text-white uppercase select-none">
                     AI
                   </div>
-                  <div className="bg-surface-deep border border-border-subtle rounded-[2px_14px_14px_14px] p-2.5 text-xs text-text-button max-w-[80%] break-words space-y-3">
+                  <div className="bg-neutral-900 border border-border-subtle rounded-[2px_14px_14px_14px] p-2.5 text-xs text-text-button max-w-[80%] break-words space-y-3">
                     <div className="flex items-center gap-2">
                       <Loader2 className="h-3 w-3 animate-spin text-accent" />
                       <span className="text-text-muted">Thinking</span>
@@ -156,11 +163,12 @@ export function AskQuestionPanel({
                 </div>
               </>
             )}
-</div>
+            </div>
           )}
+        </div>
       </div>
 
-      <div className="shrink-0 pt-4">
+      <div className="shrink-0 pt-1">
         <form onSubmit={handleSubmit} className="relative">
           <div className="bg-surface-panel border border-border rounded-control h-11 px-2.5 flex items-center justify-between gap-2">
             <input

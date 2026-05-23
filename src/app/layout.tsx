@@ -1,9 +1,11 @@
 import type { Metadata } from 'next'
 import { Geist, Geist_Mono } from 'next/font/google'
 import { AppHeader } from '@/components/app-header'
+import { DialRoot } from 'dialkit'
 import { InterfaceKit } from 'interface-kit/react'
 import { Agentation } from 'agentation'
 import './globals.css'
+import 'dialkit/styles.css'
 
 const geistSans = Geist({
   variable: '--font-geist-sans',
@@ -33,6 +35,9 @@ export default function RootLayout({
       <body className="min-h-full flex flex-col">
         <AppHeader />
         <main className="flex-1">{children}</main>
+        {process.env.NODE_ENV === 'development' && (
+          <DialRoot position="top-right" theme="dark" />
+        )}
         {process.env.NODE_ENV === 'development' && <InterfaceKit />}
         {process.env.NODE_ENV === 'development' && <Agentation />}
       </body>

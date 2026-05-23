@@ -21,6 +21,7 @@ import { TranscriptSegmentRow } from './transcript-segment-row'
 import WavePlayer from '@/components/waves-cn/wave-player'
 import WaveVideo from '@/components/waves-cn/wave-video'
 import { Search } from 'lucide-react'
+import { getScrollFadeStyles, useScrollFadeDials } from './scroll-fade-dials'
 
 interface PlaybackController {
   setTime: (seconds: number) => void
@@ -106,6 +107,7 @@ export function ProjectWorkbench({
   waveform,
 }: ProjectWorkbenchProps) {
   const wavesurferRef = useRef<PlaybackController | null>(null)
+  const rangePlaybackStartRef = useRef(false)
   const segmentRefs = useRef<Map<string, HTMLElement>>(new Map())
   const router = useRouter()
   const [, startTransition] = useTransition()
@@ -117,6 +119,9 @@ export function ProjectWorkbench({
   const [activeRange, setActiveRange] = useState<ActiveRange | null>(null)
   const [playbackMs, setPlaybackMs] = useState(0)
   const [localSegments, setLocalSegments] = useState(segments)
+  const scrollFadeDials = useScrollFadeDials()
+  const transcriptScrollFadeStyles = getScrollFadeStyles(scrollFadeDials.transcript)
+  const qaScrollFadeStyles = getScrollFadeStyles(scrollFadeDials.qa)
 
   const normalizedQuery = searchQuery.trim().toLowerCase()
   const durationMs = useMemo(() => {
@@ -195,14 +200,19 @@ export function ProjectWorkbench({
     const player = wavesurferRef.current
     if (!player) return
     setPlaybackMs(startMs)
+    rangePlaybackStartRef.current = true
     if (endMs <= startMs) {
       player.setTime(startMs / 1000)
-      player.play().catch(() => {})
+      player.play().catch(() => {
+        rangePlaybackStartRef.current = false
+      })
       return
     }
     setActiveRange({ startMs, endMs, segmentId })
     player.setTime(startMs / 1000)
-    player.play().catch(() => {})
+    player.play().catch(() => {
+      rangePlaybackStartRef.current = false
+    })
     if (segmentId) {
       setHighlightedSegmentId(segmentId)
       setSelectedId(null)
@@ -215,9 +225,21 @@ export function ProjectWorkbench({
     if (!player || !activeRange) return
     if (currentTime >= activeRange.endMs / 1000) {
       player.pause()
+      const finishedId = activeRange.segmentId
       setActiveRange(null)
+      setSelectedId(finishedId)
+      setHighlightedSegmentId(null)
     }
   }, [activeRange])
+
+  const handlePlaybackStart = useCallback(() => {
+    if (rangePlaybackStartRef.current) {
+      rangePlaybackStartRef.current = false
+      return
+    }
+    setSelectedId(null)
+    setHighlightedSegmentId(null)
+  }, [])
 
   function handleSegmentClick(seg: TranscriptSegment) {
     playRange(seg.startMs, seg.endMs, seg.id)
@@ -269,6 +291,7 @@ export function ProjectWorkbench({
                 wavesurferRef.current = null
               }}
               onTimeUpdate={handlePlayerTimeUpdate}
+              onPlay={handlePlaybackStart}
             />
           </div>
 
@@ -330,65 +353,70 @@ export function ProjectWorkbench({
             >
               ↓
             </button>
-            <span className="w-11 min-w-[44px] max-w-[44px] rounded-badge bg-border px-1.5 py-0.5 text-[10px] text-text-muted select-none font-mono text-center">
+            <span className="w-11 min-w-[44px] max-w-[44px] rounded-badge bg-zinc-800 px-1.5 py-0.5 text-[10px] text-text-muted select-none font-mono text-center">
               ⌘K
             </span>
           </div>
         </div>
 
         {/* Scrollable Transcript rows list (XU4dl) */}
-        <div className="flex-1 mt-[8px] border border-border rounded-panel p-3 flex flex-col min-h-0 bg-surface-panel">
-          <div
-            className="flex-1 overflow-y-auto pt-[8px] pr-[0px] space-y-1 scrollbar-dark"
-            style={{
-              WebkitMaskImage: 'linear-gradient(to bottom, transparent 0%, black 16px, black calc(100% - 16px), transparent 100%)',
-              maskImage: 'linear-gradient(to bottom, transparent 0%, black 16px, black calc(100% - 16px), transparent 100%)',
-            }}
-          >
-            {localSegments.length === 0 ? (
-              <div className="rounded-panel border border-dashed border-border-muted bg-surface-deep px-4 py-10 text-center text-sm text-text-dim">
-                No transcript yet. Start processing to generate searchable transcript segments.
-              </div>
-            ) : (
-              <ol className="space-y-1 text-sm pb-10">
-                {localSegments.map((seg) => {
-                  const isMatch = matchSet ? matchSet.has(seg.id) : true
-                  const isActiveMatch = activeSegmentId === seg.id
-                  const isSelected = selectedId === seg.id
-                  const isHighlighted = highlightedSegmentId === seg.id
-                  const isPlaying = activeRange?.segmentId === seg.id || currentPlaybackSegment?.id === seg.id
-                  return (
-                    <TranscriptSegmentRow
-                      key={seg.id}
-                      seg={seg}
-                      projectId={projectId}
-                      isMatch={isMatch}
-                      isActiveMatch={isActiveMatch}
-                      isSelected={isSelected}
-                      isHighlighted={isHighlighted}
-                      isPlaying={isPlaying}
-                      highlightedText={matchSet ? highlightMatches(seg.text, normalizedQuery) : seg.text}
-                      highlightedSpeaker={matchSet && seg.speaker ? highlightMatches(seg.speaker, normalizedQuery) : null}
-                      onSegmentClick={handleSegmentClick}
-                      onSegmentEdited={(segmentId, newText, newSpeaker) => {
-                        setLocalSegments((prev) =>
-                          prev.map((s) =>
-                            s.id === segmentId ? { ...s, text: newText, speaker: newSpeaker } : s,
-                          ),
-                        )
-                        startTransition(() => {
-                          router.refresh()
-                        })
-                      }}
-                      refCallback={(el) => {
-                        if (el) segmentRefs.current.set(seg.id, el)
-                        else segmentRefs.current.delete(seg.id)
-                      }}
-                    />
-                  )
-                })}
-              </ol>
-            )}
+        <div className="flex-1 mt-[8px] border border-border rounded-panel flex flex-col min-h-0 bg-surface-panel overflow-hidden">
+          <div className="relative flex-1 min-h-0" style={{ WebkitMaskImage: transcriptScrollFadeStyles.maskImage, maskImage: transcriptScrollFadeStyles.maskImage }}>
+            <div
+              className="pointer-events-none absolute inset-0"
+              style={{
+                background: transcriptScrollFadeStyles.overlayBackground,
+                mixBlendMode: transcriptScrollFadeStyles.overlayMixBlendMode,
+              }}
+            />
+            <div
+              className="h-full min-h-0 overflow-y-auto p-3 pr-[4px] space-y-1 scrollbar-dark"
+            >
+              {localSegments.length === 0 ? (
+                <div className="rounded-panel border border-dashed border-border-muted bg-surface-deep px-4 py-10 text-center text-sm text-text-dim">
+                  No transcript yet. Start processing to generate searchable transcript segments.
+                </div>
+              ) : (
+                <ol className="space-y-1 text-sm pb-[8px] pt-[8px]">
+                  {localSegments.map((seg) => {
+                    const isMatch = matchSet ? matchSet.has(seg.id) : true
+                    const isActiveMatch = activeSegmentId === seg.id
+                    const isSelected = selectedId === seg.id
+                    const isHighlighted = highlightedSegmentId === seg.id
+                    const isPlaying = activeRange?.segmentId === seg.id || (!selectedId && currentPlaybackSegment?.id === seg.id)
+                    return (
+                      <TranscriptSegmentRow
+                        key={seg.id}
+                        seg={seg}
+                        projectId={projectId}
+                        isMatch={isMatch}
+                        isActiveMatch={isActiveMatch}
+                        isSelected={isSelected}
+                        isHighlighted={isHighlighted}
+                        isPlaying={isPlaying}
+                        highlightedText={matchSet ? highlightMatches(seg.text, normalizedQuery) : seg.text}
+                        highlightedSpeaker={matchSet && seg.speaker ? highlightMatches(seg.speaker, normalizedQuery) : null}
+                        onSegmentClick={handleSegmentClick}
+                        onSegmentEdited={(segmentId, newText, newSpeaker) => {
+                          setLocalSegments((prev) =>
+                            prev.map((s) =>
+                              s.id === segmentId ? { ...s, text: newText, speaker: newSpeaker } : s,
+                            ),
+                          )
+                          startTransition(() => {
+                            router.refresh()
+                          })
+                        }}
+                        refCallback={(el) => {
+                          if (el) segmentRefs.current.set(seg.id, el)
+                          else segmentRefs.current.delete(seg.id)
+                        }}
+                      />
+                    )
+                  })}
+                </ol>
+              )}
+            </div>
           </div>
         </div>
       </section>
@@ -402,7 +430,7 @@ export function ProjectWorkbench({
             type="button"
             onClick={() => setPanel('qa')}
             className={`rounded-control-sm text-xs font-semibold flex items-center justify-center transition-colors ${
-              panel === 'qa' ? 'text-white bg-surface-row' : 'text-text-muted hover:text-white'
+              panel === 'qa' ? 'text-white bg-zinc-800' : 'text-text-muted hover:text-white'
             }`}
           >
             Q&A
@@ -431,6 +459,7 @@ export function ProjectWorkbench({
                 onCitationClick={handleCitationClick}
                 showHeader={false}
                 className="flex-1 min-h-0"
+                scrollFadeStyles={qaScrollFadeStyles}
               />
             </div>
           ) : (
@@ -473,6 +502,7 @@ function MediaDeck({
   onReady,
   onDestroy,
   onTimeUpdate,
+  onPlay,
 }: {
   mediaKind: MediaKind
   mediaSrc: string
@@ -482,30 +512,32 @@ function MediaDeck({
   onReady: (wavesurfer: PlaybackController) => void
   onDestroy: () => void
   onTimeUpdate: (currentTime: number, duration: number) => void
+  onPlay?: () => void
 }) {
   if (mediaKind === 'video') {
     return (
         <div className="bg-transparent p-2 space-y-2 rounded-tr-[9999px]">
-        <WaveVideo
-          url={mediaSrc}
-          waveColor="#303030"
-          progressColor="#ff6a1a"
-          waveHeight={40}
-          barWidth={2}
-          barGap={1}
-          barRadius={10}
-          showVideo={true}
-          hideTimeDisplay
-          waveform={waveform}
-          className="max-w-none space-y-2"
-          videoClassName="aspect-video w-full rounded-control border border-border-strong bg-black"
-          waveformClassName="rounded-control border border-border-strong bg-app-bg px-3 py-2 text-text-primary"
-          waveClassName="min-w-0"
-          waveHeader={<PlaybackDockHeader rangeLabel={rangeLabel} durationLabel={durationLabel} />}
-          onWaveSurferReady={onReady}
-          onWaveSurferDestroy={onDestroy}
-          onTimeUpdate={onTimeUpdate}
-        />
+<WaveVideo
+           url={mediaSrc}
+           waveColor="#303030"
+           progressColor="#ff6a1a"
+           waveHeight={40}
+           barWidth={2}
+           barGap={1}
+           barRadius={10}
+           showVideo={true}
+           hideTimeDisplay
+           waveform={waveform}
+           className="max-w-none space-y-2"
+           videoClassName="aspect-video w-full rounded-control border border-border-strong bg-black"
+           waveformClassName="rounded-control border border-border-strong bg-app-bg px-3 py-2 text-text-primary"
+           waveClassName="min-w-0"
+           waveHeader={<PlaybackDockHeader rangeLabel={rangeLabel} durationLabel={durationLabel} />}
+           onWaveSurferReady={onReady}
+           onWaveSurferDestroy={onDestroy}
+           onTimeUpdate={onTimeUpdate}
+           onPlay={onPlay}
+         />
       </div>
     )
   }
@@ -529,6 +561,7 @@ function MediaDeck({
         onWaveSurferReady={onReady}
         onWaveSurferDestroy={onDestroy}
         onTimeUpdate={onTimeUpdate}
+        onPlay={onPlay}
       />
     </div>
   )

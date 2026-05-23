@@ -3,6 +3,7 @@
 @import "shadcn/tailwind.css";
 @source "../../node_modules/interface-kit/dist/*.{js,mjs}";
 @source "../../node_modules/agentation/dist/*.{js,mjs}";
+@source "../../node_modules/dialkit/dist/*.{js,mjs}";
 
 @custom-variant dark (&:is(.dark *));
 
