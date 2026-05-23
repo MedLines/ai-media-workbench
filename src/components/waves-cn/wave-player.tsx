@@ -5,7 +5,9 @@ import { Slider } from "@/components/ui/slider";
 import { cn } from "@/lib/utils";
 import WavesurferPlayer from "@/lib/wave-cn";
 import type { WaveformData } from "@/lib/workbench/types";
+import type { PlayerDials } from "./player-dials";
 import {
+  Maximize2,
   Pause,
   Play,
   RotateCcw,
@@ -38,6 +40,7 @@ export interface WavePlayerProps {
   waveformClassName?: string;
   waveClassName?: string;
   waveform?: WaveformData;
+  playerDials?: PlayerDials;
 }
 
 function formatTime(t: number): string {
@@ -70,7 +73,9 @@ export function WavePlayer({
   waveformClassName,
   waveClassName,
   waveform,
+  playerDials,
 }: WavePlayerProps) {
+  const rootRef = React.useRef<HTMLDivElement | null>(null);
   const audioRef = React.useRef<HTMLAudioElement | null>(null);
   const [audioEl, setAudioEl] = React.useState<HTMLAudioElement | null>(null);
   const onReadyRef = React.useRef(onWaveSurferReady);
@@ -209,8 +214,24 @@ export function WavePlayer({
     audio.volume = next ? 0 : volume;
   }, [isMuted, volume]);
 
+  const enterFullscreen = React.useCallback(() => {
+    rootRef.current?.requestFullscreen().catch(() => {});
+  }, []);
+
+  const waveformDials = playerDials?.waveform;
+  const spacingDials = playerDials?.spacing;
+  const controlDials = playerDials?.controls;
+  const buttonSize = controlDials?.buttonSize ?? 28;
+  const playButtonSize = controlDials?.playButtonSize ?? buttonSize;
+  const iconSize = controlDials?.iconSize ?? 13;
+  const playIconSize = controlDials?.playIconSize ?? iconSize;
+
   return (
-    <div className={cn("w-full max-w-2xl space-y-3", className)}>
+    <div
+      ref={rootRef}
+      className={cn("w-full max-w-2xl", className)}
+      style={{ display: "flex", flexDirection: "column", gap: spacingDials?.deckGap }}
+    >
       <audio
         ref={audioRef}
         preload="metadata"
@@ -225,22 +246,33 @@ export function WavePlayer({
 
       <div
         className={cn(
-          "w-full space-y-3 overflow-hidden px-0",
+          "w-full overflow-hidden",
           waveformClassName,
         )}
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          gap: spacingDials?.panelGap,
+          paddingLeft: spacingDials?.panelPaddingX,
+          paddingRight: spacingDials?.panelPaddingX,
+          paddingTop: spacingDials?.panelPaddingY,
+          paddingBottom: spacingDials?.panelPaddingY,
+        }}
       >
         {waveHeader}
 
         <WavesurferPlayer
           url={src}
           media={audioEl ?? undefined}
-          height={waveHeight ?? 16}
-          barWidth={barWidth ?? 2}
-          barGap={barGap ?? 1}
-          barRadius={barRadius ?? 10}
-          waveColor={waveColor ?? "#303030ff"}
-          progressColor={progressColor ?? "#ff6a1a"}
-          minPxPerSec={minPxPerSec ?? 1}
+          height={waveHeight ?? waveformDials?.height ?? 16}
+          barWidth={barWidth ?? waveformDials?.barWidth ?? 2}
+          barGap={barGap ?? waveformDials?.barGap ?? 1}
+          barHeight={waveformDials?.barHeight ?? 1}
+          barRadius={barRadius ?? waveformDials?.barRadius ?? 10}
+          waveColor={waveColor ?? waveformDials?.waveColor ?? "#303030ff"}
+          progressColor={progressColor ?? waveformDials?.progressColor ?? "#ff6a1a"}
+          minPxPerSec={minPxPerSec ?? waveformDials?.minPxPerSec ?? 1}
+          normalize={waveformDials?.normalize ?? false}
           hideScrollbar={true}
           dragToSeek={true}
           peaks={waveform?.peaks}
@@ -256,38 +288,43 @@ export function WavePlayer({
         )}
 
         {!hideTransportControls && (
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-1.5">
+          <div className="flex items-center" style={{ gap: spacingDials?.controlsGap }}>
+            <div className="flex items-center" style={{ gap: spacingDials?.leftButtonsGap }}>
               <Button
                 size="icon"
                 variant="secondary"
-                className="h-7 w-7"
+                style={{ height: playButtonSize, width: playButtonSize }}
                 onClick={togglePlay}
                 aria-label={isPlaying ? "Pause" : "Play"}
               >
-                {isPlaying ? <Pause size={13} /> : <Play size={13} />}
+                {isPlaying ? <Pause size={playIconSize} /> : <Play size={playIconSize} />}
               </Button>
               <Button
                 size="icon"
                 variant="ghost"
-                className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                className="text-muted-foreground hover:text-foreground"
+                style={{ height: buttonSize, width: buttonSize }}
                 onClick={restart}
                 aria-label="Restart"
               >
-                <RotateCcw size={13} />
+                <RotateCcw size={iconSize} />
               </Button>
             </div>
 
-            <div className="ml-auto flex items-center gap-2">
-              <div className="flex w-24 items-center gap-2">
+            <div className="ml-auto flex items-center" style={{ gap: spacingDials?.rightControlsGap }}>
+              <div
+                className="flex items-center"
+                style={{ gap: spacingDials?.volumeGap, width: controlDials?.volumeWidth ?? 96 }}
+              >
                 <Button
                   size="icon"
                   variant="ghost"
-                  className="h-7 w-7 shrink-0 text-muted-foreground hover:text-foreground"
+                  className="shrink-0 text-muted-foreground hover:text-foreground"
+                  style={{ height: buttonSize, width: buttonSize }}
                   onClick={toggleMute}
                   aria-label={isMuted ? "Unmute" : "Mute"}
                 >
-                  {isMuted ? <VolumeX size={13} /> : <Volume2 size={13} />}
+                  {isMuted ? <VolumeX size={iconSize} /> : <Volume2 size={iconSize} />}
                 </Button>
                 <Slider
                   className="w-full"
@@ -299,6 +336,16 @@ export function WavePlayer({
                   aria-label="Volume"
                 />
               </div>
+              <Button
+                size="icon"
+                variant="ghost"
+                className="shrink-0 text-muted-foreground hover:text-foreground"
+                style={{ height: buttonSize, width: buttonSize }}
+                onClick={enterFullscreen}
+                aria-label="Enter fullscreen"
+              >
+                <Maximize2 size={iconSize} />
+              </Button>
             </div>
           </div>
         )}

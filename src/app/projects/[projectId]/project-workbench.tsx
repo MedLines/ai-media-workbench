@@ -20,6 +20,7 @@ import { GenerateExtractedItemsButton } from './generate-extracted-items-button'
 import { TranscriptSegmentRow } from './transcript-segment-row'
 import WavePlayer from '@/components/waves-cn/wave-player'
 import WaveVideo from '@/components/waves-cn/wave-video'
+import { usePlayerDials, type PlayerDials } from '@/components/waves-cn/player-dials'
 import { Search } from 'lucide-react'
 import { useButtonDials } from './button-dials'
 import { getFadeShadowStyles, useFadeShadowDials } from './fade-shadow-dials'
@@ -121,6 +122,7 @@ export function ProjectWorkbench({
   const [playbackMs, setPlaybackMs] = useState(0)
   const [localSegments, setLocalSegments] = useState(segments)
   const buttonDials = useButtonDials()
+  const playerDials = usePlayerDials()
   const fadeShadowDials = useFadeShadowDials()
   const transcriptFadeShadowStyles = getFadeShadowStyles(fadeShadowDials.transcript)
   const qaFadeShadowStyles = getFadeShadowStyles(fadeShadowDials.qa)
@@ -288,6 +290,7 @@ export function ProjectWorkbench({
               durationLabel={formatDuration(durationMs)}
               rangeLabel={formatTime(playbackMs)}
               waveform={waveform}
+              playerDials={playerDials}
               onReady={(wavesurfer) => {
                 wavesurferRef.current = wavesurfer
               }}
@@ -516,6 +519,7 @@ function MediaDeck({
   rangeLabel,
   durationLabel,
   waveform,
+  playerDials,
   onReady,
   onDestroy,
   onTimeUpdate,
@@ -526,6 +530,7 @@ function MediaDeck({
   rangeLabel: string
   durationLabel: string
   waveform?: WaveformData
+  playerDials: PlayerDials
   onReady: (wavesurfer: PlaybackController) => void
   onDestroy: () => void
   onTimeUpdate: (currentTime: number, duration: number) => void
@@ -533,21 +538,19 @@ function MediaDeck({
 }) {
   if (mediaKind === 'video') {
     return (
-        <div className="bg-transparent p-2 space-y-2 rounded-tr-[9999px]">
+        <div
+          className="bg-transparent rounded-tr-[9999px]"
+          style={{ padding: playerDials.spacing.deckPadding }}
+        >
 <WaveVideo
            url={mediaSrc}
-           waveColor="#303030"
-           progressColor="#ff6a1a"
-           waveHeight={40}
-           barWidth={2}
-           barGap={1}
-           barRadius={10}
            showVideo={true}
            hideTimeDisplay
            waveform={waveform}
-           className="max-w-none space-y-2"
+           playerDials={playerDials}
+           className="max-w-none"
            videoClassName="aspect-video w-full rounded-control border border-border-strong bg-black"
-           waveformClassName="rounded-control border border-border-strong bg-app-bg px-3 py-2 text-text-primary"
+           waveformClassName="rounded-control border border-border-strong bg-app-bg text-text-primary"
            waveClassName="min-w-0"
            waveHeader={<PlaybackDockHeader rangeLabel={rangeLabel} durationLabel={durationLabel} />}
            onWaveSurferReady={onReady}
@@ -560,20 +563,15 @@ function MediaDeck({
   }
 
   return (
-    <div className="bg-transparent pt-[8px] pr-[8px] pb-[8px] pl-[8px]">
+    <div className="bg-transparent" style={{ padding: playerDials.spacing.deckPadding }}>
       <WavePlayer
         src={mediaSrc}
-        waveColor="#303030"
-        progressColor="#ff6a1a"
-        waveHeight={48}
-        barWidth={2}
-        barGap={1}
-        barRadius={10}
         hideTimeDisplay
         waveform={waveform}
+        playerDials={playerDials}
         waveHeader={<PlaybackDockHeader rangeLabel={rangeLabel} durationLabel={durationLabel} />}
-        className="max-w-none space-y-2"
-        waveformClassName="rounded-control border border-border-strong bg-app-bg px-3 py-2.5 text-text-primary"
+        className="max-w-none"
+        waveformClassName="rounded-control border border-border-strong bg-app-bg text-text-primary"
         waveClassName="min-w-0"
         onWaveSurferReady={onReady}
         onWaveSurferDestroy={onDestroy}
@@ -629,11 +627,11 @@ function ChaptersPanel({
             }}
             className={`w-full text-left rounded-md px-2.5 py-2 flex items-start gap-2 border transition-colors ${
               isActive && isExpanded
-                ? 'bg-surface-selected border-accent/10'
+                ? 'bg-surface-selected border-neutral-700 border-[0.61px] pt-[8px]'
                 : isActive
-                  ? 'bg-surface-selected border-transparent'
+                  ? 'bg-surface-selected border-neutral-700 border-[0.61px]'
                   : isExpanded
-                    ? 'bg-surface-raised border-border'
+                    ? 'bg-surface-raised border-neutral-700 border-[0.61px] pt-[8px]'
                     : 'bg-surface-chapter border-transparent hover:bg-surface-raised'
             }`}
           >

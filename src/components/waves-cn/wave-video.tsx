@@ -5,6 +5,7 @@ import { Slider } from "@/components/ui/slider";
 import { cn } from "@/lib/utils";
 import WavesurferPlayer from "@/lib/wave-cn";
 import type { WaveformData } from "@/lib/workbench/types";
+import type { PlayerDials } from "./player-dials";
 import { Maximize2, Pause, Play, RotateCcw, Volume2, VolumeX } from "lucide-react";
 import {
   useEffect,
@@ -51,6 +52,7 @@ export type WaveVideoProps = {
   onWaveSurferReady?: (player: InstantPlaybackController) => void;
   onWaveSurferDestroy?: () => void;
   waveform?: WaveformData;
+  playerDials?: PlayerDials;
 };
 
 export function WaveVideo({
@@ -77,6 +79,7 @@ export function WaveVideo({
   onWaveSurferReady,
   onWaveSurferDestroy,
   waveform,
+  playerDials,
 }: WaveVideoProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const onPlayRef = useRef(onPlay);
@@ -196,8 +199,19 @@ export function WaveVideo({
     videoRef.current?.requestFullscreen().catch(() => {});
   };
 
+  const waveformDials = playerDials?.waveform;
+  const spacingDials = playerDials?.spacing;
+  const controlDials = playerDials?.controls;
+  const buttonSize = controlDials?.buttonSize ?? 28;
+  const playButtonSize = controlDials?.playButtonSize ?? buttonSize;
+  const iconSize = controlDials?.iconSize ?? 13;
+  const playIconSize = controlDials?.playIconSize ?? iconSize;
+
   return (
-    <div className={cn("w-full space-y-3", className)} style={style}>
+    <div
+      className={cn("w-full", className)}
+      style={{ ...style, display: "flex", flexDirection: "column", gap: spacingDials?.deckGap }}
+    >
       <video
         ref={videoRef}
         src={url}
@@ -224,21 +238,33 @@ export function WaveVideo({
 
       <div
         className={cn(
-          "w-full space-y-3 overflow-hidden px-0",
+          "w-full overflow-hidden",
           waveformClassName,
         )}
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          gap: spacingDials?.panelGap,
+          paddingLeft: spacingDials?.panelPaddingX,
+          paddingRight: spacingDials?.panelPaddingX,
+          paddingTop: spacingDials?.panelPaddingY,
+          paddingBottom: spacingDials?.panelPaddingY,
+        }}
       >
         {waveHeader}
 
         <WavesurferPlayer
           url={showVideo ? undefined : url}
           media={videoEl ?? undefined}
-          height={waveHeight ?? 56}
-          barWidth={barWidth ?? 2}
-          barGap={barGap ?? 1}
-          barRadius={barRadius ?? 10}
-          waveColor={waveColor ?? "#303030ff"}
-          progressColor={progressColor ?? "#ff6a1a"}
+          height={waveHeight ?? waveformDials?.height ?? 56}
+          barWidth={barWidth ?? waveformDials?.barWidth ?? 2}
+          barGap={barGap ?? waveformDials?.barGap ?? 1}
+          barHeight={waveformDials?.barHeight ?? 1}
+          barRadius={barRadius ?? waveformDials?.barRadius ?? 10}
+          waveColor={waveColor ?? waveformDials?.waveColor ?? "#303030ff"}
+          progressColor={progressColor ?? waveformDials?.progressColor ?? "#ff6a1a"}
+          minPxPerSec={waveformDials?.minPxPerSec ?? 1}
+          normalize={waveformDials?.normalize ?? false}
           hideScrollbar={true}
           dragToSeek={true}
           peaks={waveform?.peaks}
@@ -254,38 +280,43 @@ export function WaveVideo({
         )}
 
         {!hideTransportControls && (
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-1.5">
+          <div className="flex items-center" style={{ gap: spacingDials?.controlsGap }}>
+            <div className="flex items-center" style={{ gap: spacingDials?.leftButtonsGap }}>
               <Button
                 size="icon"
                 variant="secondary"
-                className="h-7 w-7"
+                style={{ height: playButtonSize, width: playButtonSize }}
                 onClick={togglePlay}
                 aria-label={isPlaying ? "Pause" : "Play"}
               >
-                {isPlaying ? <Pause size={13} /> : <Play size={13} />}
+                {isPlaying ? <Pause size={playIconSize} /> : <Play size={playIconSize} />}
               </Button>
               <Button
                 size="icon"
                 variant="ghost"
-                className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                className="text-muted-foreground hover:text-foreground"
+                style={{ height: buttonSize, width: buttonSize }}
                 onClick={restart}
                 aria-label="Restart"
               >
-                <RotateCcw size={13} />
+                <RotateCcw size={iconSize} />
               </Button>
             </div>
 
-            <div className="ml-auto flex items-center gap-2">
-              <div className="flex w-36 items-center gap-2">
+            <div className="ml-auto flex items-center" style={{ gap: spacingDials?.rightControlsGap }}>
+              <div
+                className="flex items-center"
+                style={{ gap: spacingDials?.volumeGap, width: controlDials?.volumeWidth ?? 144 }}
+              >
                 <Button
                   size="icon"
                   variant="ghost"
-                  className="h-7 w-7 shrink-0 text-muted-foreground hover:text-foreground"
+                  className="shrink-0 text-muted-foreground hover:text-foreground"
+                  style={{ height: buttonSize, width: buttonSize }}
                   onClick={toggleMute}
                   aria-label={isMuted ? "Unmute" : "Mute"}
                 >
-                  {isMuted ? <VolumeX size={13} /> : <Volume2 size={13} />}
+                  {isMuted ? <VolumeX size={iconSize} /> : <Volume2 size={iconSize} />}
                 </Button>
                 <Slider
                   value={[isMuted ? 0 : volume]}
@@ -300,11 +331,12 @@ export function WaveVideo({
                 <Button
                   size="icon"
                   variant="ghost"
-                  className="h-7 w-7 shrink-0 text-muted-foreground hover:text-foreground"
+                  className="shrink-0 text-muted-foreground hover:text-foreground"
+                  style={{ height: buttonSize, width: buttonSize }}
                   onClick={enterFullscreen}
                   aria-label="Enter fullscreen"
                 >
-                  <Maximize2 size={13} />
+                  <Maximize2 size={iconSize} />
                 </Button>
               )}
             </div>

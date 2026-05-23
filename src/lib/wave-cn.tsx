@@ -127,6 +127,7 @@ const WavesurferPlayer = memo(
       (options.barWidth as number | undefined) ?? WAVESURFER_DEFAULTS.barWidth;
     const barGap =
       (options.barGap as number | undefined) ?? WAVESURFER_DEFAULTS.barGap;
+    const barHeight = options.barHeight as number | undefined;
     const barRadius =
       (options.barRadius as number | undefined) ??
       WAVESURFER_DEFAULTS.barRadius;
@@ -140,6 +141,7 @@ const WavesurferPlayer = memo(
     const media = options.media as HTMLMediaElement | undefined;
     const peaks = options.peaks as WaveSurferOptions["peaks"] | undefined;
     const duration = options.duration as number | undefined;
+    const normalize = options.normalize as boolean | undefined;
 
     useEffect(() => {
       if (!containerRef.current) return;
@@ -152,8 +154,10 @@ const WavesurferPlayer = memo(
         height,
         barWidth,
         barGap,
+        barHeight,
         barRadius,
         minPxPerSec,
+        normalize,
         cursorWidth,
         dragToSeek,
         media,
@@ -193,8 +197,10 @@ const WavesurferPlayer = memo(
       height,
       barWidth,
       barGap,
+      barHeight,
       barRadius,
       minPxPerSec,
+      normalize,
       cursorWidth,
       dragToSeek,
     ]);
@@ -308,9 +314,11 @@ const WavesurferPlayer = memo(
         "duration",
         "height",
         "barWidth",
+      "barHeight",
       "barGap",
       "barRadius",
       "minPxPerSec",
+      "normalize",
       "cursorWidth",
       "dragToSeek",
       "waveColor",
