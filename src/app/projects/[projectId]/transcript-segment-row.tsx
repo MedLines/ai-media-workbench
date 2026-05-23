@@ -115,7 +115,7 @@ export function TranscriptSegmentRow({
               type="button"
               onClick={handleSave}
               disabled={pending}
-              className="cursor-pointer rounded-md bg-accent px-3 py-1 text-xs font-semibold text-white hover:brightness-110 disabled:opacity-50"
+              className="cursor-pointer rounded-md bg-accent px-3 py-1 text-xs font-semibold text-white hover:border-zinc-600 hover:bg-surface-panel disabled:opacity-50"
             >
               {pending ? 'Saving…' : 'Save'}
             </button>
@@ -163,7 +163,7 @@ export function TranscriptSegmentRow({
           href={`/projects/${projectId}/clip?startMs=${seg.startMs}&endMs=${seg.endMs}`}
           download
           onClick={(e) => e.stopPropagation()}
-          className={`rounded-[8px] px-2.5 py-1 flex items-center gap-1 text-[10px] font-semibold transition bg-stone-950 border border-[#000000] text-zinc-50 hover:brightness-110`}
+          className={`rounded-[8px] px-2.5 py-1 flex items-center gap-1 text-[10px] font-semibold transition bg-stone-950 border border-neutral-900 text-zinc-50 hover:border-zinc-600 hover:bg-surface-panel`}
           title="Download clip"
         >
           <Scissors className="h-[11px] w-[11px] text-zinc-50" />
@@ -175,7 +175,7 @@ export function TranscriptSegmentRow({
             e.stopPropagation()
             handleEdit()
           }}
-          className={`rounded-[8px] px-2.5 py-1 flex items-center gap-1 text-[10px] font-semibold transition bg-stone-950 border border-[#000000] text-zinc-50 hover:brightness-110`}
+          className={`rounded-[8px] px-2.5 py-1 flex items-center gap-1 text-[10px] font-semibold transition bg-stone-950 border border-neutral-900 text-zinc-50 hover:border-zinc-600 hover:bg-surface-panel`}
           aria-label="Edit segment"
         >
           <Pencil className="h-[11px] w-[11px] text-zinc-50" />

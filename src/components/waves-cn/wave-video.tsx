@@ -259,20 +259,20 @@ export function WaveVideo({
               <Button
                 size="icon"
                 variant="secondary"
-                className="h-9 w-9"
+                className="h-7 w-7"
                 onClick={togglePlay}
                 aria-label={isPlaying ? "Pause" : "Play"}
               >
-                {isPlaying ? <Pause size={17} /> : <Play size={17} />}
+                {isPlaying ? <Pause size={13} /> : <Play size={13} />}
               </Button>
               <Button
                 size="icon"
                 variant="ghost"
-                className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                className="h-7 w-7 text-muted-foreground hover:text-foreground"
                 onClick={restart}
                 aria-label="Restart"
               >
-                <RotateCcw size={15} />
+                <RotateCcw size={13} />
               </Button>
             </div>
 
@@ -285,7 +285,7 @@ export function WaveVideo({
                   onClick={toggleMute}
                   aria-label={isMuted ? "Unmute" : "Mute"}
                 >
-                  {isMuted ? <VolumeX size={15} /> : <Volume2 size={15} />}
+                  {isMuted ? <VolumeX size={13} /> : <Volume2 size={13} />}
                 </Button>
                 <Slider
                   value={[isMuted ? 0 : volume]}
@@ -300,11 +300,11 @@ export function WaveVideo({
                 <Button
                   size="icon"
                   variant="ghost"
-                  className="h-9 w-9 shrink-0 text-muted-foreground hover:text-foreground"
+                  className="h-7 w-7 shrink-0 text-muted-foreground hover:text-foreground"
                   onClick={enterFullscreen}
                   aria-label="Enter fullscreen"
                 >
-                  <Maximize2 className="size-4" />
+                  <Maximize2 size={13} />
                 </Button>
               )}
             </div>
