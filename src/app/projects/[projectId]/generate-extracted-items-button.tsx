@@ -2,7 +2,9 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
+import { Layers } from 'lucide-react'
 import { generateExtractedItemsAction } from './actions'
+import type { ButtonDials } from './button-dials'
 
 const POLL_INTERVAL_MS = 1500
 const POLL_TIMEOUT_MS = 120000
@@ -12,9 +14,10 @@ interface GenerateExtractedItemsButtonProps {
   projectId: string
   initialCount: number
   initialLatestCreatedAt: string | null
+  buttonDials: ButtonDials['generateExtracts']
 }
 
-export function GenerateExtractedItemsButton({ projectId, initialCount, initialLatestCreatedAt }: GenerateExtractedItemsButtonProps) {
+export function GenerateExtractedItemsButton({ projectId, initialCount, initialLatestCreatedAt, buttonDials }: GenerateExtractedItemsButtonProps) {
   const router = useRouter()
   const [isRunning, setIsRunning] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -117,9 +120,29 @@ export function GenerateExtractedItemsButton({ projectId, initialCount, initialL
       <button
         onClick={handleGenerate}
         disabled={isRunning}
-        className="w-full h-[35px] rounded-control border border-border bg-surface-raised px-3 text-[10px] font-semibold text-text-button transition-colors hover:border-accent hover:text-accent active:scale-[0.98] disabled:opacity-50 whitespace-nowrap flex items-center justify-center"
+        className="w-full flex items-center justify-center gap-1.5 whitespace-nowrap font-semibold transition-colors disabled:opacity-50"
+        style={{
+          height: buttonDials.height,
+          borderRadius: parseFloat(buttonDials.borderRadius) || 0,
+          boxShadow: `0 0 0 ${parseFloat(buttonDials.borderWidth) || 0}px ${buttonDials.borderColor}`,
+          backgroundColor: buttonDials.bgColor,
+          color: buttonDials.textColor,
+          fontSize: buttonDials.fontSize,
+          paddingLeft: 12,
+          paddingRight: 12,
+        }}
+        onMouseEnter={(e) => {
+          e.currentTarget.style.boxShadow = `0 0 0 ${parseFloat(buttonDials.borderWidth) || 0}px ${buttonDials.hoverBorderColor}`
+          e.currentTarget.style.backgroundColor = buttonDials.hoverBgColor
+          e.currentTarget.style.color = buttonDials.hoverTextColor
+        }}
+        onMouseLeave={(e) => {
+          e.currentTarget.style.boxShadow = `0 0 0 ${parseFloat(buttonDials.borderWidth) || 0}px ${buttonDials.borderColor}`
+          e.currentTarget.style.backgroundColor = buttonDials.bgColor
+          e.currentTarget.style.color = buttonDials.textColor
+        }}
       >
-        {isRunning ? 'Generating...' : (initialCount > 0 ? 'Regenerate extracts' : 'Generate extracts')}
+        {isRunning ? 'Generating...' : <><Layers className="h-3.5 w-3.5" />{initialCount > 0 ? 'Regenerate extracts' : 'Generate extracts'}</>}
       </button>
       {error && (
         <p className="mt-1.5 text-[10px] text-red-400">{error}</p>

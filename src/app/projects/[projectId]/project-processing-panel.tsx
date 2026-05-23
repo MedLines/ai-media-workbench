@@ -2,9 +2,11 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useRouter } from 'next/navigation'
+import { RefreshCw } from 'lucide-react'
 import { startFakeProcessing } from './actions'
 import type { JobState, JobStatus } from '@/lib/workbench/types'
 import type { RuntimeMode } from '@/lib/workbench/types'
+import type { ButtonDials } from './button-dials'
 
 const ACTIVE_STATUSES: JobStatus[] = ['uploading', 'converting', 'transcribing', 'indexing']
 const TERMINAL_STATUSES: JobStatus[] = ['completed', 'error']
@@ -25,6 +27,7 @@ interface ProjectProcessingPanelProps {
   runtimeMode: RuntimeMode
   compact?: boolean
   mode?: 'full' | 'status' | 'actions'
+  exportDials?: ButtonDials['exportBtn']
 }
 
 export function ProjectProcessingPanel({
@@ -33,6 +36,7 @@ export function ProjectProcessingPanel({
   runtimeMode,
   compact = false,
   mode = 'full',
+  exportDials,
 }: ProjectProcessingPanelProps) {
   const router = useRouter()
   const [jobState, setJobState] = useState<JobState>(initialJobState)
@@ -139,8 +143,29 @@ export function ProjectProcessingPanel({
         <button
           onClick={handleStart}
           disabled={isStarting}
-          className="inline-flex h-7 items-center justify-center gap-1.5 rounded-control border border-border bg-surface-raised px-3.5 text-xs font-medium text-text-button transition-colors hover:border-accent hover:text-accent active:scale-[0.98] disabled:opacity-50"
+          className="inline-flex items-center justify-center gap-1.5 transition-colors active:scale-[0.98] disabled:opacity-50"
+          style={exportDials ? {
+            height: exportDials.height,
+            borderRadius: parseFloat(exportDials.borderRadius) || 0,
+            boxShadow: `0 0 0 ${parseFloat(exportDials.borderWidth) || 0}px ${exportDials.borderColor}`,
+            backgroundColor: exportDials.bgColor,
+            color: exportDials.textColor,
+            fontSize: exportDials.fontSize,
+            paddingLeft: 14,
+            paddingRight: 14,
+          } : undefined}
+          onMouseEnter={exportDials ? (e) => {
+            e.currentTarget.style.boxShadow = `0 0 0 ${parseFloat(exportDials.borderWidth) || 0}px ${exportDials.hoverBorderColor}`
+            e.currentTarget.style.backgroundColor = exportDials.hoverBgColor
+            e.currentTarget.style.color = exportDials.hoverTextColor
+          } : undefined}
+          onMouseLeave={exportDials ? (e) => {
+            e.currentTarget.style.boxShadow = `0 0 0 ${parseFloat(exportDials.borderWidth) || 0}px ${exportDials.borderColor}`
+            e.currentTarget.style.backgroundColor = exportDials.bgColor
+            e.currentTarget.style.color = exportDials.textColor
+          } : undefined}
         >
+          <RefreshCw className="h-3.5 w-3.5" />
           {isStarting ? 'Starting...' : 'Reprocess'}
         </button>
       )}
@@ -246,6 +271,7 @@ export function ProjectProcessingPanel({
           onClick={handleStart}
           className="w-full rounded-panel border border-border-muted bg-surface-hover px-4 py-2.5 text-sm font-medium text-text-button transition-[border-color,color] duration-150 hover:border-accent hover:text-accent active:scale-[0.96] disabled:opacity-50"
         >
+          <RefreshCw className="h-4 w-4 mr-1.5" />
           Reprocess
         </button>
       )}

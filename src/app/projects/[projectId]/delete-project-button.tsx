@@ -1,15 +1,18 @@
 'use client'
 
 import { useState } from 'react'
+import { Trash2 } from 'lucide-react'
 import { deleteProjectAction } from './actions'
+import type { ButtonDials } from './button-dials'
 
 interface DeleteProjectButtonProps {
   projectId: string
   projectTitle: string
   compact?: boolean
+  buttonDials?: ButtonDials['deleteProject']
 }
 
-export function DeleteProjectButton({ projectId, projectTitle, compact = false }: DeleteProjectButtonProps) {
+export function DeleteProjectButton({ projectId, projectTitle, compact = false, buttonDials }: DeleteProjectButtonProps) {
   const [confirming, setConfirming] = useState(false)
   const [deleting, setDeleting] = useState(false)
 
@@ -24,9 +27,29 @@ export function DeleteProjectButton({ projectId, projectTitle, compact = false }
         <button
           type="button"
           onClick={() => setConfirming(true)}
-          className="inline-flex h-7 items-center justify-center gap-1.5 rounded-control border border-border-danger bg-surface-danger px-3.5 text-xs font-medium text-text-danger transition-colors hover:bg-surface-danger-hover active:scale-[0.98]"
+          className="inline-flex items-center justify-center gap-1.5 transition-colors active:scale-[0.98]"
+          style={{
+            height: buttonDials?.height ?? 28,
+            borderRadius: parseFloat(buttonDials?.borderRadius ?? '6') || 0,
+            boxShadow: `0 0 0 ${parseFloat(buttonDials?.borderWidth ?? '1') || 0}px ${buttonDials?.borderColor ?? '#7f1d1d'}`,
+            backgroundColor: buttonDials?.bgColor ?? '#450a0a',
+            color: buttonDials?.textColor ?? '#fca5a5',
+            fontSize: buttonDials?.fontSize ?? 12,
+            paddingLeft: 14,
+            paddingRight: 14,
+          }}
+          onMouseEnter={buttonDials ? (e) => {
+            e.currentTarget.style.boxShadow = `0 0 0 ${parseFloat(buttonDials.borderWidth) || 0}px ${buttonDials.hoverBorderColor}`
+            e.currentTarget.style.backgroundColor = buttonDials.hoverBgColor
+            e.currentTarget.style.color = buttonDials.hoverTextColor
+          } : undefined}
+          onMouseLeave={buttonDials ? (e) => {
+            e.currentTarget.style.boxShadow = `0 0 0 ${parseFloat(buttonDials.borderWidth) || 0}px ${buttonDials.borderColor}`
+            e.currentTarget.style.backgroundColor = buttonDials.bgColor
+            e.currentTarget.style.color = buttonDials.textColor
+          } : undefined}
         >
-          {deleting ? 'Deleting...' : 'Delete'}
+          {deleting ? 'Deleting...' : <><Trash2 className="h-3.5 w-3.5" />Delete</>}
         </button>
       )
     }

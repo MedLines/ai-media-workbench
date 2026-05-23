@@ -21,7 +21,8 @@ import { TranscriptSegmentRow } from './transcript-segment-row'
 import WavePlayer from '@/components/waves-cn/wave-player'
 import WaveVideo from '@/components/waves-cn/wave-video'
 import { Search } from 'lucide-react'
-import { getScrollFadeStyles, useScrollFadeDials } from './scroll-fade-dials'
+import { useButtonDials } from './button-dials'
+import { getFadeShadowStyles, useFadeShadowDials } from './fade-shadow-dials'
 
 interface PlaybackController {
   setTime: (seconds: number) => void
@@ -119,9 +120,12 @@ export function ProjectWorkbench({
   const [activeRange, setActiveRange] = useState<ActiveRange | null>(null)
   const [playbackMs, setPlaybackMs] = useState(0)
   const [localSegments, setLocalSegments] = useState(segments)
-  const scrollFadeDials = useScrollFadeDials()
-  const transcriptScrollFadeStyles = getScrollFadeStyles(scrollFadeDials.transcript)
-  const qaScrollFadeStyles = getScrollFadeStyles(scrollFadeDials.qa)
+  const buttonDials = useButtonDials()
+  const fadeShadowDials = useFadeShadowDials()
+  const transcriptFadeShadowStyles = getFadeShadowStyles(fadeShadowDials.transcript)
+  const qaFadeShadowStyles = getFadeShadowStyles(fadeShadowDials.qa)
+  const extractsFadeShadowStyles = getFadeShadowStyles(fadeShadowDials.extracts, { bottomFadeEnabled: false })
+  const chaptersFadeShadowStyles = getFadeShadowStyles(fadeShadowDials.chapters)
 
   const normalizedQuery = searchQuery.trim().toLowerCase()
   const durationMs = useMemo(() => {
@@ -276,7 +280,7 @@ export function ProjectWorkbench({
     <div className="flex flex-1 gap-2 px-6 pt-[24px] pb-6 overflow-hidden h-full min-h-0 bg-app-bg">
       {/* LEFT COLUMN: Sidebar (width 280px) */}
       <aside className="w-sidebar shrink-0 flex flex-col overflow-hidden scrollbar-dark">
-        <section className="flex-1 flex flex-col min-h-0 bg-surface-panel border border-border rounded-panel overflow-hidden">
+        <section className="flex-1 flex flex-col min-h-0 bg-surface-panel border border-zinc-800 rounded-panel overflow-hidden">
           <div className="shrink-0">
             <MediaDeck
               mediaKind={mediaKind}
@@ -295,23 +299,33 @@ export function ProjectWorkbench({
             />
           </div>
 
-          <div className="flex-1 flex flex-col min-h-0 pt-[8px] pr-[8px] pb-[8px] pl-[8px]">
-            <div className="flex items-center justify-between gap-2 mb-2 px-1">
+           <div className="flex-1 flex flex-col min-h-0 gap-0 pt-[8px] pr-[8px] pb-[8px] pl-[8px]">
+             <div className="flex items-center justify-between gap-2 px-1">
               <h2 className="text-[11px] font-semibold uppercase tracking-[0.15em] text-text-muted">Chapters</h2>
               <div className="shrink-0">
                 <GenerateChaptersButton
                   projectId={projectId}
                   initialCount={chapters.length}
                   initialLatestCreatedAt={initialLatestChapterCreatedAt}
+                  buttonDials={buttonDials.generateChapters}
                 />
               </div>
             </div>
-            <div className="flex-1 overflow-y-auto pr-[0px] mt-[8px] space-y-1 scrollbar-dark">
-              <ChaptersPanel
-                projectId={projectId}
-                chapters={chapters}
-                currentChapter={currentChapter}
-                onChapterClick={handleChapterClick}
+            <div className="relative flex-1 min-h-0">
+              <div
+                className="h-full min-h-0 overflow-y-auto pr-[0px] space-y-1 scrollbar-dark mt-[0px] pt-[8px] pb-[8px] pl-[0px]"
+                style={{ WebkitMaskImage: chaptersFadeShadowStyles.maskImage, maskImage: chaptersFadeShadowStyles.maskImage }}
+              >
+                <ChaptersPanel
+                  projectId={projectId}
+                  chapters={chapters}
+                  currentChapter={currentChapter}
+                  onChapterClick={handleChapterClick}
+                />
+              </div>
+              <div
+                className="pointer-events-none absolute inset-0"
+                style={{ background: chaptersFadeShadowStyles.overlayBackground }}
               />
             </div>
           </div>
@@ -321,7 +335,7 @@ export function ProjectWorkbench({
       {/* MIDDLE COLUMN: Transcript (Flex-1) */}
       <section className="flex-1 min-w-0 flex flex-col h-full overflow-hidden gap-0" id="project-transcript-panel">
         {/* Rounded-full Pill Search Bar (KoQP4) */}
-        <div className="flex h-11 items-center justify-between rounded-panel border border-border bg-surface-panel px-4 shrink-0">
+        <div className="flex h-11 items-center justify-between rounded-panel border border-zinc-800 bg-surface-panel px-4 shrink-0">
           <div className="flex flex-1 items-center gap-2.5">
             <Search className="h-4 w-4 text-text-muted" />
             <input
@@ -361,16 +375,10 @@ export function ProjectWorkbench({
 
         {/* Scrollable Transcript rows list (XU4dl) */}
         <div className="flex-1 mt-[8px] border border-border rounded-panel flex flex-col min-h-0 bg-surface-panel overflow-hidden">
-          <div className="relative flex-1 min-h-0" style={{ WebkitMaskImage: transcriptScrollFadeStyles.maskImage, maskImage: transcriptScrollFadeStyles.maskImage }}>
-            <div
-              className="pointer-events-none absolute inset-0"
-              style={{
-                background: transcriptScrollFadeStyles.overlayBackground,
-                mixBlendMode: transcriptScrollFadeStyles.overlayMixBlendMode,
-              }}
-            />
+          <div className="relative flex-1 min-h-0">
             <div
               className="h-full min-h-0 overflow-y-auto p-3 pr-[4px] space-y-1 scrollbar-dark"
+              style={{ WebkitMaskImage: transcriptFadeShadowStyles.maskImage, maskImage: transcriptFadeShadowStyles.maskImage }}
             >
               {localSegments.length === 0 ? (
                 <div className="rounded-panel border border-dashed border-border-muted bg-surface-deep px-4 py-10 text-center text-sm text-text-dim">
@@ -417,15 +425,19 @@ export function ProjectWorkbench({
                 </ol>
               )}
             </div>
+            <div
+              className="pointer-events-none absolute inset-0"
+              style={{ background: transcriptFadeShadowStyles.overlayBackground }}
+            />
           </div>
         </div>
       </section>
 
       {/* RIGHT COLUMN: Sidebar Q&A / Extracts */}
       <aside className="w-sidebar shrink-0 flex flex-col justify-center bg-app-bg h-full">
-        <div className="flex flex-col gap-4 h-full border border-surface-panel rounded-panel overflow-hidden pt-[8px] pr-[8px] pb-[8px] pl-[8px]">
+        <div className="flex flex-col gap-4 h-full border border-zinc-800 rounded-panel overflow-hidden pt-[8px] pr-[8px] pb-[8px] pl-[8px]">
         {/* Tab switcher (fFcHn) */}
-        <div className="grid grid-cols-2 gap-1 bg-surface-chapter border border-border rounded-control p-1 h-11 shrink-0">
+        <div className="grid grid-cols-2 gap-1 bg-surface-chapter border border-zinc-800 rounded-control p-1 h-11 shrink-0">
           <button
             type="button"
             onClick={() => setPanel('qa')}
@@ -451,7 +463,7 @@ export function ProjectWorkbench({
           {panel === 'qa' ? (
             <div className="flex-1 min-h-0 flex flex-col">
               <div className="shrink-0">
-                <ClearQaHistoryButton projectId={projectId} />
+                <ClearQaHistoryButton projectId={projectId} buttonDials={buttonDials.clearQa} />
               </div>
               <AskQuestionPanel
                 projectId={projectId}
@@ -459,7 +471,8 @@ export function ProjectWorkbench({
                 onCitationClick={handleCitationClick}
                 showHeader={false}
                 className="flex-1 min-h-0"
-                scrollFadeStyles={qaScrollFadeStyles}
+                fadeShadowStyles={qaFadeShadowStyles}
+                citationDials={buttonDials.citation}
               />
             </div>
           ) : (
@@ -469,19 +482,23 @@ export function ProjectWorkbench({
                   projectId={projectId}
                   initialCount={extractedItems.length}
                   initialLatestCreatedAt={initialLatestExtractedItemCreatedAt}
+                  buttonDials={buttonDials.generateExtracts}
                 />
               </div>
-              <div
-                className="flex-1 min-h-0 overflow-y-auto pt-[16px] pb-[0px] scrollbar-dark space-y-4 pr-[0px]"
-                style={{
-                  WebkitMaskImage: 'linear-gradient(to bottom, transparent 0%, black 16px, black calc(100% - 16px), transparent 100%)',
-                  maskImage: 'linear-gradient(to bottom, transparent 0%, black 16px, black calc(100% - 16px), transparent 100%)',
-                }}
-              >
-                <ItemsPanel
-                  projectId={projectId}
-                  extractedItems={extractedItems}
-                  onCitationClick={handleCitationClick}
+              <div className="relative flex-1 min-h-0">
+                <div
+                  className="h-full min-h-0 overflow-y-auto pt-[16px] pb-[0px] scrollbar-dark space-y-4 pr-[0px]"
+                  style={{ WebkitMaskImage: extractsFadeShadowStyles.maskImage, maskImage: extractsFadeShadowStyles.maskImage }}
+                >
+                  <ItemsPanel
+                    projectId={projectId}
+                    extractedItems={extractedItems}
+                    onCitationClick={handleCitationClick}
+                  />
+                </div>
+                <div
+                  className="pointer-events-none absolute inset-0"
+                  style={{ background: extractsFadeShadowStyles.overlayBackground }}
                 />
               </div>
             </>
@@ -598,7 +615,7 @@ function ChaptersPanel({
   }
 
   return (
-    <div className="space-y-1">
+    <div className="space-y-1 pt-[8px] mt-[0px] mr-[0px] mb-[0px] ml-[0px]">
       {chapters.map((ch) => {
         const isActive = currentChapter?.id === ch.id
         const isExpanded = expandedId === ch.id
@@ -663,11 +680,11 @@ function ItemsPanel({
   }
 
   return (
-    <div className="space-y-3 pb-[16px]">
+    <div className="space-y-3 pb-[4px]">
       {extractedItems.map((item) => (
         <article key={item.id} className="rounded-control border border-border-strong bg-surface-deep p-3.5">
           <div className="mb-2 flex items-center justify-between gap-2">
-            <span className="rounded-full border border-border-muted bg-surface-hover px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-text-secondary">
+            <span className="rounded-full border border-zinc-800 bg-neutral-900 px-2 py-0.5 text-[8px] font-semibold uppercase tracking-wide text-text-secondary">
               {extractedItemTypeLabel[item.type]}
             </span>
             <span className="text-xs tabular-nums text-accent">
@@ -686,7 +703,7 @@ function ItemsPanel({
                   <button
                     type="button"
                     onClick={() => onCitationClick(range.startMs, range.endMs, range.segmentId)}
-                    className="flex-1 flex items-center justify-center gap-1 rounded-control px-2 py-1 text-[10px] font-semibold bg-app-bg border border-border text-text-muted hover:text-white hover:border-[#333333] transition"
+                    className="flex-1 flex items-center justify-center gap-1 rounded-control px-2 py-1 text-[10px] font-semibold bg-neutral-900 border border-zinc-800 text-text-muted hover:text-white hover:border-[#333333] transition"
                     title="Play source"
                   >
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="h-[10px] w-[10px]"><path d="M8 5v14l11-7z"/></svg>
@@ -695,7 +712,7 @@ function ItemsPanel({
                   <a
                     href={clipHref(projectId, range.startMs, range.endMs)}
                     download
-                    className="flex-1 flex items-center justify-center gap-1 rounded-control px-2 py-1 text-[10px] font-semibold bg-app-bg border border-border text-text-muted hover:text-white hover:border-[#333333] transition"
+                    className="flex-1 flex items-center justify-center gap-1 rounded-control px-2 py-1 text-[10px] font-semibold bg-neutral-900 border border-zinc-800 text-text-muted hover:text-white hover:border-[#333333] transition"
                     title="Download clip"
                   >
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-[10px] w-[10px]"><circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><path d="M14.47 14.48 20 20"/><path d="M12 12l-3.88 3.88"/></svg>

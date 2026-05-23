@@ -6,7 +6,8 @@ import type { QaMessage } from '@/lib/workbench/types'
 import { formatTime } from '@/lib/workbench/format-time'
 import { askProjectQuestionAction } from './actions'
 import { ArrowUp, Scissors, Play, Loader2 } from 'lucide-react'
-import type { ScrollFadeStyles } from './scroll-fade-dials'
+import type { ButtonDials } from './button-dials'
+import type { FadeShadowStyles } from './fade-shadow-dials'
 
 function clipHref(projectId: string, startMs: number, endMs: number): string {
   return `/projects/${projectId}/clip?startMs=${startMs}&endMs=${endMs}`
@@ -18,7 +19,8 @@ interface AskQuestionPanelProps {
   onCitationClick: (startMs: number, endMs: number, segmentId: string) => void
   showHeader?: boolean
   className?: string
-  scrollFadeStyles: ScrollFadeStyles
+  fadeShadowStyles: FadeShadowStyles
+  citationDials: ButtonDials['citation']
 }
 
 export function AskQuestionPanel({
@@ -27,7 +29,8 @@ export function AskQuestionPanel({
   onCitationClick,
   showHeader = true,
   className,
-  scrollFadeStyles,
+  fadeShadowStyles,
+  citationDials,
 }: AskQuestionPanelProps) {
   const [question, setQuestion] = useState('')
   const [isPending, startTransition] = useTransition()
@@ -67,16 +70,10 @@ export function AskQuestionPanel({
         </div>
       )}
 
-      <div className="relative flex-1 min-h-0" style={{ WebkitMaskImage: scrollFadeStyles.maskImage, maskImage: scrollFadeStyles.maskImage }}>
-        <div
-          className="pointer-events-none absolute inset-0"
-          style={{
-            background: scrollFadeStyles.overlayBackground,
-            mixBlendMode: scrollFadeStyles.overlayMixBlendMode,
-          }}
-        />
+      <div className="relative flex-1 min-h-0">
         <div
           className="h-full min-h-0 overflow-y-auto space-y-4 scrollbar-dark pt-[16px] pr-[8px] pb-[16px] pl-[8px]"
+          style={{ WebkitMaskImage: fadeShadowStyles.maskImage, maskImage: fadeShadowStyles.maskImage }}
         >
           {qaMessages.length === 0 && !showOptimistic ? (
             <div className="rounded-card border border-dashed border-border-muted bg-surface-deep px-4 py-10 text-center text-sm text-text-dim">
@@ -116,7 +113,24 @@ export function AskQuestionPanel({
                               <button
                                 type="button"
                                 onClick={() => onCitationClick(range.startMs, range.endMs, range.segmentId)}
-                                className="flex-1 flex items-center justify-center gap-1 rounded px-2 py-1 text-[10px] font-semibold bg-zinc-800 border border-border text-text-muted hover:text-white hover:border-[#333333] transition"
+                                className="flex-1 flex items-center justify-center gap-1 px-2 py-1 font-semibold transition"
+                                style={{
+                                  backgroundColor: citationDials.bgColor,
+                                  boxShadow: `0 0 0 ${parseFloat(citationDials.borderWidth) || 0}px ${citationDials.borderColor}`,
+                                  color: citationDials.textColor,
+                                  fontSize: citationDials.fontSize,
+                                  borderRadius: parseFloat(citationDials.borderRadius) || 0,
+                                }}
+                                onMouseEnter={(e) => {
+                                  e.currentTarget.style.boxShadow = `0 0 0 ${parseFloat(citationDials.borderWidth) || 0}px ${citationDials.hoverBorderColor}`
+                                  e.currentTarget.style.backgroundColor = citationDials.hoverBgColor
+                                  e.currentTarget.style.color = citationDials.hoverTextColor
+                                }}
+                                onMouseLeave={(e) => {
+                                  e.currentTarget.style.boxShadow = `0 0 0 ${parseFloat(citationDials.borderWidth) || 0}px ${citationDials.borderColor}`
+                                  e.currentTarget.style.backgroundColor = citationDials.bgColor
+                                  e.currentTarget.style.color = citationDials.textColor
+                                }}
                                 title="Play source"
                               >
                                 <Play className="h-[10px] w-[10px]" />
@@ -125,7 +139,24 @@ export function AskQuestionPanel({
                               <a
                                 href={clipHref(projectId, range.startMs, range.endMs)}
                                 download
-                                className="flex-1 flex items-center justify-center gap-1 rounded px-2 py-1 text-[10px] font-semibold bg-zinc-800 border border-border text-text-muted hover:text-white hover:border-[#333333] transition"
+                                className="flex-1 flex items-center justify-center gap-1 px-2 py-1 font-semibold transition"
+                                style={{
+                                  backgroundColor: citationDials.bgColor,
+                                  boxShadow: `0 0 0 ${parseFloat(citationDials.borderWidth) || 0}px ${citationDials.borderColor}`,
+                                  color: citationDials.textColor,
+                                  fontSize: citationDials.fontSize,
+                                  borderRadius: parseFloat(citationDials.borderRadius) || 0,
+                                }}
+                                onMouseEnter={(e) => {
+                                  e.currentTarget.style.boxShadow = `0 0 0 ${parseFloat(citationDials.borderWidth) || 0}px ${citationDials.hoverBorderColor}`
+                                  e.currentTarget.style.backgroundColor = citationDials.hoverBgColor
+                                  e.currentTarget.style.color = citationDials.hoverTextColor
+                                }}
+                                onMouseLeave={(e) => {
+                                  e.currentTarget.style.boxShadow = `0 0 0 ${parseFloat(citationDials.borderWidth) || 0}px ${citationDials.borderColor}`
+                                  e.currentTarget.style.backgroundColor = citationDials.bgColor
+                                  e.currentTarget.style.color = citationDials.textColor
+                                }}
                                 title="Download clip"
                               >
                                 <Scissors className="h-[10px] w-[10px]" />
@@ -166,6 +197,10 @@ export function AskQuestionPanel({
             </div>
           )}
         </div>
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={{ background: fadeShadowStyles.overlayBackground }}
+        />
       </div>
 
       <div className="shrink-0 pt-1">
@@ -182,7 +217,7 @@ export function AskQuestionPanel({
             <button
               type="submit"
               disabled={isPending || !question.trim()}
-              className="h-7 w-7 rounded-full bg-accent text-white flex items-center justify-center gap-4 opacity-100 hover:brightness-110 active:scale-95 transition disabled:opacity-40 shrink-0"
+              className="h-7 w-7 rounded-full bg-orange-500 text-white flex items-center justify-center gap-4 opacity-100 hover:brightness-110 active:scale-95 transition disabled:opacity-40 shrink-0"
             >
               <ArrowUp className="h-3.5 w-3.5" />
             </button>

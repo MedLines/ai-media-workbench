@@ -6,10 +6,9 @@ import { detectMediaKind } from '@/lib/workbench/detect-media-kind'
 import { ProjectProcessingPanel } from './project-processing-panel'
 import { ProjectWorkbench } from './project-workbench'
 import { DeleteProjectButton } from './delete-project-button'
-import { GenerateExtractedItemsButton } from './generate-extracted-items-button'
-import { GenerateChaptersButton } from './generate-chapters-button'
 import { StaleContentBanner } from './stale-content-banner'
-import { ExportDropdown } from './export-dropdown'
+import { HeaderButtons, SidebarButtons } from './header-buttons'
+import { ButtonDialsProvider } from './button-dials'
 
 export default async function ProjectDetailPage({
   params,
@@ -29,6 +28,7 @@ export default async function ProjectDetailPage({
   const mediaKind = detectMediaKind(project.audioUrl)
 
   return (
+    <ButtonDialsProvider>
     <div className="h-[calc(100vh-48px)] overflow-hidden bg-app-bg text-text-primary flex flex-col font-sans antialiased">
       {/* Premium V7 Navigation Bar (A8BNza style, height 48px) */}
       <header className="h-12 border-b border-border bg-app-bg flex items-center justify-between pl-[32px] pr-[32px] pt-[0px] pb-[0px] shrink-0 select-none">
@@ -57,15 +57,7 @@ export default async function ProjectDetailPage({
         </div>
 
         <div className="flex items-center gap-3">
-          <ProjectProcessingPanel
-            projectId={project.id}
-            initialJobState={project.jobState}
-            runtimeMode={project.runtimeMode}
-            compact
-            mode="actions"
-          />
-          <ExportDropdown projectId={project.id} hasTranscript={project.transcript.length > 0} />
-          <DeleteProjectButton projectId={project.id} projectTitle={project.title} compact />
+          <HeaderButtons projectId={project.id} projectTitle={project.title} hasTranscript={project.transcript.length > 0} jobState={project.jobState} runtimeMode={project.runtimeMode} />
         </div>
       </header>
 
@@ -132,16 +124,13 @@ export default async function ProjectDetailPage({
                     <>
                       <section className="space-y-3">
                         <h2 className="text-[10px] font-bold uppercase tracking-wider text-text-dim">Generate</h2>
-                        <div className="space-y-2">
-                          <GenerateExtractedItemsButton
+<div className="space-y-2">
+                          <SidebarButtons
                             projectId={project.id}
-                            initialCount={project.extractedItems.length}
-                            initialLatestCreatedAt={project.latestExtractedItemCreatedAt?.toISOString() ?? null}
-                          />
-                          <GenerateChaptersButton
-                            projectId={project.id}
-                            initialCount={project.chapters.length}
-                            initialLatestCreatedAt={project.latestChapterCreatedAt?.toISOString() ?? null}
+                            extractedItemCount={project.extractedItems.length}
+                            latestExtractedItemCreatedAt={project.latestExtractedItemCreatedAt?.toISOString() ?? null}
+                            chapterCount={project.chapters.length}
+                            latestChapterCreatedAt={project.latestChapterCreatedAt?.toISOString() ?? null}
                           />
                         </div>
                       </section>
@@ -164,5 +153,6 @@ export default async function ProjectDetailPage({
         </main>
       )}
     </div>
+    </ButtonDialsProvider>
   )
 }
