@@ -47,17 +47,10 @@ export default async function ProjectDetailPage({
             {project.title}
           </span>
 
-          <ProjectProcessingPanel
-            projectId={project.id}
-            initialJobState={project.jobState}
-            runtimeMode={project.runtimeMode}
-            compact
-            mode="status"
-          />
         </div>
 
         <div className="flex items-center gap-3">
-          <HeaderButtons projectId={project.id} projectTitle={project.title} hasTranscript={project.transcript.length > 0} jobState={project.jobState} runtimeMode={project.runtimeMode} />
+          <HeaderButtons projectId={project.id} projectTitle={project.title} hasTranscript={project.transcript.length > 0} />
         </div>
       </header>
 
@@ -112,14 +105,14 @@ export default async function ProjectDetailPage({
                   </div>
                 ) : (
                   <div className="rounded-[14px] border border-dashed border-border bg-surface p-10 text-center text-sm text-text-dim">
-                    No transcript yet. Start processing from the header to generate one.
+                    No transcript yet. Start processing from the panel to generate one.
                   </div>
                 )}
               </div>
 
               {/* Right Column: Sidebar Controls */}
-              <aside className="space-y-6">
-                <div className="space-y-5 rounded-[14px] border border-border bg-surface p-5 shadow-panel">
+              <aside>
+                <div className="flex h-full flex-col justify-between space-y-5 rounded-[14px] border border-border bg-surface p-5 shadow-panel">
                   {project.transcript.length > 0 ? (
                     <>
                       <section className="space-y-3">

@@ -26,7 +26,7 @@ async function check() {
     console.log('   Created:', projectId)
 
     console.log('\n2. Starting processing job...')
-    const startResult = startProjectProcessingJob(projectId)
+    const startResult = await startProjectProcessingJob(projectId)
     if (!startResult.success) {
       console.error('   FAIL: startProjectProcessingJob returned error:', startResult.error)
       process.exit(1)
@@ -34,7 +34,7 @@ async function check() {
     console.log('   Job started successfully (returned immediately)')
 
     console.log('\n3. Verifying duplicate start is rejected...')
-    const dupResult = startProjectProcessingJob(projectId)
+    const dupResult = await startProjectProcessingJob(projectId)
     if (dupResult.success) {
       console.error('   FAIL: duplicate start should have been rejected')
       process.exit(1)
@@ -98,7 +98,7 @@ async function check() {
     console.log('   Running map cleaned up correctly')
 
     console.log('\n8. Verifying a completed project can start processing again...')
-    const restartResult = startProjectProcessingJob(projectId)
+    const restartResult = await startProjectProcessingJob(projectId)
     if (!restartResult.success) {
       console.error('   FAIL: should be able to restart processing after completion')
       process.exit(1)

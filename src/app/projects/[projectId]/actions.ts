@@ -22,7 +22,7 @@ export interface StartProcessingError {
 export type StartProcessingResult = StartProcessingSuccess | StartProcessingError
 
 export async function startFakeProcessing(projectId: string): Promise<StartProcessingResult> {
-  const result = startProjectProcessingJob(projectId)
+  const result = await startProjectProcessingJob(projectId)
 
   revalidatePath(`/projects/${projectId}`)
 

@@ -2,11 +2,10 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useRouter } from 'next/navigation'
-import { RefreshCw, Zap } from 'lucide-react'
+import { RefreshCw } from 'lucide-react'
 import { startFakeProcessing } from './actions'
 import type { JobState, JobStatus } from '@/lib/workbench/types'
 import type { RuntimeMode } from '@/lib/workbench/types'
-import type { ButtonDials } from './button-dials'
 
 const ACTIVE_STATUSES: JobStatus[] = ['uploading', 'converting', 'transcribing', 'indexing']
 const TERMINAL_STATUSES: JobStatus[] = ['completed', 'error']
@@ -25,18 +24,12 @@ interface ProjectProcessingPanelProps {
   projectId: string
   initialJobState: JobState
   runtimeMode: RuntimeMode
-  compact?: boolean
-  mode?: 'full' | 'status' | 'actions'
-  exportDials?: ButtonDials['exportBtn']
 }
 
 export function ProjectProcessingPanel({
   projectId,
   initialJobState,
   runtimeMode,
-  compact = false,
-  mode = 'full',
-  exportDials,
 }: ProjectProcessingPanelProps) {
   const router = useRouter()
   const [jobState, setJobState] = useState<JobState>(initialJobState)
@@ -114,112 +107,6 @@ export function ProjectProcessingPanel({
       setIsStarting(false)
     }
   }, [projectId])
-
-  const statusPill = (
-    <span className={`inline-flex h-5 items-center rounded-full border px-2 text-[10px] font-semibold tracking-wide transition-colors ${
-      jobState.status === 'completed' 
-        ? 'border-[#1f6f42]/40 bg-[#07150d] text-status-success' 
-        : jobState.status === 'error'
-          ? 'border-[#7c2929]/40 bg-[#1f0a0a] text-status-error'
-          : 'border-border bg-surface-raised text-text-secondary'
-    }`}>
-      {STATUS_LABELS[jobState.status]} {isActive && !isTerminal && `(${jobState.progress ?? 0}%)`}
-    </span>
-  )
-
-  const actionButtons = (
-    <>
-      {showStartButton && (
-        <button
-          onClick={handleStart}
-          disabled={isStarting}
-          className="inline-flex h-7 items-center justify-center gap-1.5 rounded-[8px] border border-border bg-surface-raised px-3.5 text-xs font-medium text-text-button transition-colors hover:border-accent hover:text-accent active:scale-[0.98] disabled:opacity-50"
-        >
-          <Zap className="h-3.5 w-3.5" />
-          {isStarting ? 'Starting...' : 'Start Processing'}
-        </button>
-      )}
-
-      {showReprocessButton && (
-        <button
-          onClick={handleStart}
-          disabled={isStarting}
-          className="inline-flex items-center justify-center gap-1.5 transition-colors active:scale-[0.98] disabled:opacity-50"
-          style={exportDials ? {
-            height: exportDials.height,
-            borderRadius: parseFloat(exportDials.borderRadius) || 0,
-            boxShadow: `0 0 0 ${parseFloat(exportDials.borderWidth) || 0}px ${exportDials.borderColor}`,
-            backgroundColor: exportDials.bgColor,
-            color: exportDials.textColor,
-            fontSize: exportDials.fontSize,
-            paddingLeft: 14,
-            paddingRight: 14,
-          } : undefined}
-          onMouseEnter={exportDials ? (e) => {
-            e.currentTarget.style.boxShadow = `0 0 0 ${parseFloat(exportDials.borderWidth) || 0}px ${exportDials.hoverBorderColor}`
-            e.currentTarget.style.backgroundColor = exportDials.hoverBgColor
-            e.currentTarget.style.color = exportDials.hoverTextColor
-          } : undefined}
-          onMouseLeave={exportDials ? (e) => {
-            e.currentTarget.style.boxShadow = `0 0 0 ${parseFloat(exportDials.borderWidth) || 0}px ${exportDials.borderColor}`
-            e.currentTarget.style.backgroundColor = exportDials.bgColor
-            e.currentTarget.style.color = exportDials.textColor
-          } : undefined}
-        >
-          <RefreshCw className="h-3.5 w-3.5" />
-          {isStarting ? 'Starting...' : 'Reprocess'}
-        </button>
-      )}
-    </>
-  )
-
-  const progressBar = isActive && !isTerminal ? (
-    <div className="w-16 rounded-full bg-surface-hover p-0.5">
-      <div className="h-1 rounded-full bg-surface-deep">
-        <div
-          className="h-1 rounded-full bg-accent transition-[width] duration-500 ease-out"
-          style={{ width: `${jobState.progress}%` }}
-        />
-      </div>
-    </div>
-  ) : null
-
-  const errorDisplay = actionError ? (
-    <span className="text-[10px] text-red-400 max-w-[120px] truncate" title={actionError}>
-      {actionError}
-    </span>
-  ) : null
-
-  if (compact && mode === 'status') {
-    return (
-      <div className="flex items-center gap-2">
-        {statusPill}
-        {progressBar}
-        {errorDisplay}
-      </div>
-    )
-  }
-
-  if (compact && mode === 'actions') {
-    return (
-      <div className="flex items-center gap-2">
-        {actionButtons}
-        {progressBar}
-        {errorDisplay}
-      </div>
-    )
-  }
-
-  if (compact) {
-    return (
-      <div className="flex items-center gap-2">
-        {statusPill}
-        {actionButtons}
-        {progressBar}
-        {errorDisplay}
-      </div>
-    )
-  }
 
   return (
     <div className="space-y-3 rounded-[12px] border border-border-muted bg-surface-deep p-4">
