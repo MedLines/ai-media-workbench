@@ -52,3 +52,13 @@ export async function createLocalMediaProjectAction(
   revalidatePath('/projects')
   redirect(`/projects/${projectId}`)
 }
+
+export async function deleteProjectsAction(projectIds: string[]) {
+  const { deleteMediaProject } = await import('@/db/queries/media-projects')
+  
+  for (const id of projectIds) {
+    await deleteMediaProject(id)
+  }
+
+  revalidatePath('/projects')
+}
