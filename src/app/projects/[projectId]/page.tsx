@@ -50,7 +50,13 @@ export default async function ProjectDetailPage({
         </div>
 
         <div className="flex items-center gap-3">
-          <HeaderButtons projectId={project.id} projectTitle={project.title} hasTranscript={project.transcript.length > 0} />
+          <HeaderButtons
+            projectId={project.id}
+            projectTitle={project.title}
+            hasTranscript={project.transcript.length > 0}
+            jobState={project.jobState}
+            runtimeMode={project.runtimeMode}
+          />
         </div>
       </header>
 
