@@ -49,7 +49,7 @@ const PLAYER_DIAL_VALUES: PlayerDials = {
     deckGap: 8,
     panelPaddingX: 8,
     panelPaddingY: 8,
-    panelGap: 0,
+    panelGap: 6,
     controlsGap: 4,
     leftButtonsGap: 8,
     rightControlsGap: 8,

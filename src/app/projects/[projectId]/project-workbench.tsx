@@ -550,7 +550,7 @@ function MediaDeck({
            playerDials={playerDials}
            className="max-w-none"
            videoClassName="aspect-video w-full rounded-control border border-border-strong bg-black"
-           waveformClassName="rounded-control border border-border-strong bg-app-bg text-text-primary"
+           waveformClassName="w-full overflow-hidden rounded-control border border-border-strong bg-app-bg text-text-primary gap-[6px]"
            waveClassName="min-w-0"
            waveHeader={<PlaybackDockHeader rangeLabel={rangeLabel} durationLabel={durationLabel} />}
            onWaveSurferReady={onReady}
@@ -571,7 +571,7 @@ function MediaDeck({
         playerDials={playerDials}
         waveHeader={<PlaybackDockHeader rangeLabel={rangeLabel} durationLabel={durationLabel} />}
         className="max-w-none"
-        waveformClassName="rounded-control border border-border-strong bg-app-bg text-text-primary"
+        waveformClassName="w-full overflow-hidden rounded-control border border-border-strong bg-app-bg text-text-primary gap-[6px]"
         waveClassName="min-w-0"
         onWaveSurferReady={onReady}
         onWaveSurferDestroy={onDestroy}
@@ -584,7 +584,7 @@ function MediaDeck({
 
 function PlaybackDockHeader({ rangeLabel, durationLabel }: { rangeLabel: string; durationLabel: string }) {
   return (
-    <div className="mb-2 flex items-center justify-between gap-2 text-[10px] tabular-nums text-text-dim">
+    <div className="flex items-center justify-between gap-2 text-[10px] tabular-nums text-text-dim">
       <span className="uppercase tracking-[0.15em] text-text-dim">{rangeLabel}</span>
       <span>{durationLabel}</span>
     </div>

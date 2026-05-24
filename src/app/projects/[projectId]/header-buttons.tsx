@@ -27,7 +27,7 @@ export function HeaderButtons({ projectId, projectTitle, hasTranscript, jobState
         mode="actions"
         exportDials={buttonDials.exportBtn}
       />
-      <ExportDropdown projectId={projectId} hasTranscript={hasTranscript} buttonDials={buttonDials.exportBtn} />
+      {hasTranscript && <ExportDropdown projectId={projectId} hasTranscript={hasTranscript} buttonDials={buttonDials.exportBtn} />}
       <DeleteProjectButton projectId={projectId} projectTitle={projectTitle} compact buttonDials={buttonDials.deleteProject} />
     </div>
   )

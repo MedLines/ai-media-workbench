@@ -95,9 +95,9 @@ export default async function ProjectDetailPage({
               {/* Left Column: Media Player / Status */}
               <div className="space-y-4">
                 {project.audioUrl && (
-                  <section className="overflow-hidden rounded-card border border-border bg-surface p-2">
+                  <section className="overflow-hidden rounded-[14px] border border-border bg-surface p-2">
                     {mediaKind === 'video' ? (
-                      <video controls src={`/projects/${project.id}/media`} className="w-full aspect-video rounded-xl bg-black" />
+                      <video controls src={`/projects/${project.id}/media`} className="w-full aspect-video rounded-[12px] bg-black" />
                     ) : (
                       <div className="bg-surface-raised p-4 rounded-panel">
                         <audio controls src={`/projects/${project.id}/media`} className="w-full" />
@@ -111,7 +111,7 @@ export default async function ProjectDetailPage({
                     Transcript exists but no media file is available for playback.
                   </div>
                 ) : (
-                  <div className="rounded-card border border-dashed border-border bg-surface p-10 text-center text-sm text-text-dim">
+                  <div className="rounded-[14px] border border-dashed border-border bg-surface p-10 text-center text-sm text-text-dim">
                     No transcript yet. Start processing from the header to generate one.
                   </div>
                 )}
@@ -119,7 +119,7 @@ export default async function ProjectDetailPage({
 
               {/* Right Column: Sidebar Controls */}
               <aside className="space-y-6">
-                <div className="space-y-5 rounded-card border border-border bg-surface p-5 shadow-panel">
+                <div className="space-y-5 rounded-[14px] border border-border bg-surface p-5 shadow-panel">
                   {project.transcript.length > 0 ? (
                     <>
                       <section className="space-y-3">
@@ -141,10 +141,20 @@ export default async function ProjectDetailPage({
                       </section>
                     </>
                   ) : (
-                    <section className="space-y-3">
-                      <h2 className="text-[10px] font-bold uppercase tracking-wider text-[#ef4444]">Danger Zone</h2>
-                      <DeleteProjectButton projectId={project.id} projectTitle={project.title} />
-                    </section>
+                    <>
+                      <section className="space-y-3">
+                        <h2 className="text-[10px] font-bold uppercase tracking-wider text-text-dim">Processing</h2>
+                        <ProjectProcessingPanel
+                          projectId={project.id}
+                          initialJobState={project.jobState}
+                          runtimeMode={project.runtimeMode}
+                        />
+                      </section>
+                      <section className="space-y-3 border-t border-border pt-4">
+                        <h2 className="text-[10px] font-bold uppercase tracking-wider text-[#ef4444]">Danger Zone</h2>
+                        <DeleteProjectButton projectId={project.id} projectTitle={project.title} />
+                      </section>
+                    </>
                   )}
                 </div>
               </aside>

@@ -81,7 +81,7 @@ export function DeleteProjectButton({ projectId, projectTitle, compact = false, 
       <button
         type="button"
         onClick={() => setConfirming(true)}
-        className="w-full rounded-panel border border-border-danger bg-surface-danger-hover px-4 py-2.5 text-sm font-medium text-text-danger transition-[border-color,background-color] duration-150 hover:bg-[#4b1515] active:scale-[0.96]"
+        className="w-full rounded-[8px] border border-border-danger bg-surface-danger-hover px-4 py-2.5 text-sm font-medium text-text-danger transition-[border-color,background-color] duration-150 hover:bg-[#4b1515] active:scale-[0.96]"
       >
         Delete project
       </button>

@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useRouter } from 'next/navigation'
-import { RefreshCw } from 'lucide-react'
+import { RefreshCw, Zap } from 'lucide-react'
 import { startFakeProcessing } from './actions'
 import type { JobState, JobStatus } from '@/lib/workbench/types'
 import type { RuntimeMode } from '@/lib/workbench/types'
@@ -133,9 +133,10 @@ export function ProjectProcessingPanel({
         <button
           onClick={handleStart}
           disabled={isStarting}
-          className="inline-flex h-7 items-center justify-center gap-1.5 rounded-full border border-border bg-surface-raised px-3.5 text-xs font-medium text-text-button transition-colors hover:border-accent hover:text-accent active:scale-[0.98] disabled:opacity-50"
+          className="inline-flex h-7 items-center justify-center gap-1.5 rounded-[8px] border border-border bg-surface-raised px-3.5 text-xs font-medium text-text-button transition-colors hover:border-accent hover:text-accent active:scale-[0.98] disabled:opacity-50"
         >
-          {isStarting ? 'Starting...' : 'Start'}
+          <Zap className="h-3.5 w-3.5" />
+          {isStarting ? 'Starting...' : 'Start Processing'}
         </button>
       )}
 
@@ -221,7 +222,7 @@ export function ProjectProcessingPanel({
   }
 
   return (
-    <div className="space-y-3 rounded-card border border-border-muted bg-surface-deep p-4">
+    <div className="space-y-3 rounded-[12px] border border-border-muted bg-surface-deep p-4">
       <div className="flex items-center justify-between gap-3">
         <div>
           <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-text-dim">Mode</p>
@@ -242,7 +243,7 @@ export function ProjectProcessingPanel({
         </div>
       </div>
 
-      <div className="rounded-panel border border-border-strong bg-surface-active px-3 py-2">
+      <div className="rounded-[8px] border border-border-strong bg-surface-active px-3 py-2">
         <div className="flex items-center justify-between gap-3 text-sm">
           <span className="text-text-dim">Status</span>
           <span className="text-text-primary">{STATUS_LABELS[jobState.status]}</span>
@@ -260,7 +261,7 @@ export function ProjectProcessingPanel({
       {showStartButton && (
         <button
           onClick={handleStart}
-          className="w-full rounded-panel border border-border-muted bg-surface-hover px-4 py-2.5 text-sm font-medium text-text-button transition-[border-color,color] duration-150 hover:border-accent hover:text-accent active:scale-[0.96] disabled:opacity-50"
+          className="w-full rounded-[8px] border border-border-muted bg-surface-hover px-4 py-2.5 text-sm font-medium text-text-button transition-[border-color,color] duration-150 hover:border-accent hover:text-accent active:scale-[0.96] disabled:opacity-50"
         >
           Start processing
         </button>
@@ -269,7 +270,7 @@ export function ProjectProcessingPanel({
       {showReprocessButton && (
         <button
           onClick={handleStart}
-          className="w-full rounded-panel border border-border-muted bg-surface-hover px-4 py-2.5 text-sm font-medium text-text-button transition-[border-color,color] duration-150 hover:border-accent hover:text-accent active:scale-[0.96] disabled:opacity-50"
+          className="w-full rounded-[8px] border border-border-muted bg-surface-hover px-4 py-2.5 text-sm font-medium text-text-button transition-[border-color,color] duration-150 hover:border-accent hover:text-accent active:scale-[0.96] disabled:opacity-50"
         >
           <RefreshCw className="h-4 w-4 mr-1.5" />
           Reprocess

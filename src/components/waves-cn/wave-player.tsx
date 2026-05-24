@@ -252,6 +252,7 @@ export function WavePlayer({
         style={{
           display: "flex",
           flexDirection: "column",
+          justifyContent: "space-between",
           gap: spacingDials?.panelGap,
           paddingLeft: spacingDials?.panelPaddingX,
           paddingRight: spacingDials?.panelPaddingX,

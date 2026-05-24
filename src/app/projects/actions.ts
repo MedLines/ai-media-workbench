@@ -2,19 +2,15 @@
 
 import { createLocalMediaProject } from '@/lib/server/create-local-media-project'
 import { validateMediaUploadInput } from '@/lib/server/validate-media-upload'
-
-export interface ActionSuccess {
-  success: true
-  projectId: string
-  mediaPath: string
-}
+import { revalidatePath } from 'next/cache'
+import { redirect } from 'next/navigation'
 
 export interface ActionError {
   success: false
   error: string
 }
 
-export type CreateLocalMediaProjectActionResult = ActionSuccess | ActionError
+export type CreateLocalMediaProjectActionResult = ActionError
 
 export async function createLocalMediaProjectAction(
   formData: FormData,
@@ -40,6 +36,7 @@ export async function createLocalMediaProjectAction(
     return { success: false, error: 'Failed to read file data.' }
   }
 
+  let projectId: string
   try {
     const result = await createLocalMediaProject({
       title: (formData.get('title') as string).trim(),
@@ -47,8 +44,11 @@ export async function createLocalMediaProjectAction(
       originalFileName: file!.name,
       fileData: buffer,
     })
-    return { success: true, projectId: result.projectId, mediaPath: result.mediaPath }
+    projectId = result.projectId
   } catch {
     return { success: false, error: 'Failed to create project. Please try again.' }
   }
+
+  revalidatePath('/projects')
+  redirect(`/projects/${projectId}`)
 }

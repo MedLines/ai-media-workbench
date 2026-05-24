@@ -6,23 +6,23 @@ export default async function ProjectsPage() {
   const projects = await listMediaProjects()
 
   return (
-    <div className="mx-auto mt-8 max-w-5xl px-4 text-zinc-50 pb-10">
+    <div className="mx-auto mt-8 max-w-5xl px-4 pb-10">
       <div className="mb-8 flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-semibold">Projects</h1>
-          <p className="text-sm text-zinc-400 mt-1">Manage your uploaded media and generated outputs.</p>
+          <h1 className="text-xl font-semibold text-text-primary">Projects</h1>
+          <p className="text-sm text-text-secondary mt-1">Manage your uploaded media and generated outputs.</p>
         </div>
         <Link
           href="/projects/new"
-          className="rounded-md border border-white/10 bg-zinc-900 px-4 py-2 text-sm font-medium text-zinc-300 hover:bg-zinc-800 hover:text-zinc-50"
+          className="rounded-control border border-border bg-surface-raised px-4 py-2 text-sm font-medium text-text-secondary hover:border-accent hover:text-accent transition-colors"
         >
           New project
         </Link>
       </div>
 
       {projects.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-white/10 bg-zinc-900/30 p-12 text-center">
-          <p className="text-sm text-zinc-500">
+        <div className="rounded-card border border-dashed border-border bg-surface p-12 text-center">
+          <p className="text-sm text-text-dim">
             No projects yet. Create one to get started.
           </p>
         </div>
@@ -32,11 +32,11 @@ export default async function ProjectsPage() {
             <li key={project.id}>
               <Link
                 href={`/projects/${project.id}`}
-                className="group block rounded-xl border border-white/10 bg-zinc-900/50 p-5 transition-colors hover:bg-zinc-800/80"
+                className="group block rounded-card border border-border bg-surface p-5 transition-colors hover:bg-surface-hover"
               >
                 <div className="flex items-start justify-between gap-4 mb-2">
-                  <span className="font-semibold text-zinc-100 group-hover:text-zinc-50 line-clamp-1">{project.title}</span>
-                  <span className="shrink-0 rounded bg-zinc-800 px-2 py-0.5 text-[11px] font-medium uppercase tracking-wider text-zinc-400">
+                  <span className="font-semibold text-text-primary group-hover:text-accent line-clamp-1 transition-colors">{project.title}</span>
+                  <span className="shrink-0 rounded-badge bg-surface-raised px-2 py-0.5 text-[11px] font-medium uppercase tracking-wider text-text-dim border border-border">
                     {project.jobState.status === 'completed'
                       ? 'Completed'
                       : project.jobState.status === 'error'
@@ -48,15 +48,15 @@ export default async function ProjectsPage() {
                 </div>
                 
                 {project.description ? (
-                  <p className="text-sm text-zinc-400 line-clamp-2 h-10 mb-4">
+                  <p className="text-sm text-text-secondary line-clamp-2 h-10 mb-4">
                     {project.description}
                   </p>
                 ) : (
                   <div className="h-10 mb-4"></div>
                 )}
                 
-                <div className="flex flex-wrap gap-x-4 gap-y-2 text-xs font-medium text-zinc-500">
-                  {project.hasMedia && <span className="flex items-center gap-1.5"><span className="w-1.5 h-1.5 rounded-full bg-emerald-500/50"></span>Media</span>}
+                <div className="flex flex-wrap gap-x-4 gap-y-2 text-xs font-medium text-text-dim">
+                  {project.hasMedia && <span className="flex items-center gap-1.5"><span className="w-1.5 h-1.5 rounded-full bg-status-success opacity-80"></span>Media</span>}
                   <span>{project.transcriptCount} segments</span>
                   <span>{project.chapterCount} chapters</span>
                   {project.durationMs > 0 && (
