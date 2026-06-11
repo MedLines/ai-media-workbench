@@ -35,8 +35,11 @@ export async function replaceProjectTranscriptSegments(
   }
 
   if (segments.length === 0) {
-    await db.delete(transcriptSegments).where(eq(transcriptSegments.projectId, projectId))
-    rebuildProjectFts(projectId, [])
+    const clearSegments = sqlite.transaction(() => {
+      db.delete(transcriptSegments).where(eq(transcriptSegments.projectId, projectId)).run()
+      rebuildProjectFts(projectId, [])
+    })
+    clearSegments()
     return { success: true, insertedCount: 0 }
   }
 
@@ -53,11 +56,10 @@ export async function replaceProjectTranscriptSegments(
   const deleteAndInsert = sqlite.transaction(() => {
     db.delete(transcriptSegments).where(eq(transcriptSegments.projectId, projectId)).run()
     db.insert(transcriptSegments).values(rows).run()
+    rebuildProjectFts(projectId, rows.map((r) => ({ id: r.id, text: r.text, speaker: r.speaker })))
   })
 
   deleteAndInsert()
-
-  rebuildProjectFts(projectId, rows.map((r) => ({ id: r.id, text: r.text, speaker: r.speaker })))
 
   return { success: true, insertedCount: rows.length }
 }

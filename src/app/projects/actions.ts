@@ -1,6 +1,7 @@
 'use server'
 
 import { createLocalMediaProject } from '@/lib/server/create-local-media-project'
+import { deleteLocalMediaProject } from '@/lib/server/delete-local-media-project'
 import { validateMediaUploadInput } from '@/lib/server/validate-media-upload'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
@@ -53,12 +54,30 @@ export async function createLocalMediaProjectAction(
   redirect(`/projects/${projectId}`)
 }
 
-export async function deleteProjectsAction(projectIds: string[]) {
-  const { deleteMediaProject } = await import('@/db/queries/media-projects')
-  
+export type DeleteProjectsActionResult =
+  | { success: true; deletedCount: number }
+  | { success: false; error: string }
+
+export async function deleteProjectsAction(
+  projectIds: string[],
+): Promise<DeleteProjectsActionResult> {
+  const failures: { id: string; error: string }[] = []
+
   for (const id of projectIds) {
-    await deleteMediaProject(id)
+    const result = await deleteLocalMediaProject(id)
+    if (!result.success) {
+      failures.push({ id, error: result.error })
+    }
   }
 
   revalidatePath('/projects')
+
+  if (failures.length > 0) {
+    return {
+      success: false,
+      error: `Failed to delete ${failures.length} of ${projectIds.length} projects`,
+    }
+  }
+
+  return { success: true, deletedCount: projectIds.length }
 }

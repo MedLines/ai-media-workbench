@@ -1,4 +1,4 @@
-import { db } from '@/db/index'
+import { db, sqlite } from '@/db/index'
 import { mediaProjects, transcriptSegments } from '@/db/schema'
 import { eq, and } from 'drizzle-orm'
 import { updateSegmentFts } from './fts-sync'
@@ -29,29 +29,38 @@ export async function updateTranscriptSegment(
     setFields.speaker = input.speaker?.trim() || null
   }
 
-  await db
-    .update(transcriptSegments)
-    .set(setFields)
-    .where(and(eq(transcriptSegments.id, segmentId), eq(transcriptSegments.projectId, projectId)))
-
   const finalText = trimmed
   const finalSpeaker = input.speaker !== undefined ? (input.speaker?.trim() || null) : undefined
 
-  if (finalSpeaker !== undefined) {
-    updateSegmentFts(segmentId, projectId, finalText, finalSpeaker)
-  } else {
-    const row = db
-      .select({ speaker: transcriptSegments.speaker })
-      .from(transcriptSegments)
-      .where(eq(transcriptSegments.id, segmentId))
-      .get()
-    updateSegmentFts(segmentId, projectId, finalText, row?.speaker ?? null)
-  }
+  const updateAll = sqlite.transaction(() => {
+    const result = db
+      .update(transcriptSegments)
+      .set(setFields)
+      .where(and(eq(transcriptSegments.id, segmentId), eq(transcriptSegments.projectId, projectId)))
+      .run()
 
-  await db
-    .update(mediaProjects)
-    .set({ updatedAt: new Date() })
-    .where(eq(mediaProjects.id, projectId))
+    if (result.changes === 0) {
+      throw new Error('Segment not found')
+    }
+
+    if (finalSpeaker !== undefined) {
+      updateSegmentFts(segmentId, projectId, finalText, finalSpeaker)
+    } else {
+      const row = db
+        .select({ speaker: transcriptSegments.speaker })
+        .from(transcriptSegments)
+        .where(eq(transcriptSegments.id, segmentId))
+        .get()
+      updateSegmentFts(segmentId, projectId, finalText, row?.speaker ?? null)
+    }
+
+    db.update(mediaProjects)
+      .set({ updatedAt: new Date() })
+      .where(eq(mediaProjects.id, projectId))
+      .run()
+  })
+
+  updateAll()
 
   return { success: true, segmentId }
 }
