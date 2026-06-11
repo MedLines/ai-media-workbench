@@ -1,9 +1,15 @@
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 import { getMediaProjectById } from '@/db/queries/media-projects'
-import { formatTime } from '@/lib/workbench/format-time'
+import {
+  buildTranscriptMarkdown,
+  buildTranscriptSrt,
+  buildTranscriptText,
+  buildTranscriptVtt,
+  type TranscriptProject,
+} from './transcript-formats'
 
-const VALID_FORMATS = ['txt', 'md'] as const
+const VALID_FORMATS = ['txt', 'md', 'srt', 'vtt'] as const
 type TranscriptFormat = (typeof VALID_FORMATS)[number]
 
 function sanitizeFilename(name: string): string {
@@ -13,61 +19,14 @@ function sanitizeFilename(name: string): string {
     .slice(0, 80)
 }
 
-interface TranscriptProject {
-  title: string
-  description: string
-  transcript: { startMs: number; endMs: number; speaker?: string; text: string }[]
-}
-
-function buildTranscriptText(project: TranscriptProject): string {
-  const lines: string[] = []
-
-  lines.push(project.title)
-  lines.push('='.repeat(project.title.length))
-  lines.push('')
-
-  if (project.description) {
-    lines.push(project.description)
-    lines.push('')
-  }
-
-  for (const segment of project.transcript) {
-    const start = formatTime(segment.startMs)
-    const end = formatTime(segment.endMs)
-    const speaker = segment.speaker ? `${segment.speaker}: ` : ''
-    lines.push(`[${start} – ${end}] ${speaker}${segment.text}`)
-  }
-
-  return lines.join('\n')
-}
-
-function buildTranscriptMarkdown(project: TranscriptProject): string {
-  const lines: string[] = []
-
-  lines.push(`# ${project.title}`)
-  lines.push('')
-
-  if (project.description) {
-    lines.push(`> ${project.description}`)
-    lines.push('')
-  }
-
-  lines.push('## Transcript')
-  lines.push('')
-
-  for (const segment of project.transcript) {
-    const start = formatTime(segment.startMs)
-    const end = formatTime(segment.endMs)
-    const speaker = segment.speaker ? `**${segment.speaker}** ` : ''
-    lines.push(`- \`${start} – ${end}\` ${speaker}${segment.text}`)
-  }
-
-  return lines.join('\n')
-}
-
-const FORMAT_CONFIG: Record<TranscriptFormat, { contentType: string; build: (p: TranscriptProject) => string }> = {
-  txt: { contentType: 'text/plain; charset=utf-8', build: buildTranscriptText },
-  md: { contentType: 'text/markdown; charset=utf-8', build: buildTranscriptMarkdown },
+const FORMAT_CONFIG: Record<
+  TranscriptFormat,
+  { contentType: string; ext: string; build: (p: TranscriptProject) => string }
+> = {
+  txt: { contentType: 'text/plain; charset=utf-8', ext: 'txt', build: buildTranscriptText },
+  md: { contentType: 'text/markdown; charset=utf-8', ext: 'md', build: buildTranscriptMarkdown },
+  srt: { contentType: 'application/x-subrip; charset=utf-8', ext: 'srt', build: buildTranscriptSrt },
+  vtt: { contentType: 'text/vtt; charset=utf-8', ext: 'vtt', build: buildTranscriptVtt },
 }
 
 export async function GET(
@@ -78,7 +37,10 @@ export async function GET(
 
   const formatParam = request.nextUrl.searchParams.get('format') ?? 'txt'
   if (!VALID_FORMATS.includes(formatParam as TranscriptFormat)) {
-    return new NextResponse(`Invalid format: "${formatParam}". Valid formats: txt, md`, { status: 400 })
+    return new NextResponse(
+      `Invalid format: "${formatParam}". Valid formats: ${VALID_FORMATS.join(', ')}`,
+      { status: 400 },
+    )
   }
   const format = formatParam as TranscriptFormat
 
@@ -93,8 +55,7 @@ export async function GET(
 
   const config = FORMAT_CONFIG[format]
   const content = config.build(project)
-  const ext = format === 'md' ? 'md' : 'txt'
-  const filename = `${sanitizeFilename(project.title)}-transcript.${ext}`
+  const filename = `${sanitizeFilename(project.title)}-transcript.${config.ext}`
 
   return new NextResponse(content, {
     status: 200,

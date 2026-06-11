@@ -79,6 +79,22 @@ export function ExportDropdown({ projectId, hasTranscript, buttonDials }: Export
                   <FileText className="h-3.5 w-3.5 text-accent" />
                   <span>Transcript (.md)</span>
                 </a>
+                <a
+                  href={`/projects/${projectId}/transcript?format=srt`}
+                  onClick={() => setIsOpen(false)}
+                  className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-text-secondary hover:bg-surface-hover hover:text-text-primary transition-colors"
+                >
+                  <FileText className="h-3.5 w-3.5 text-text-secondary" />
+                  <span>Subtitles (.srt)</span>
+                </a>
+                <a
+                  href={`/projects/${projectId}/transcript?format=vtt`}
+                  onClick={() => setIsOpen(false)}
+                  className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-text-secondary hover:bg-surface-hover hover:text-text-primary transition-colors"
+                >
+                  <FileText className="h-3.5 w-3.5 text-text-secondary" />
+                  <span>Subtitles (.vtt)</span>
+                </a>
               </>
             )}
             <a
