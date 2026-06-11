@@ -73,6 +73,28 @@ function nowEpochSeconds(): number {
   return Math.floor(Date.now() / 1000)
 }
 
+function epochToDate(value: number): Date {
+  const ms = value < 10_000_000_000 ? value * 1000 : value
+  return new Date(ms)
+}
+
+export function getContentGenerationJobRecord(
+  projectId: string,
+  taskType: ContentTaskType,
+): { status: ContentGenerationJobStatus; updatedAt: Date } | null {
+  ensureContentGenerationJobsSchema()
+  const row = sqlite
+    .prepare('SELECT status, updated_at FROM content_generation_jobs WHERE project_id = ? AND task_type = ?')
+    .get(projectId, taskType) as { status: string; updated_at: number } | undefined
+
+  if (!row) return null
+
+  return {
+    status: row.status as ContentGenerationJobStatus,
+    updatedAt: epochToDate(row.updated_at),
+  }
+}
+
 export function startContentGenerationJob(projectId: string, taskType: ContentTaskType): void {
   ensureContentGenerationJobsSchema()
   const now = nowEpochSeconds()

@@ -1,7 +1,9 @@
 import { startProjectProcessingJob, isProjectProcessing } from '@/lib/server/local-job-runner'
 import { createLocalMediaProject } from './create-local-media-project'
 import { getMediaProjectById } from '@/db/queries/get-media-project'
-import { db } from '@/db/index'
+import { createMediaProject, updateMediaProjectJobState } from '@/db/queries/update-media-project'
+import { deleteMediaProject } from '@/db/queries/delete-media-project'
+import { db, sqlite } from '@/db/index'
 import { mediaProjects } from '@/db/schema'
 import { eq } from 'drizzle-orm'
 import { deleteProjectMediaDirectory } from './local-media-storage'
@@ -122,7 +124,65 @@ async function check() {
     }
     console.log('   Re-processing completed successfully')
 
-    console.log('\n10. Cleaning up...')
+    console.log('\n10. Verifying persisted fresh active job blocks start (empty in-memory guard)...')
+    const persistProjectId = `proj-persist-gate-${Date.now()}`
+    await createMediaProject({
+      id: persistProjectId,
+      title: 'Persist Gate Test',
+      runtimeMode: 'local',
+      jobState: { status: 'idle', progress: 0 },
+    })
+    await updateMediaProjectJobState(persistProjectId, { status: 'transcribing', progress: 55 })
+    const freshBlock = await startProjectProcessingJob(persistProjectId)
+    if (freshBlock.success) {
+      console.error('   FAIL: expected fresh persisted active job to block start')
+      process.exit(1)
+    }
+    if (freshBlock.error !== 'Processing is already running for this project') {
+      console.error('   FAIL: unexpected error message:', freshBlock.error)
+      process.exit(1)
+    }
+    console.log('   Fresh persisted active job blocked start:', freshBlock.error)
+
+    console.log('\n11. Verifying stale persisted active job is reclaimed...')
+    const staleProjectId = `proj-stale-reclaim-${Date.now()}`
+    await createMediaProject({
+      id: staleProjectId,
+      title: 'Stale Reclaim Test',
+      runtimeMode: 'local',
+      jobState: { status: 'idle', progress: 0 },
+    })
+    await updateMediaProjectJobState(staleProjectId, { status: 'transcribing', progress: 55 })
+    const staleSeconds = Math.floor(Date.now() / 1000) - 20 * 60
+    sqlite.prepare('UPDATE media_projects SET updated_at = ? WHERE id = ?').run(staleSeconds, staleProjectId)
+    const staleStart = await startProjectProcessingJob(staleProjectId)
+    if (!staleStart.success) {
+      console.error('   FAIL: expected stale persisted job to be reclaimed, got:', staleStart.error)
+      process.exit(1)
+    }
+    console.log('   Stale persisted job reclaimed and started')
+
+    let staleCompleted = false
+    const staleStartTime = Date.now()
+    while (Date.now() - staleStartTime < maxWaitMs) {
+      await sleep(pollIntervalMs)
+      const staleProject = await getMediaProjectById(staleProjectId)
+      if (staleProject?.jobState.status === 'completed') {
+        staleCompleted = true
+        break
+      }
+    }
+    if (!staleCompleted) {
+      console.error('   FAIL: reclaimed stale job did not complete within timeout')
+      process.exit(1)
+    }
+    console.log('   Reclaimed stale job completed successfully')
+
+    await deleteMediaProject(persistProjectId)
+    await deleteMediaProject(staleProjectId)
+    console.log('   Cleaned up persist-gate test projects')
+
+    console.log('\n12. Cleaning up...')
     await db.delete(mediaProjects).where(eq(mediaProjects.id, projectId))
     console.log('   Deleted DB row:', projectId)
     deleteProjectMediaDirectory(projectId)

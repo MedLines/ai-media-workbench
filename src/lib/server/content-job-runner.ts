@@ -4,8 +4,10 @@ import {
   startContentGenerationJob,
   completeContentGenerationJob,
   failContentGenerationJob,
+  getContentGenerationJobRecord,
   type ContentTaskType,
 } from '@/db/queries/content-generation-jobs'
+import { isJobRecordStale } from '@/lib/server/job-staleness'
 
 interface RunningTask {
   projectId: string
@@ -32,6 +34,15 @@ export function startContentJob(
   if (runningTasks.has(key)) {
     console.log(`[content-job-runner] already running projectId=${projectId} taskType=${taskType}`)
     return { success: true, status: 'already_running' }
+  }
+
+  const record = getContentGenerationJobRecord(projectId, taskType)
+  if (record?.status === 'running') {
+    if (!isJobRecordStale(record.updatedAt)) {
+      console.log(`[content-job-runner] already running (persisted) projectId=${projectId} taskType=${taskType}`)
+      return { success: true, status: 'already_running' }
+    }
+    console.log(`[content-job-runner] reclaiming stale job projectId=${projectId} taskType=${taskType}`)
   }
 
   runningTasks.set(key, { projectId, taskType })

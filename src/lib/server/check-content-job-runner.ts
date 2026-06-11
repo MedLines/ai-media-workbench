@@ -4,7 +4,11 @@ import { replaceProjectTranscriptSegments } from '@/db/queries/update-transcript
 import { deleteMediaProject } from '@/db/queries/delete-media-project'
 import { getMediaProjectById } from '@/db/queries/get-media-project'
 import { getProjectStatusResponse } from '@/lib/server/get-project-status-response'
-import { getContentGenerationStatus } from '@/db/queries/content-generation-jobs'
+import {
+  getContentGenerationStatus,
+  startContentGenerationJob,
+} from '@/db/queries/content-generation-jobs'
+import { sqlite } from '@/db/index'
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
@@ -306,7 +310,68 @@ async function check() {
     }
     console.log('   Failed status transitions back to succeeded after successful run')
 
-    console.log('\n16. Cleaning up...')
+    console.log('\n16. Verifying persisted fresh running content job blocks start (empty in-memory guard)...')
+    const persistProjectId = `proj-content-persist-${Date.now()}`
+    await createMediaProject({
+      id: persistProjectId,
+      title: 'Content Persist Gate Test',
+      runtimeMode: 'local',
+      jobState: { status: 'idle', progress: 0 },
+    })
+    await replaceProjectTranscriptSegments(persistProjectId, [
+      { text: 'Persist gate segment one.', startMs: 0, endMs: 5000 },
+    ])
+    startContentGenerationJob(persistProjectId, 'extracted-items')
+    const freshBlock = startContentJob(persistProjectId, 'extracted-items')
+    if (!freshBlock.success || freshBlock.status !== 'already_running') {
+      console.error('   FAIL: expected fresh persisted running job to return already_running, got:', freshBlock)
+      process.exit(1)
+    }
+    console.log('   Fresh persisted running job returned already_running')
+
+    console.log('\n17. Verifying stale persisted running content job is reclaimed...')
+    const staleProjectId = `proj-content-stale-${Date.now()}`
+    await createMediaProject({
+      id: staleProjectId,
+      title: 'Content Stale Reclaim Test',
+      runtimeMode: 'local',
+      jobState: { status: 'idle', progress: 0 },
+    })
+    await replaceProjectTranscriptSegments(staleProjectId, [
+      { text: 'Stale reclaim segment one.', startMs: 0, endMs: 5000 },
+    ])
+    startContentGenerationJob(staleProjectId, 'extracted-items')
+    const staleSeconds = Math.floor(Date.now() / 1000) - 20 * 60
+    sqlite
+      .prepare('UPDATE content_generation_jobs SET updated_at = ? WHERE project_id = ? AND task_type = ?')
+      .run(staleSeconds, staleProjectId, 'extracted-items')
+    const staleStart = startContentJob(staleProjectId, 'extracted-items')
+    if (!staleStart.success || staleStart.status !== 'started') {
+      console.error('   FAIL: expected stale persisted job to be reclaimed with started, got:', staleStart)
+      process.exit(1)
+    }
+    console.log('   Stale persisted content job reclaimed and started')
+
+    let staleDone = false
+    const staleStartTime = Date.now()
+    while (Date.now() - staleStartTime < maxWaitMs) {
+      await sleep(pollIntervalMs)
+      if (!isContentJobRunning(staleProjectId, 'extracted-items')) {
+        staleDone = true
+        break
+      }
+    }
+    if (!staleDone) {
+      console.error('   FAIL: reclaimed stale content job did not complete within timeout')
+      process.exit(1)
+    }
+    console.log('   Reclaimed stale content job completed')
+
+    await deleteMediaProject(persistProjectId)
+    await deleteMediaProject(staleProjectId)
+    console.log('   Cleaned up persist-gate test projects')
+
+    console.log('\n18. Cleaning up...')
     await deleteMediaProject(secondProjectId)
     console.log('   Deleted second project')
     await deleteMediaProject(failingProjectId)
