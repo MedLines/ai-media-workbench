@@ -121,6 +121,11 @@ export function ProjectWorkbench({
   const [activeRange, setActiveRange] = useState<ActiveRange | null>(null)
   const [playbackMs, setPlaybackMs] = useState(0)
   const [localSegments, setLocalSegments] = useState(segments)
+  const [prevSegments, setPrevSegments] = useState(segments)
+  if (segments !== prevSegments) {
+    setPrevSegments(segments)
+    setLocalSegments(segments)
+  }
   const buttonDials = useButtonDials()
   const playerDials = usePlayerDials()
   const fadeShadowDials = useFadeShadowDials()
