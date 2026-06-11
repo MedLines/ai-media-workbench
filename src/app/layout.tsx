@@ -30,9 +30,9 @@ export default function RootLayout({
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-app-bg text-text-primary">
+      <body className="flex h-dvh flex-col bg-app-bg text-text-primary">
         <AppHeader />
-        <main className="flex-1">{children}</main>
+        <main className="flex min-h-0 flex-1 flex-col overflow-y-auto">{children}</main>
         {process.env.NODE_ENV === 'development' && <InterfaceKit />}
         {process.env.NODE_ENV === 'development' && <Agentation />}
       </body>

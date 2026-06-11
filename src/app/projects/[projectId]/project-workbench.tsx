@@ -279,11 +279,11 @@ export function ProjectWorkbench({
   }
 
   return (
-    <div className="flex flex-1 gap-2 px-6 pt-[24px] pb-6 overflow-hidden h-full min-h-0 bg-app-bg">
-      {/* LEFT COLUMN: Sidebar (width 280px) */}
-      <aside className="w-sidebar shrink-0 flex flex-col overflow-hidden scrollbar-dark">
-        <section className="flex-1 flex flex-col min-h-0 bg-surface-panel border border-zinc-800 rounded-panel overflow-hidden">
-          <div className="shrink-0">
+    <div className="flex h-full min-h-0 flex-1 gap-1.5 overflow-hidden bg-app-bg px-3 pb-3 pt-3 sm:gap-2 sm:px-4 sm:pb-4 sm:pt-4 xl:gap-2 xl:px-6 xl:pb-6 xl:pt-6">
+      {/* LEFT COLUMN: Media + Chapters */}
+      <aside className="flex w-sidebar min-w-0 shrink-[1.2] flex-col overflow-hidden scrollbar-dark">
+        <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-panel border border-zinc-800 bg-surface-panel">
+          <div className="max-h-[min(38vh,300px)] shrink-0 overflow-hidden">
             <MediaDeck
               mediaKind={mediaKind}
               mediaSrc={mediaSrc}
@@ -336,29 +336,30 @@ export function ProjectWorkbench({
       </aside>
 
       {/* MIDDLE COLUMN: Transcript (Flex-1) */}
-      <section className="flex-1 min-w-0 flex flex-col h-full overflow-hidden gap-0" id="project-transcript-panel">
-        {/* Rounded-full Pill Search Bar (KoQP4) */}
-        <div className="flex h-11 items-center justify-between rounded-panel border border-zinc-800 bg-surface-panel px-4 shrink-0">
-          <div className="flex flex-1 items-center gap-2.5">
-            <Search className="h-4 w-4 text-text-muted" />
+      <section className="@container/transcript flex h-full min-h-0 min-w-[280px] flex-1 flex-col gap-0 overflow-hidden" id="project-transcript-panel">
+        {/* Search Bar */}
+        <div className="flex h-11 shrink-0 items-center justify-between gap-2 rounded-panel border border-zinc-800 bg-surface-panel px-3 sm:px-4">
+          <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-2.5">
+            <Search className="h-4 w-4 shrink-0 text-text-muted" />
             <input
               id="project-transcript-search"
               type="search"
-              placeholder="Search transcript, insights, or speakers..."
+              placeholder="Search transcript..."
               value={searchQuery}
               onChange={(e) => handleSearchChange(e.target.value)}
-              className="w-full bg-transparent text-sm text-text-primary placeholder:text-text-muted focus:outline-none border-none py-1"
+              className="w-full min-w-0 border-none bg-transparent py-1 text-sm text-text-primary placeholder:text-text-muted focus:outline-none"
             />
           </div>
-          <div className="flex items-center gap-2 text-xs text-text-dim">
-            <span className="tabular-nums">
+          <div className="flex shrink-0 items-center gap-1 text-xs text-text-dim sm:gap-2">
+            <span className="hidden tabular-nums sm:inline">
               {matchedSegmentIds.length > 0 ? `${safeMatchIndex + 1}/${matchedSegmentIds.length}` : normalizedQuery ? '0/0' : ''}
             </span>
             <button
               type="button"
               disabled={matchedSegmentIds.length === 0}
               onClick={handlePrevMatch}
-              className="text-xs font-semibold text-text-muted hover:text-white disabled:opacity-30 px-1"
+              className="px-1 text-xs font-semibold text-text-muted hover:text-white disabled:opacity-30"
+              aria-label="Previous match"
             >
               ↑
             </button>
@@ -366,11 +367,12 @@ export function ProjectWorkbench({
               type="button"
               disabled={matchedSegmentIds.length === 0}
               onClick={handleNextMatch}
-              className="text-xs font-semibold text-text-muted hover:text-white disabled:opacity-30 px-1"
+              className="px-1 text-xs font-semibold text-text-muted hover:text-white disabled:opacity-30"
+              aria-label="Next match"
             >
               ↓
             </button>
-            <span className="w-11 min-w-[44px] max-w-[44px] rounded-badge bg-zinc-800 px-1.5 py-0.5 text-[10px] text-text-muted select-none font-mono text-center">
+            <span className="hidden w-11 min-w-[44px] max-w-[44px] select-none rounded-badge bg-zinc-800 px-1.5 py-0.5 text-center font-mono text-[10px] text-text-muted xl:inline">
               ⌘K
             </span>
           </div>
@@ -436,9 +438,9 @@ export function ProjectWorkbench({
         </div>
       </section>
 
-      {/* RIGHT COLUMN: Sidebar Q&A / Extracts */}
-      <aside className="w-sidebar shrink-0 flex flex-col justify-center bg-app-bg h-full">
-        <div className="flex flex-col gap-4 h-full border border-zinc-800 rounded-panel overflow-hidden pt-[8px] pr-[8px] pb-[8px] pl-[8px]">
+      {/* RIGHT COLUMN: Q&A / Extracts */}
+      <aside className="@container/sidebar flex h-full w-sidebar min-w-0 shrink-[1.2] flex-col justify-center bg-app-bg">
+        <div className="flex h-full flex-col gap-3 overflow-hidden rounded-panel border border-zinc-800 p-2 sm:gap-4 sm:p-2">
         {/* Tab switcher (fFcHn) */}
         <div className="grid grid-cols-2 gap-1 bg-surface-chapter border border-zinc-800 rounded-control p-1 h-11 shrink-0">
           <button
@@ -549,7 +551,7 @@ function MediaDeck({
            waveform={waveform}
            playerDials={playerDials}
            className="max-w-none"
-           videoClassName="aspect-video w-full rounded-control border border-border-strong bg-black"
+           videoClassName="aspect-video max-h-[min(28vh,220px)] w-full rounded-control border border-border-strong bg-black object-contain"
            waveformClassName="w-full overflow-hidden rounded-control border border-border-strong bg-app-bg text-text-primary gap-[6px]"
            waveClassName="min-w-0"
            waveHeader={<PlaybackDockHeader rangeLabel={rangeLabel} durationLabel={durationLabel} />}
@@ -695,7 +697,7 @@ function ItemsPanel({
             {item.reviewStatus}
           </div>
           {item.citations.ranges.length > 0 && (
-            <div className="mt-2.5 grid grid-cols-2 gap-1.5 border-t border-border-subtle pt-2.5">
+            <div className="mt-2.5 grid grid-cols-1 gap-1.5 border-t border-border-subtle pt-2.5 @sm/sidebar:grid-cols-2">
               {item.citations.ranges.map((range, rangeIndex) => (
                 <div key={`${range.segmentId}-${rangeIndex}`} className="flex gap-1.5">
                   <button

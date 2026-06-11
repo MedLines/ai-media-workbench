@@ -29,9 +29,9 @@ export default async function ProjectDetailPage({
 
   return (
     <ButtonDialsProvider>
-    <div className="h-[calc(100vh-48px)] overflow-hidden bg-app-bg text-text-primary flex flex-col font-sans antialiased">
+    <div className="flex h-[calc(100dvh-3rem)] flex-col overflow-hidden bg-app-bg text-text-primary font-sans antialiased">
       {/* Premium V7 Navigation Bar (A8BNza style, height 48px) */}
-      <header className="h-12 border-b border-border bg-app-bg flex items-center justify-between pl-[32px] pr-[32px] pt-[0px] pb-[0px] shrink-0 select-none">
+      <header className="flex h-12 shrink-0 select-none items-center justify-between border-b border-border bg-app-bg px-4 sm:px-6 xl:px-8">
         <div className="flex items-center gap-3">
           <Link
             href="/projects"

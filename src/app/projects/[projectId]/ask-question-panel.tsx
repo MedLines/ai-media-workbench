@@ -107,7 +107,7 @@ export function AskQuestionPanel({
 <div className="bg-neutral-900 border border-border-subtle rounded-[2px_14px_14px_14px] p-2.5 text-xs text-text-button max-w-[80%] break-words space-y-3">
                       <p className="leading-relaxed">{text}</p>
                       {citations.ranges.length > 0 && (
-                        <div className="mt-1 grid grid-cols-2 gap-2 border-t border-border-subtle pt-2.5">
+                        <div className="mt-1 grid grid-cols-1 gap-2 border-t border-border-subtle pt-2.5 @sm/sidebar:grid-cols-2">
                           {citations.ranges.map((range, i) => (
                             <div key={`${range.segmentId}-${i}`} className="flex gap-1.5">
                               <button

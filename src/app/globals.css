@@ -98,7 +98,7 @@
   --shadow-panel: 0 4px 20px rgba(0, 0, 0, 0.5);
   --shadow-dropdown: 0 12px 24px rgba(0, 0, 0, 0.85);
 
-  --width-sidebar: 420px;
+  --width-sidebar: clamp(240px, 22vw, 420px);
 }
 
 :root {
