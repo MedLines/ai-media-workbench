@@ -1,10 +1,35 @@
 'use client'
 
-import { useState, useTransition } from 'react'
+import React, { useMemo, useState, useTransition } from 'react'
 import type { TranscriptSegment } from '@/lib/workbench/types'
 import { formatTime } from '@/lib/workbench/format-time'
 import { updateTranscriptSegmentAction } from './actions'
 import { Scissors, Pencil, Play } from 'lucide-react'
+
+function highlightMatches(text: string, query: string): React.ReactNode {
+  if (!query) return text
+  const lowerText = text.toLowerCase()
+  const parts: React.ReactNode[] = []
+  let lastIndex = 0
+  let key = 0
+  let matchIndex = lowerText.indexOf(query)
+  while (matchIndex !== -1) {
+    if (matchIndex > lastIndex) {
+      parts.push(text.slice(lastIndex, matchIndex))
+    }
+    parts.push(
+      <mark key={key++} className="rounded bg-accent px-0.5 text-primary-foreground font-medium">
+        {text.slice(matchIndex, matchIndex + query.length)}
+      </mark>,
+    )
+    lastIndex = matchIndex + query.length
+    matchIndex = lowerText.indexOf(query, lastIndex)
+  }
+  if (lastIndex < text.length) {
+    parts.push(text.slice(lastIndex))
+  }
+  return parts.length > 0 ? <>{parts}</> : text
+}
 
 interface TranscriptSegmentRowProps {
   seg: TranscriptSegment
@@ -14,14 +39,12 @@ interface TranscriptSegmentRowProps {
   isSelected: boolean
   isHighlighted: boolean
   isPlaying: boolean
-  highlightedText: React.ReactNode
-  highlightedSpeaker: React.ReactNode | null
+  searchQuery: string
   onSegmentClick: (seg: TranscriptSegment) => void
   onSegmentEdited: (segmentId: string, newText: string, newSpeaker: string | undefined) => void
-  refCallback?: (el: HTMLElement | null) => void
 }
 
-export function TranscriptSegmentRow({
+export const TranscriptSegmentRow = React.memo(function TranscriptSegmentRow({
   seg,
   projectId,
   isMatch,
@@ -29,17 +52,24 @@ export function TranscriptSegmentRow({
   isSelected,
   isHighlighted,
   isPlaying,
-  highlightedText,
-  highlightedSpeaker,
+  searchQuery,
   onSegmentClick,
   onSegmentEdited,
-  refCallback,
 }: TranscriptSegmentRowProps) {
   const [editing, setEditing] = useState(false)
   const [editText, setEditText] = useState(seg.text)
   const [editSpeaker, setEditSpeaker] = useState(seg.speaker ?? '')
   const [pending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
+
+  const highlightedText = useMemo(
+    () => (searchQuery ? highlightMatches(seg.text, searchQuery) : seg.text),
+    [seg.text, searchQuery],
+  )
+  const highlightedSpeaker = useMemo(
+    () => (searchQuery && seg.speaker ? highlightMatches(seg.speaker, searchQuery) : null),
+    [seg.speaker, searchQuery],
+  )
 
   function handleEdit() {
     setEditText(seg.text)
@@ -75,8 +105,8 @@ export function TranscriptSegmentRow({
 
   if (editing) {
     return (
-      <li
-        ref={refCallback}
+      <div
+        role="listitem"
         className="flex gap-3 rounded-lg bg-surface-active p-3 text-sm"
         onClick={(e) => e.stopPropagation()}
       >
@@ -130,13 +160,13 @@ export function TranscriptSegmentRow({
             {error && <span className="text-xs text-red-400 ml-auto">{error}</span>}
           </div>
         </div>
-      </li>
+      </div>
     )
   }
 
   return (
-    <li
-      ref={refCallback}
+    <div
+      role="listitem"
       onClick={() => onSegmentClick(seg)}
       className={`group flex cursor-pointer items-start gap-2 rounded-control px-3 py-2 transition-colors @[520px]/transcript:items-center @[520px]/transcript:gap-3 @[520px]/transcript:px-4 ${
         isRowActive
@@ -144,10 +174,10 @@ export function TranscriptSegmentRow({
           : 'bg-transparent hover:bg-surface-hover'
       } ${!isMatch ? 'opacity-40' : ''}`}
     >
-        <span className={`flex shrink-0 items-center gap-1 tabular-nums text-[12px] font-semibold ${isRowActive ? 'text-accent' : 'text-text-muted'}`}>
-          <Play className="h-[10px] w-[10px] opacity-60" />
-          {formatTime(seg.startMs)}
-        </span>
+      <span className={`flex shrink-0 items-center gap-1 tabular-nums text-[12px] font-semibold ${isRowActive ? 'text-accent' : 'text-text-muted'}`}>
+        <Play className="h-[10px] w-[10px] opacity-60" />
+        {formatTime(seg.startMs)}
+      </span>
       <div className="min-w-0 flex-1">
         {seg.speaker && (
           <div className={`mb-1 text-xs font-semibold uppercase tracking-wider @[520px]/transcript:mb-1.5 ${isRowActive ? 'text-text-dim' : 'text-[#4d4d4d]'}`}>
@@ -182,6 +212,6 @@ export function TranscriptSegmentRow({
           <span className="hidden @[520px]/transcript:inline">Edit</span>
         </button>
       </div>
-    </li>
+    </div>
   )
-}
+})

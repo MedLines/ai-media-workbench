@@ -13,6 +13,8 @@ import type {
 } from '@/lib/workbench/types'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react'
+import { useVirtualizer } from '@tanstack/react-virtual'
+import { findSegmentIdAtMs } from '@/lib/workbench/find-segment-at-ms'
 import { AskQuestionPanel } from './ask-question-panel'
 import { ClearQaHistoryButton } from './clear-qa-history-button'
 import { GenerateChaptersButton } from './generate-chapters-button'
@@ -54,31 +56,6 @@ function formatDuration(ms: number): string {
   return formatTime(ms)
 }
 
-function highlightMatches(text: string, query: string): React.ReactNode {
-  if (!query) return text
-  const lowerText = text.toLowerCase()
-  const parts: React.ReactNode[] = []
-  let lastIndex = 0
-  let key = 0
-  let matchIndex = lowerText.indexOf(query)
-  while (matchIndex !== -1) {
-    if (matchIndex > lastIndex) {
-      parts.push(text.slice(lastIndex, matchIndex))
-    }
-    parts.push(
-      <mark key={key++} className="rounded bg-accent px-0.5 text-primary-foreground font-medium">
-        {text.slice(matchIndex, matchIndex + query.length)}
-      </mark>
-    )
-    lastIndex = matchIndex + query.length
-    matchIndex = lowerText.indexOf(query, lastIndex)
-  }
-  if (lastIndex < text.length) {
-    parts.push(text.slice(lastIndex))
-  }
-  return parts.length > 0 ? <>{parts}</> : text
-}
-
 interface ProjectWorkbenchProps {
   projectId: string
   segments: TranscriptSegment[]
@@ -110,7 +87,8 @@ export function ProjectWorkbench({
 }: ProjectWorkbenchProps) {
   const wavesurferRef = useRef<PlaybackController | null>(null)
   const rangePlaybackStartRef = useRef(false)
-  const segmentRefs = useRef<Map<string, HTMLElement>>(new Map())
+  const lastTickRef = useRef(0)
+  const transcriptScrollRef = useRef<HTMLDivElement>(null)
   const router = useRouter()
   const [, startTransition] = useTransition()
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -135,6 +113,24 @@ export function ProjectWorkbench({
   const chaptersFadeShadowStyles = getFadeShadowStyles(fadeShadowDials.chapters)
 
   const normalizedQuery = searchQuery.trim().toLowerCase()
+
+  const { segmentTimeIndex, segmentById, segmentIdToIndex } = useMemo(() => {
+    const segmentTimeIndex = localSegments
+      .map((seg, i) => ({ startMs: seg.startMs, endMs: seg.endMs, id: seg.id, i }))
+      .sort((a, b) => a.startMs - b.startMs)
+    const segmentById = new Map(localSegments.map((seg) => [seg.id, seg]))
+    const segmentIdToIndex = new Map(localSegments.map((seg, i) => [seg.id, i]))
+    return { segmentTimeIndex, segmentById, segmentIdToIndex }
+  }, [localSegments])
+
+  const transcriptVirtualizer = useVirtualizer({
+    count: localSegments.length,
+    getScrollElement: () => transcriptScrollRef.current,
+    estimateSize: () => 64,
+    overscan: 10,
+    measureElement: (el) => el.getBoundingClientRect().height,
+  })
+
   const durationMs = useMemo(() => {
     return localSegments.reduce((max, seg) => Math.max(max, seg.endMs), 0)
   }, [localSegments])
@@ -176,11 +172,15 @@ export function ProjectWorkbench({
 
   const currentPlaybackSegment = useMemo(() => {
     if (localSegments.length === 0) return null
-    return localSegments.find((seg) => playbackFocusMs >= seg.startMs && playbackFocusMs < seg.endMs)
-      ?? localSegments.find((seg) => seg.id === selectedSegment?.id)
+    const idAtMs = findSegmentIdAtMs(segmentTimeIndex, playbackFocusMs)
+    if (idAtMs) {
+      const fromTime = segmentById.get(idAtMs)
+      if (fromTime) return fromTime
+    }
+    return localSegments.find((seg) => seg.id === selectedSegment?.id)
       ?? localSegments.at(-1)
       ?? null
-  }, [localSegments, playbackFocusMs, selectedSegment?.id])
+  }, [localSegments, playbackFocusMs, selectedSegment?.id, segmentTimeIndex, segmentById])
 
   const currentChapter = useMemo(() => {
     if (chapters.length === 0) return null
@@ -189,27 +189,22 @@ export function ProjectWorkbench({
 
   useEffect(() => {
     if (!activeSegmentId) return
-    const el = segmentRefs.current.get(activeSegmentId)
-    el?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
-  }, [activeSegmentId])
+    const index = segmentIdToIndex.get(activeSegmentId)
+    if (index === undefined) return
+    transcriptVirtualizer.scrollToIndex(index, { align: 'auto', behavior: 'smooth' })
+  }, [activeSegmentId, segmentIdToIndex, transcriptVirtualizer])
 
   useEffect(() => {
     if (!currentPlaybackSegment) return
-    const el = segmentRefs.current.get(currentPlaybackSegment.id)
-    if (!el) return
-    const container = el.closest('.overflow-y-auto')
-    if (!container) return
-    const containerRect = container.getBoundingClientRect()
-    const elRect = el.getBoundingClientRect()
-    const margin = 12
-    if (elRect.top < containerRect.top + margin || elRect.bottom > containerRect.bottom - margin) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    }
-  }, [currentPlaybackSegment?.id])
+    const index = segmentIdToIndex.get(currentPlaybackSegment.id)
+    if (index === undefined) return
+    transcriptVirtualizer.scrollToIndex(index, { align: 'auto', behavior: 'smooth' })
+  }, [currentPlaybackSegment?.id, segmentIdToIndex, transcriptVirtualizer])
 
   const playRange = useCallback((startMs: number, endMs: number, segmentId: string | null) => {
     const player = wavesurferRef.current
     if (!player) return
+    lastTickRef.current = startMs
     setPlaybackMs(startMs)
     rangePlaybackStartRef.current = true
     if (endMs <= startMs) {
@@ -231,7 +226,11 @@ export function ProjectWorkbench({
   }, [])
 
   const handlePlayerTimeUpdate = useCallback((currentTime: number) => {
-    setPlaybackMs(currentTime * 1000)
+    const ms = currentTime * 1000
+    if (Math.abs(ms - lastTickRef.current) >= 250) {
+      lastTickRef.current = ms
+      setPlaybackMs(ms)
+    }
     const player = wavesurferRef.current
     if (!player || !activeRange) return
     if (currentTime >= activeRange.endMs / 1000) {
@@ -252,11 +251,22 @@ export function ProjectWorkbench({
     setHighlightedSegmentId(null)
   }, [])
 
-  function handleSegmentClick(seg: TranscriptSegment) {
+  const handleSegmentClick = useCallback((seg: TranscriptSegment) => {
     playRange(seg.startMs, seg.endMs, seg.id)
     setSelectedId(seg.id)
     setHighlightedSegmentId(null)
-  }
+  }, [playRange])
+
+  const handleSegmentEdited = useCallback((segmentId: string, newText: string, newSpeaker: string | undefined) => {
+    setLocalSegments((prev) =>
+      prev.map((s) =>
+        s.id === segmentId ? { ...s, text: newText, speaker: newSpeaker } : s,
+      ),
+    )
+    startTransition(() => {
+      router.refresh()
+    })
+  }, [router, startTransition])
 
   function handleCitationClick(startMs: number, endMs: number, segmentId: string) {
     playRange(startMs, endMs, segmentId)
@@ -387,7 +397,8 @@ export function ProjectWorkbench({
         <div className="flex-1 mt-[8px] border border-border rounded-panel flex flex-col min-h-0 bg-surface-panel overflow-hidden">
           <div className="relative flex-1 min-h-0">
             <div
-              className="h-full min-h-0 overflow-y-auto p-3 pr-[4px] space-y-1 scrollbar-dark"
+              ref={transcriptScrollRef}
+              className="h-full min-h-0 overflow-y-auto p-3 pr-[4px] scrollbar-dark"
               style={{ WebkitMaskImage: transcriptFadeShadowStyles.maskImage, maskImage: transcriptFadeShadowStyles.maskImage }}
             >
               {localSegments.length === 0 ? (
@@ -395,41 +406,44 @@ export function ProjectWorkbench({
                   No transcript yet. Start processing to generate searchable transcript segments.
                 </div>
               ) : (
-                <ol className="space-y-1 text-sm pb-[8px] pt-[8px]">
-                  {localSegments.map((seg) => {
+                <ol
+                  className="relative w-full text-sm pb-[8px] pt-[8px]"
+                  style={{ height: `${transcriptVirtualizer.getTotalSize()}px` }}
+                >
+                  {transcriptVirtualizer.getVirtualItems().map((virtualRow) => {
+                    const seg = localSegments[virtualRow.index]
                     const isMatch = matchSet ? matchSet.has(seg.id) : true
                     const isActiveMatch = activeSegmentId === seg.id
                     const isSelected = selectedId === seg.id
                     const isHighlighted = highlightedSegmentId === seg.id
                     const isPlaying = activeRange?.segmentId === seg.id || (!selectedId && currentPlaybackSegment?.id === seg.id)
                     return (
-                      <TranscriptSegmentRow
+                      <li
                         key={seg.id}
-                        seg={seg}
-                        projectId={projectId}
-                        isMatch={isMatch}
-                        isActiveMatch={isActiveMatch}
-                        isSelected={isSelected}
-                        isHighlighted={isHighlighted}
-                        isPlaying={isPlaying}
-                        highlightedText={matchSet ? highlightMatches(seg.text, normalizedQuery) : seg.text}
-                        highlightedSpeaker={matchSet && seg.speaker ? highlightMatches(seg.speaker, normalizedQuery) : null}
-                        onSegmentClick={handleSegmentClick}
-                        onSegmentEdited={(segmentId, newText, newSpeaker) => {
-                          setLocalSegments((prev) =>
-                            prev.map((s) =>
-                              s.id === segmentId ? { ...s, text: newText, speaker: newSpeaker } : s,
-                            ),
-                          )
-                          startTransition(() => {
-                            router.refresh()
-                          })
+                        data-index={virtualRow.index}
+                        ref={transcriptVirtualizer.measureElement}
+                        className="pb-1"
+                        style={{
+                          position: 'absolute',
+                          top: 0,
+                          left: 0,
+                          width: '100%',
+                          transform: `translateY(${virtualRow.start}px)`,
                         }}
-                        refCallback={(el) => {
-                          if (el) segmentRefs.current.set(seg.id, el)
-                          else segmentRefs.current.delete(seg.id)
-                        }}
-                      />
+                      >
+                        <TranscriptSegmentRow
+                          seg={seg}
+                          projectId={projectId}
+                          isMatch={isMatch}
+                          isActiveMatch={isActiveMatch}
+                          isSelected={isSelected}
+                          isHighlighted={isHighlighted}
+                          isPlaying={isPlaying}
+                          searchQuery={matchSet ? normalizedQuery : ''}
+                          onSegmentClick={handleSegmentClick}
+                          onSegmentEdited={handleSegmentEdited}
+                        />
+                      </li>
                     )
                   })}
                 </ol>
