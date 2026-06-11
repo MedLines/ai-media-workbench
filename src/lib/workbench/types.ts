@@ -49,6 +49,17 @@ export interface AnswerBlock {
   citations: SourceCitation
 }
 
+export type QaBlock =
+  | { kind: 'paragraph'; text: string; citations?: SourceCitation }
+  | { kind: 'quote'; text: string; attribution?: string; citations?: SourceCitation }
+  | { kind: 'list'; items: string[]; citations?: SourceCitation }
+
+export interface StructuredAnswer {
+  kind: 'blocks'
+  blocks: QaBlock[]
+  citations: SourceCitation
+}
+
 export interface UserQaMessage {
   id: string
   role: 'user'
@@ -56,7 +67,7 @@ export interface UserQaMessage {
   timestamp: number
 }
 
-export type AssistantQaContent = string | AnswerBlock
+export type AssistantQaContent = string | AnswerBlock | StructuredAnswer
 
 export interface AssistantQaMessage {
   id: string

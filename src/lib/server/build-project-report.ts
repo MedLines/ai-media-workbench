@@ -1,4 +1,4 @@
-import type { Chapter, ExtractedItem, QaMessage, TranscriptSegment } from '@/lib/workbench/types'
+import type { AssistantQaContent, Chapter, ExtractedItem, QaBlock, QaMessage, TranscriptSegment } from '@/lib/workbench/types'
 import { formatTime } from '@/lib/workbench/format-time'
 
 interface ReportProject {
@@ -26,16 +26,37 @@ function formatCitationRanges(item: ExtractedItem): string {
     .join(', ')
 }
 
-function formatAnswerContent(content: string | { text: string; citations: { ranges: Array<{ segmentId: string; startMs: number; endMs: number }> } }): string {
-  if (typeof content === 'string') return content
-  const lines = [content.text]
-  if (content.citations?.ranges?.length) {
-    lines.push('')
-    lines.push('*Citations:*')
-    for (const r of content.citations.ranges) {
-      lines.push(`  - ${formatTime(r.startMs)}–${formatTime(r.endMs)} (${r.segmentId})`)
-    }
+function formatBlockCitations(ranges: Array<{ segmentId: string; startMs: number; endMs: number }>): string[] {
+  if (!ranges.length) return []
+  const lines = ['', '*Citations:*']
+  for (const r of ranges) {
+    lines.push(`  - ${formatTime(r.startMs)}–${formatTime(r.endMs)} (${r.segmentId})`)
   }
+  return lines
+}
+
+function formatQaBlock(block: QaBlock): string {
+  if (block.kind === 'paragraph') {
+    return [block.text, ...formatBlockCitations(block.citations?.ranges ?? [])].join('\n')
+  }
+  if (block.kind === 'quote') {
+    const lines = [`> ${block.text}`]
+    if (block.attribution) lines.push(`> — ${block.attribution}`)
+    lines.push(...formatBlockCitations(block.citations?.ranges ?? []))
+    return lines.join('\n')
+  }
+  const lines = block.items.map((item) => `- ${item}`)
+  lines.push(...formatBlockCitations(block.citations?.ranges ?? []))
+  return lines.join('\n')
+}
+
+function formatAnswerContent(content: AssistantQaContent): string {
+  if (typeof content === 'string') return content
+  if ('kind' in content && content.kind === 'blocks') {
+    return content.blocks.map(formatQaBlock).join('\n\n')
+  }
+  const lines = ['text' in content ? content.text : '']
+  lines.push(...formatBlockCitations(content.citations?.ranges ?? []))
   return lines.join('\n')
 }
 

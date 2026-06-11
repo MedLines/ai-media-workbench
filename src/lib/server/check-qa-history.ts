@@ -75,11 +75,20 @@ async function check() {
   }
 
   if (typeof assistantMsg.content === 'string') {
-    console.error(`   FAIL: Assistant content should be an AnswerBlock, got string`)
+    console.error(`   FAIL: Assistant content should be an AnswerBlock or StructuredAnswer, got string`)
+    process.exit(1)
+  }
+
+  if ('kind' in assistantMsg.content && assistantMsg.content.kind === 'blocks') {
+    console.error('   FAIL: Legacy append should persist AnswerBlock, not StructuredAnswer')
     process.exit(1)
   }
 
   const assistantContent = assistantMsg.content
+  if (!('text' in assistantContent)) {
+    console.error('   FAIL: Legacy append should persist AnswerBlock with text field')
+    process.exit(1)
+  }
   if (assistantContent.text !== 'The host discusses how artificial intelligence has changed thinking about creativity.') {
     console.error(`   FAIL: Assistant text mismatch: "${assistantContent.text}"`)
     process.exit(1)

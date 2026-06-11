@@ -3,15 +3,11 @@
 import { cn } from '@/lib/utils'
 import { useState, useTransition, useMemo } from 'react'
 import type { QaMessage } from '@/lib/workbench/types'
-import { formatTime } from '@/lib/workbench/format-time'
 import { askProjectQuestionAction } from './actions'
-import { ArrowUp, Scissors, Play, Loader2 } from 'lucide-react'
+import { AnswerBlocksRenderer } from './answer-blocks'
+import { ArrowUp, Loader2 } from 'lucide-react'
 import type { ButtonDials } from './button-dials'
 import type { FadeShadowStyles } from './fade-shadow-dials'
-
-function clipHref(projectId: string, startMs: number, endMs: number): string {
-  return `/projects/${projectId}/clip?startMs=${startMs}&endMs=${endMs}`
-}
 
 interface AskQuestionPanelProps {
   projectId: string
@@ -95,77 +91,18 @@ export function AskQuestionPanel({
                   )
                 }
 
-                const content = msg.content
-                const text = typeof content === 'string' ? content : content.text
-                const citations = typeof content === 'string' ? { ranges: [] } : content.citations
-
                 return (
                   <div key={msg.id} className="flex items-start gap-2.5">
                     <div className="w-7 h-7 shrink-0 rounded-full bg-accent flex items-center justify-center text-[8px] font-bold text-white uppercase select-none">
                       AI
                     </div>
 <div className="bg-neutral-900 border border-border-subtle rounded-[2px_14px_14px_14px] p-2.5 text-xs text-text-button max-w-[80%] break-words space-y-3">
-                      <p className="leading-relaxed">{text}</p>
-                      {citations.ranges.length > 0 && (
-                        <div className="mt-1 grid grid-cols-1 gap-2 border-t border-border-subtle pt-2.5 @sm/sidebar:grid-cols-2">
-                          {citations.ranges.map((range, i) => (
-                            <div key={`${range.segmentId}-${i}`} className="flex gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => onCitationClick(range.startMs, range.endMs, range.segmentId)}
-                                className="flex-1 flex items-center justify-center gap-1 px-2 py-1 font-semibold transition"
-                                style={{
-                                  backgroundColor: citationDials.bgColor,
-                                  boxShadow: `0 0 0 ${parseFloat(citationDials.borderWidth) || 0}px ${citationDials.borderColor}`,
-                                  color: citationDials.textColor,
-                                  fontSize: citationDials.fontSize,
-                                  borderRadius: parseFloat(citationDials.borderRadius) || 0,
-                                }}
-                                onMouseEnter={(e) => {
-                                  e.currentTarget.style.boxShadow = `0 0 0 ${parseFloat(citationDials.borderWidth) || 0}px ${citationDials.hoverBorderColor}`
-                                  e.currentTarget.style.backgroundColor = citationDials.hoverBgColor
-                                  e.currentTarget.style.color = citationDials.hoverTextColor
-                                }}
-                                onMouseLeave={(e) => {
-                                  e.currentTarget.style.boxShadow = `0 0 0 ${parseFloat(citationDials.borderWidth) || 0}px ${citationDials.borderColor}`
-                                  e.currentTarget.style.backgroundColor = citationDials.bgColor
-                                  e.currentTarget.style.color = citationDials.textColor
-                                }}
-                                title="Play source"
-                              >
-                                <Play className="h-[10px] w-[10px]" />
-                                {formatTime(range.startMs)}
-                              </button>
-                              <a
-                                href={clipHref(projectId, range.startMs, range.endMs)}
-                                download
-                                className="flex-1 flex items-center justify-center gap-1 px-2 py-1 font-semibold transition"
-                                style={{
-                                  backgroundColor: citationDials.bgColor,
-                                  boxShadow: `0 0 0 ${parseFloat(citationDials.borderWidth) || 0}px ${citationDials.borderColor}`,
-                                  color: citationDials.textColor,
-                                  fontSize: citationDials.fontSize,
-                                  borderRadius: parseFloat(citationDials.borderRadius) || 0,
-                                }}
-                                onMouseEnter={(e) => {
-                                  e.currentTarget.style.boxShadow = `0 0 0 ${parseFloat(citationDials.borderWidth) || 0}px ${citationDials.hoverBorderColor}`
-                                  e.currentTarget.style.backgroundColor = citationDials.hoverBgColor
-                                  e.currentTarget.style.color = citationDials.hoverTextColor
-                                }}
-                                onMouseLeave={(e) => {
-                                  e.currentTarget.style.boxShadow = `0 0 0 ${parseFloat(citationDials.borderWidth) || 0}px ${citationDials.borderColor}`
-                                  e.currentTarget.style.backgroundColor = citationDials.bgColor
-                                  e.currentTarget.style.color = citationDials.textColor
-                                }}
-                                title="Download clip"
-                              >
-                                <Scissors className="h-[10px] w-[10px]" />
-                                Clip
-                              </a>
-                            </div>
-                          ))}
-                        </div>
-                      )}
+                      <AnswerBlocksRenderer
+                        content={msg.content}
+                        projectId={projectId}
+                        onCitationClick={onCitationClick}
+                        citationDials={citationDials}
+                      />
                     </div>
                   </div>
                 )

@@ -1,4 +1,5 @@
 import type { QaMessage, SourceRange } from '@/lib/workbench/types'
+import { flattenAssistantQaText, getAssistantQaCitations } from '@/lib/workbench/flatten-assistant-content'
 import { SourceCitationCard } from './source-citation-card'
 
 interface QaMessageProps {
@@ -53,16 +54,19 @@ function AssistantContent({
     )
   }
 
+  const text = flattenAssistantQaText(content)
+  const citations = getAssistantQaCitations(content)
+
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-sm text-zinc-800 dark:text-zinc-200">{content.text}</p>
-      {content.citations.ranges.length > 0 && (
+      <p className="text-sm text-zinc-800 dark:text-zinc-200">{text}</p>
+      {citations.ranges.length > 0 && (
         <div className="flex flex-col gap-2">
           <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
             Sources
           </span>
           <div className="flex flex-col gap-1.5">
-            {content.citations.ranges.map((range) => (
+            {citations.ranges.map((range) => (
               <SourceCitationCard
                 key={`${range.segmentId}-${range.startMs}`}
                 range={range}

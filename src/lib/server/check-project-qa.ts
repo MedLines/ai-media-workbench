@@ -35,21 +35,21 @@ async function check() {
     console.error(`   FAIL: ${answerResult.error}`)
     process.exit(1)
   }
-  console.log(`   Answer: ${answerResult.result.answer}`)
-  console.log(`   Citations: ${answerResult.result.citations.length}`)
-  for (const cit of answerResult.result.citations) {
+  console.log(`   Blocks: ${answerResult.result.blocks.length}`)
+  console.log(`   Citations: ${answerResult.result.citations.ranges.length}`)
+  for (const cit of answerResult.result.citations.ranges) {
     console.log(`     segment_id=${cit.segmentId} ${cit.startMs}-${cit.endMs}ms`)
   }
 
-  if (!answerResult.result.answer || answerResult.result.answer.trim().length === 0) {
-    console.error('   FAIL: Answer should be non-empty')
+  if (answerResult.result.blocks.length === 0) {
+    console.error('   FAIL: Answer should have at least one block')
     process.exit(1)
   }
-  if (answerResult.result.citations.length === 0) {
+  if (answerResult.result.citations.ranges.length === 0) {
     console.error('   FAIL: Answer should have at least one citation')
     process.exit(1)
   }
-  for (const cit of answerResult.result.citations) {
+  for (const cit of answerResult.result.citations.ranges) {
     if (!cit.segmentId) {
       console.error('   FAIL: Citation should have a segmentId')
       process.exit(1)
@@ -88,7 +88,7 @@ async function check() {
     process.exit(1)
   }
   const validIds = new Set(project.transcript.map((seg) => seg.id))
-  for (const cit of answerResult.result.citations) {
+  for (const cit of answerResult.result.citations.ranges) {
     if (!validIds.has(cit.segmentId)) {
       console.error(`   FAIL: Citation references unknown segment_id "${cit.segmentId}"`)
       process.exit(1)
@@ -102,16 +102,19 @@ async function check() {
     console.error(`   FAIL: ${keywordResult.error}`)
     process.exit(1)
   }
-  if (!keywordResult.result.answer || keywordResult.result.answer.trim().length === 0) {
-    console.error('   FAIL: Keyword answer should be non-empty')
+  if (keywordResult.result.blocks.length === 0) {
+    console.error('   FAIL: Keyword answer should have blocks')
     process.exit(1)
   }
-  if (keywordResult.result.citations.length === 0) {
+  if (keywordResult.result.citations.ranges.length === 0) {
     console.error('   FAIL: Keyword answer should have at least one citation')
     process.exit(1)
   }
-  console.log(`   Keyword answer: ${keywordResult.result.answer.substring(0, 80)}...`)
-  console.log(`   Keyword citations: ${keywordResult.result.citations.length}`)
+  const keywordPreview = keywordResult.result.blocks
+    .map((block) => (block.kind === 'list' ? block.items.join('; ') : block.text))
+    .join(' ')
+  console.log(`   Keyword answer: ${keywordPreview.substring(0, 80)}...`)
+  console.log(`   Keyword citations: ${keywordResult.result.citations.ranges.length}`)
   console.log('   Keyword matching: OK')
 
   console.log('\n8. Testing parseAnswerModelOutput helpers...')
@@ -130,20 +133,20 @@ async function check() {
     ],
   })
   const parsedCanonical = parseAnswerModelOutput(canonicalJson, sampleTranscript)
-  if (parsedCanonical.error && parsedCanonical.citations.length === 0) {
+  if (!parsedCanonical.structured) {
     console.error(`   FAIL: Should parse canonical JSON. Error: ${parsedCanonical.error}`)
     process.exit(1)
   }
-  if (!parsedCanonical.answer) {
-    console.error('   FAIL: Should have non-empty answer')
+  if (parsedCanonical.structured.blocks.length !== 1 || parsedCanonical.structured.blocks[0].kind !== 'paragraph') {
+    console.error('   FAIL: Legacy answer should wrap to a single paragraph block')
     process.exit(1)
   }
-  if (parsedCanonical.citations.length !== 1) {
-    console.error(`   FAIL: Expected 1 citation, got ${parsedCanonical.citations.length}`)
+  if (parsedCanonical.structured.citations.ranges.length !== 1) {
+    console.error(`   FAIL: Expected 1 citation, got ${parsedCanonical.structured.citations.ranges.length}`)
     process.exit(1)
   }
-  if (parsedCanonical.citations[0].segmentId !== 'seg-c') {
-    console.error(`   FAIL: Expected segment_id "seg-c", got "${parsedCanonical.citations[0].segmentId}"`)
+  if (parsedCanonical.structured.citations.ranges[0].segmentId !== 'seg-c') {
+    console.error(`   FAIL: Expected segment_id "seg-c", got "${parsedCanonical.structured.citations.ranges[0].segmentId}"`)
     process.exit(1)
   }
   console.log('   8a. Canonical { answer, citations } shape: OK')
@@ -157,8 +160,8 @@ async function check() {
     ],
   })
   const parsedMulti = parseAnswerModelOutput(multiCitationJson, sampleTranscript)
-  if (parsedMulti.citations.length !== 2) {
-    console.error(`   FAIL: Expected 2 citations, got ${parsedMulti.citations.length}`)
+  if (!parsedMulti.structured || parsedMulti.structured.citations.ranges.length !== 2) {
+    console.error(`   FAIL: Expected 2 citations, got ${parsedMulti.structured?.citations.ranges.length ?? 0}`)
     process.exit(1)
   }
   console.log('   8b. Multiple citations: OK')
@@ -172,12 +175,12 @@ async function check() {
     ],
   })
   const parsedUnknown = parseAnswerModelOutput(unknownSegJson, sampleTranscript)
-  if (parsedUnknown.citations.length !== 1) {
-    console.error(`   FAIL: Should have 1 valid citation (skipping unknown), got ${parsedUnknown.citations.length}`)
+  if (!parsedUnknown.structured || parsedUnknown.structured.citations.ranges.length !== 1) {
+    console.error(`   FAIL: Should have 1 valid citation (skipping unknown), got ${parsedUnknown.structured?.citations.ranges.length ?? 0}`)
     process.exit(1)
   }
-  if (parsedUnknown.citations[0].segmentId !== 'seg-a') {
-    console.error(`   FAIL: Valid citation should be seg-a, got ${parsedUnknown.citations[0].segmentId}`)
+  if (parsedUnknown.structured.citations.ranges[0].segmentId !== 'seg-a') {
+    console.error(`   FAIL: Valid citation should be seg-a, got ${parsedUnknown.structured.citations.ranges[0].segmentId}`)
     process.exit(1)
   }
   console.log('   8c. Unknown segment_id skipped: OK')
@@ -247,12 +250,8 @@ async function check() {
     citations: [{ segment_id: 'seg-c', startMs: 15000, endMs: 30000 }],
   }) + '\n```'
   const parsedFenced = parseAnswerModelOutput(fencedJson, sampleTranscript)
-  if (parsedFenced.error && parsedFenced.citations.length === 0) {
+  if (!parsedFenced.structured) {
     console.error(`   FAIL: Should parse fenced JSON. Error: ${parsedFenced.error}`)
-    process.exit(1)
-  }
-  if (!parsedFenced.answer) {
-    console.error('   FAIL: Should have answer from fenced JSON')
     process.exit(1)
   }
   console.log('   8h. JSON in markdown code fence: OK')
@@ -263,7 +262,7 @@ async function check() {
     citations: [{ segment_id: 'seg-c', startMs: 15000, endMs: 30000 }],
   }) + '\nEnd.'
   const parsedProse = parseAnswerModelOutput(proseWrapped, sampleTranscript)
-  if (parsedProse.error && parsedProse.citations.length === 0) {
+  if (!parsedProse.structured) {
     console.error(`   FAIL: Should parse prose-wrapped JSON. Error: ${parsedProse.error}`)
     process.exit(1)
   }
@@ -293,16 +292,16 @@ async function check() {
     citations: [{ segment_id: 'seg-a' }],
   })
   const parsedMissingMs = parseAnswerModelOutput(missingMsJson, sampleTranscript)
-  if (parsedMissingMs.error && parsedMissingMs.citations.length === 0) {
+  if (!parsedMissingMs.structured) {
     console.error(`   FAIL: Should accept citation with missing startMs/endMs. Error: ${parsedMissingMs.error}`)
     process.exit(1)
   }
-  if (parsedMissingMs.citations[0].startMs !== 0) {
-    console.error(`   FAIL: Should default startMs to segment's startMs. Got ${parsedMissingMs.citations[0].startMs}`)
+  if (parsedMissingMs.structured.citations.ranges[0].startMs !== 0) {
+    console.error(`   FAIL: Should default startMs to segment's startMs. Got ${parsedMissingMs.structured.citations.ranges[0].startMs}`)
     process.exit(1)
   }
-  if (parsedMissingMs.citations[0].endMs !== 5000) {
-    console.error(`   FAIL: Should default endMs to segment's endMs. Got ${parsedMissingMs.citations[0].endMs}`)
+  if (parsedMissingMs.structured.citations.ranges[0].endMs !== 5000) {
+    console.error(`   FAIL: Should default endMs to segment's endMs. Got ${parsedMissingMs.structured.citations.ranges[0].endMs}`)
     process.exit(1)
   }
   console.log('   8l. Missing startMs/endMs defaults to segment values: OK')
@@ -313,15 +312,78 @@ async function check() {
     citations: [{ segmentId: 'seg-b', startMs: 5000, endMs: 15000 }],
   })
   const parsedCamel = parseAnswerModelOutput(camelCaseJson, sampleTranscript)
-  if (parsedCamel.error && parsedCamel.citations.length === 0) {
+  if (!parsedCamel.structured) {
     console.error(`   FAIL: Should accept camelCase segmentId. Error: ${parsedCamel.error}`)
     process.exit(1)
   }
-  if (parsedCamel.citations[0].segmentId !== 'seg-b') {
-    console.error(`   FAIL: Expected segmentId "seg-b", got "${parsedCamel.citations[0].segmentId}"`)
+  if (parsedCamel.structured.citations.ranges[0].segmentId !== 'seg-b') {
+    console.error(`   FAIL: Expected segmentId "seg-b", got "${parsedCamel.structured.citations.ranges[0].segmentId}"`)
     process.exit(1)
   }
   console.log('   8m. camelCase segmentId accepted: OK')
+
+  // 8n. Structured blocks payload
+  const blocksJson = JSON.stringify({
+    blocks: [
+      { type: 'paragraph', text: 'Summary paragraph.', citations: [{ segment_id: 'seg-a', startMs: 0, endMs: 5000 }] },
+      { type: 'quote', text: 'Exact quote.', attribution: 'Host', citations: [{ segment_id: 'seg-b', startMs: 5000, endMs: 15000 }] },
+      { type: 'list', items: ['Point one', 'Point two'], citations: [{ segment_id: 'seg-c', startMs: 15000, endMs: 30000 }] },
+    ],
+  })
+  const parsedBlocks = parseAnswerModelOutput(blocksJson, sampleTranscript)
+  if (!parsedBlocks.structured || parsedBlocks.structured.blocks.length !== 3) {
+    console.error(`   FAIL: Expected 3 blocks, got ${parsedBlocks.structured?.blocks.length ?? 0}`)
+    process.exit(1)
+  }
+  if (parsedBlocks.retryReason) {
+    console.error(`   FAIL: Valid blocks should not set retryReason, got ${parsedBlocks.retryReason}`)
+    process.exit(1)
+  }
+  console.log('   8n. Structured blocks payload: OK')
+
+  // 8o. Unknown block type rejected
+  const unknownBlockJson = JSON.stringify({
+    blocks: [{ type: 'table', text: 'nope', citations: [{ segment_id: 'seg-a', startMs: 0, endMs: 5000 }] }],
+  })
+  const parsedUnknownBlock = parseAnswerModelOutput(unknownBlockJson, sampleTranscript)
+  if (!parsedUnknownBlock.error || parsedUnknownBlock.retryReason !== 'unknown_format') {
+    console.error(`   FAIL: Unknown block type should set unknown_format. Got ${parsedUnknownBlock.retryReason}`)
+    process.exit(1)
+  }
+  console.log('   8o. Unknown block type rejected: OK')
+
+  // 8p. Hallucinated segment_id in block citation dropped, block kept
+  const badBlockCitJson = JSON.stringify({
+    blocks: [
+      {
+        type: 'paragraph',
+        text: 'Still valid.',
+        citations: [
+          { segment_id: 'seg-unknown', startMs: 0, endMs: 5000 },
+          { segment_id: 'seg-a', startMs: 0, endMs: 5000 },
+        ],
+      },
+    ],
+  })
+  const parsedBadBlockCit = parseAnswerModelOutput(badBlockCitJson, sampleTranscript)
+  if (!parsedBadBlockCit.structured || parsedBadBlockCit.structured.blocks.length !== 1) {
+    console.error('   FAIL: Block with mixed citations should be kept')
+    process.exit(1)
+  }
+  if (parsedBadBlockCit.structured.citations.ranges.length !== 1 || parsedBadBlockCit.structured.citations.ranges[0].segmentId !== 'seg-a') {
+    console.error('   FAIL: Bad block citation should be dropped, valid one kept')
+    process.exit(1)
+  }
+  console.log('   8p. Bad block citation dropped, block kept: OK')
+
+  // 8q. Empty blocks array
+  const emptyBlocksJson = JSON.stringify({ blocks: [] })
+  const parsedEmptyBlocks = parseAnswerModelOutput(emptyBlocksJson, sampleTranscript)
+  if (!parsedEmptyBlocks.error || parsedEmptyBlocks.retryReason !== 'empty_answer') {
+    console.error(`   FAIL: Empty blocks should set empty_answer, got ${parsedEmptyBlocks.retryReason}`)
+    process.exit(1)
+  }
+  console.log('   8q. Empty blocks array rejected: OK')
 
   console.log('\n9. Cleaning up...')
   await deleteMediaProject(projectId)

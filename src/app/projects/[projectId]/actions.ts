@@ -96,16 +96,22 @@ export async function askProjectQuestionAction(
 
     await appendProjectQaExchange(projectId, {
       question,
-      answer: result.result.answer,
-      citations: result.result.citations,
+      structuredAnswer: result.result,
     })
 
     revalidatePath(`/projects/${projectId}`)
 
+    const flatText = result.result.blocks
+      .map((block) => {
+        if (block.kind === 'list') return block.items.join('; ')
+        return block.text
+      })
+      .join('\n\n')
+
     return {
       success: true,
-      answer: result.result.answer,
-      citations: result.result.citations,
+      answer: flatText,
+      citations: result.result.citations.ranges,
     }
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Failed to answer question.'

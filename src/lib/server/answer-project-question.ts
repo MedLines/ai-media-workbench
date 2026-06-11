@@ -4,16 +4,11 @@ import type { AnalysisProviderErrorDetails } from '@/lib/server/analysis/types'
 import { buildAnalysisInput, buildRetryAnalysisInput, getTaskProfile } from '@/lib/server/analysis/task-profiles'
 import { getContextSelector } from '@/lib/server/context/get-context-selector'
 import { extractJsonStr } from '@/lib/server/generate-extracted-items'
-import type { SourceRange } from '@/lib/workbench/types'
-
-interface ProjectAnswer {
-  answer: string
-  citations: SourceRange[]
-}
+import type { QaBlock, SourceCitation, SourceRange, StructuredAnswer } from '@/lib/workbench/types'
 
 interface AnswerProjectQuestionSuccess {
   success: true
-  result: ProjectAnswer
+  result: StructuredAnswer
 }
 
 interface AnswerProjectQuestionError {
@@ -27,6 +22,8 @@ type TranscriptSeg = { id: string; startMs: number; endMs: number; text: string;
 
 const qaProfile = getTaskProfile('qa')
 
+const BLOCK_TYPES = new Set(['paragraph', 'quote', 'list'])
+
 const SYSTEM_PROMPT = `You are a precise Q&A assistant. You answer questions about transcripts by citing specific segments.
 
 CRITICAL RULES:
@@ -34,33 +31,33 @@ CRITICAL RULES:
 - Do NOT include reasoning or explanations.
 - Do NOT output any thinking, chain-of-thought, or internal monologue.
 - Return ONLY a valid JSON object. No markdown, no code fences, no commentary.
-- The JSON object must have "answer" (string) and "citations" (array).
-- answer must be a non-empty string grounded in the transcript.
-- citations must be an array of objects with "segment_id", "startMs", and "endMs".
+- The JSON object must have "blocks" (array of block objects).
+- Each block has "type" ("paragraph", "quote", or "list"), plus "text" or "items", and optional "citations" (array).
+- paragraph and quote blocks need non-empty "text". list blocks need non-empty "items" (array of strings).
+- quote blocks may include optional "attribution" (string).
+- citations must be objects with "segment_id", "startMs", and "endMs".
 - segment_id must be one of the ids from the transcript. Do NOT invent ids.
 - startMs and endMs must be numbers from the cited segment.
+- Use multiple blocks when helpful (paragraph for summary, quote for exact wording, list for takeaways).
 /no_think`
 
-const JSON_EXAMPLE = `{"answer":"The speaker discusses the importance of creativity in the first segment.","citations":[{"segment_id":"seg-01","startMs":0,"endMs":5000}]}`
+const JSON_EXAMPLE = `{"blocks":[{"type":"paragraph","text":"The speaker discusses creativity in the opening segment.","citations":[{"segment_id":"seg-01","startMs":0,"endMs":5000}]},{"type":"quote","text":"Creativity is the main focus.","attribution":"Host","citations":[{"segment_id":"seg-01","startMs":0,"endMs":5000}]},{"type":"list","items":["Creativity is central","The debate continues"],"citations":[{"segment_id":"seg-02","startMs":5000,"endMs":12000}]}]}`
 
 function buildLlamaPrompt(question: string, transcript: TranscriptSeg[]): string {
-  const transcriptText = transcript
-    .slice(0, 120)
-    .map((seg) => `[${seg.id}] ${seg.startMs}-${seg.endMs}ms${seg.speaker ? ` (${seg.speaker})` : ''}: ${seg.text}`)
-    .join('\n')
+  const transcriptText = formatTranscriptForPrompt(transcript)
 
-  return `Answer this question about the transcript. Return ONLY a valid JSON object with "answer" and "citations".
+  return `Answer this question about the transcript. Return ONLY a valid JSON object with a "blocks" array.
 
 Required shape:
 ${JSON_EXAMPLE}
 
 Rules:
-- "answer" must be a non-empty string that directly answers the question using only information from the transcript.
-- "citations" must be an array of objects, each with "segment_id" (must match a transcript segment id), "startMs" (number), and "endMs" (number).
-- Cite at least one segment that supports your answer. Prefer the most relevant segments.
-- If the transcript does not contain information to answer the question, say so in the answer and still cite the closest segment.
+- "blocks" must be a non-empty array. Each block has "type" (paragraph, quote, or list).
+- paragraph/quote: non-empty "text". list: non-empty "items" array of strings.
+- Each block may include "citations" with segment_id, startMs, endMs from the transcript.
+- Cite segments that support your answer. If the transcript cannot answer the question, say so in a paragraph block and cite the closest segment.
 
-Do NOT return a bare string. Do NOT return a bare array. Return ONLY the JSON object. No thinking. /no_think
+Do NOT return a bare string. Do NOT return legacy {"answer":...} unless you must. Return ONLY the JSON object. No thinking. /no_think
 
 Question: ${question}
 
@@ -69,12 +66,9 @@ ${transcriptText}`
 }
 
 function buildRepairPrompt(question: string, transcript: TranscriptSeg[]): string {
-  const transcriptText = transcript
-    .slice(0, 120)
-    .map((seg) => `[${seg.id}] ${seg.startMs}-${seg.endMs}ms${seg.speaker ? ` (${seg.speaker})` : ''}: ${seg.text}`)
-    .join('\n')
+  const transcriptText = formatTranscriptForPrompt(transcript)
 
-  return `[ERROR: Your previous response did not match the required format. You must return ONLY a valid JSON object with "answer" (string) and "citations" (array of objects with "segment_id", "startMs", "endMs"). Do NOT return a bare string. Do NOT include markdown, prose, comments, or reasoning.]
+  return `[ERROR: Your previous response did not match the required format. You must return ONLY a valid JSON object with a "blocks" array. Each block needs "type" (paragraph|quote|list), "text" or "items", and optional "citations". Do NOT return a bare string. Do NOT include markdown, prose, comments, or reasoning.]
 
 Return ONLY this shape:
 ${JSON_EXAMPLE}
@@ -88,14 +82,11 @@ ${transcriptText}`
 }
 
 function buildReasoningRetryPrompt(question: string, transcript: TranscriptSeg[]): string {
-  const transcriptText = transcript
-    .slice(0, 120)
-    .map((seg) => `[${seg.id}] ${seg.startMs}-${seg.endMs}ms${seg.speaker ? ` (${seg.speaker})` : ''}: ${seg.text}`)
-    .join('\n')
+  const transcriptText = formatTranscriptForPrompt(transcript)
 
-  return `[IMPORTANT: Your previous response produced only reasoning/thinking content with no final answer. You MUST output ONLY the JSON object below. No reasoning. No thinking. No explanation. Return ONLY {"answer": "...", "citations": [...]} /no_think]
+  return `[IMPORTANT: Your previous response produced only reasoning/thinking content with no final answer. You MUST output ONLY the JSON object below. No reasoning. No thinking. No explanation. Return ONLY {"blocks": [...]} /no_think]
 
-Return ONLY a JSON object with "answer" and "citations" answering this question. No thinking. No explanation. /no_think
+Return ONLY a JSON object with a "blocks" array answering this question. No thinking. No explanation. /no_think
 
 Question: ${question}
 
@@ -103,56 +94,46 @@ Transcript:
 ${transcriptText}`
 }
 
-interface ParsedAnswer {
-  answer: string
-  citations: SourceRange[]
-  error?: string
-  retryReason?: 'empty_answer' | 'no_citations' | 'invalid_citations' | 'malformed_json' | 'unknown_format'
+function formatTranscriptForPrompt(transcript: TranscriptSeg[]): string {
+  return transcript
+    .slice(0, 120)
+    .map((seg) => `[${seg.id}] ${seg.startMs}-${seg.endMs}ms${seg.speaker ? ` (${seg.speaker})` : ''}: ${seg.text}`)
+    .join('\n')
 }
 
-function parseAnswerModelOutput(
-  text: string,
+export type ParseAnswerRetryReason =
+  | 'empty_answer'
+  | 'no_citations'
+  | 'invalid_citations'
+  | 'malformed_json'
+  | 'unknown_format'
+
+export interface ParsedAnswerOutput {
+  structured: StructuredAnswer | null
+  error?: string
+  retryReason?: ParseAnswerRetryReason
+}
+
+function buildTranscriptMaps(transcript: TranscriptSeg[]) {
+  return {
+    validIds: new Set(transcript.map((seg) => seg.id)),
+    idToStartMs: new Map(transcript.map((seg) => [seg.id, seg.startMs])),
+    idToEndMs: new Map(transcript.map((seg) => [seg.id, seg.endMs])),
+    idToText: new Map(transcript.map((seg) => [seg.id, seg.text])),
+  }
+}
+
+export function validateCitations(
+  rawCitations: unknown,
   transcript: TranscriptSeg[],
-): ParsedAnswer {
-  const jsonStr = extractJsonStr(text)
-
-  if (!jsonStr) {
-    return { answer: '', citations: [], error: `Model output does not contain valid JSON. Output starts with: ${text.substring(0, 200)}`, retryReason: 'unknown_format' }
-  }
-
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(jsonStr)
-  } catch (e) {
-    const msg = e instanceof Error ? e.message : String(e)
-    return { answer: '', citations: [], error: `JSON parse error: ${msg}. Output starts with: ${jsonStr.substring(0, 200)}`, retryReason: 'malformed_json' }
-  }
-
-  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-    return { answer: '', citations: [], error: 'Model output is not a JSON object (expected {"answer": "...", "citations": [...]}).', retryReason: 'unknown_format' }
-  }
-
-  const obj = parsed as Record<string, unknown>
-
-  const answer = typeof obj.answer === 'string' ? obj.answer.trim() : ''
-
-  if (!answer) {
-    return { answer: '', citations: [], error: 'Model returned an empty answer.', retryReason: 'empty_answer' }
-  }
-
-  const rawCitations = Array.isArray(obj.citations) ? obj.citations : []
-
-  if (transcript.length > 0 && rawCitations.length === 0) {
-    return { answer, citations: [], error: 'Model returned no citations from a transcript with content.', retryReason: 'no_citations' }
-  }
-
-  const validIds = new Set(transcript.map((seg) => seg.id))
-  const idToStartMs = new Map(transcript.map((seg) => [seg.id, seg.startMs]))
-  const idToEndMs = new Map(transcript.map((seg) => [seg.id, seg.endMs]))
-  const idToText = new Map(transcript.map((seg) => [seg.id, seg.text]))
-
+): { citations: SourceRange[]; skippedReasons: string[] } {
+  const { validIds, idToStartMs, idToEndMs, idToText } = buildTranscriptMaps(transcript)
   const citations: SourceRange[] = []
   const skippedReasons: string[] = []
+
+  if (!Array.isArray(rawCitations)) {
+    return { citations, skippedReasons }
+  }
 
   for (const cit of rawCitations) {
     if (typeof cit !== 'object' || cit === null) {
@@ -183,12 +164,208 @@ function parseAnswerModelOutput(
     })
   }
 
-  if (transcript.length > 0 && citations.length === 0 && rawCitations.length > 0) {
-    const reasonStr = skippedReasons.length > 0 ? ` Reasons: ${skippedReasons.join('; ')}` : ''
-    return { answer, citations: [], error: `All citations were invalid.${reasonStr}`, retryReason: 'invalid_citations' }
+  return { citations, skippedReasons }
+}
+
+function mergeCitationRanges(ranges: SourceRange[]): SourceCitation {
+  const seen = new Set<string>()
+  const merged: SourceRange[] = []
+  for (const range of ranges) {
+    const key = `${range.segmentId}:${range.startMs}:${range.endMs}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    merged.push(range)
+  }
+  return { ranges: merged }
+}
+
+function wrapLegacyAnswer(answer: string, citations: SourceRange[]): StructuredAnswer {
+  const citation = mergeCitationRanges(citations)
+  return {
+    kind: 'blocks',
+    blocks: [
+      {
+        kind: 'paragraph',
+        text: answer,
+        citations: citation.ranges.length > 0 ? citation : undefined,
+      },
+    ],
+    citations: citation,
+  }
+}
+
+function parseRawBlock(
+  raw: unknown,
+  transcript: TranscriptSeg[],
+): { block: QaBlock } | { error: string; retryReason: ParseAnswerRetryReason } {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+    return { error: 'Block must be a JSON object.', retryReason: 'unknown_format' }
   }
 
-  return { answer, citations }
+  const obj = raw as Record<string, unknown>
+  const type = String(obj.type ?? '')
+  if (!BLOCK_TYPES.has(type)) {
+    return { error: `Unknown block type "${type}".`, retryReason: 'unknown_format' }
+  }
+
+  const { citations: blockCitations } = validateCitations(obj.citations, transcript)
+  const citationProp = blockCitations.length > 0 ? { citations: { ranges: blockCitations } } : {}
+
+  if (type === 'list') {
+    if (!Array.isArray(obj.items) || obj.items.length === 0) {
+      return { error: 'List block must have a non-empty "items" array.', retryReason: 'unknown_format' }
+    }
+    const items = obj.items.map((item) => String(item).trim()).filter(Boolean)
+    if (items.length === 0) {
+      return { error: 'List block items must be non-empty strings.', retryReason: 'unknown_format' }
+    }
+    return { block: { kind: 'list', items, ...citationProp } }
+  }
+
+  const text = typeof obj.text === 'string' ? obj.text.trim() : ''
+  if (!text) {
+    return { error: `${type} block must have non-empty "text".`, retryReason: 'unknown_format' }
+  }
+
+  if (type === 'quote') {
+    const attribution = typeof obj.attribution === 'string' ? obj.attribution.trim() : undefined
+    return {
+      block: {
+        kind: 'quote',
+        text,
+        ...(attribution ? { attribution } : {}),
+        ...citationProp,
+      },
+    }
+  }
+
+  return { block: { kind: 'paragraph', text, ...citationProp } }
+}
+
+function parseBlocksShape(
+  rawBlocks: unknown[],
+  transcript: TranscriptSeg[],
+): ParsedAnswerOutput {
+  if (rawBlocks.length === 0) {
+    return { structured: null, error: 'Model returned an empty blocks array.', retryReason: 'empty_answer' }
+  }
+
+  const blocks: QaBlock[] = []
+  const allRanges: SourceRange[] = []
+
+  for (const raw of rawBlocks) {
+    const parsed = parseRawBlock(raw, transcript)
+    if ('error' in parsed) {
+      return { structured: null, error: parsed.error, retryReason: parsed.retryReason }
+    }
+    blocks.push(parsed.block)
+    if (parsed.block.citations?.ranges.length) {
+      allRanges.push(...parsed.block.citations.ranges)
+    }
+  }
+
+  const citations = mergeCitationRanges(allRanges)
+
+  if (transcript.length > 0 && citations.ranges.length === 0) {
+    return {
+      structured: null,
+      error: 'Model returned blocks with no valid citations from a transcript with content.',
+      retryReason: 'no_citations',
+    }
+  }
+
+  return {
+    structured: {
+      kind: 'blocks',
+      blocks,
+      citations,
+    },
+  }
+}
+
+function parseLegacyShape(
+  obj: Record<string, unknown>,
+  transcript: TranscriptSeg[],
+): ParsedAnswerOutput {
+  const answer = typeof obj.answer === 'string' ? obj.answer.trim() : ''
+  if (!answer) {
+    return { structured: null, error: 'Model returned an empty answer.', retryReason: 'empty_answer' }
+  }
+
+  const rawCitations = Array.isArray(obj.citations) ? obj.citations : []
+  if (transcript.length > 0 && rawCitations.length === 0) {
+    return { structured: null, error: 'Model returned no citations from a transcript with content.', retryReason: 'no_citations' }
+  }
+
+  const { citations, skippedReasons } = validateCitations(rawCitations, transcript)
+
+  if (transcript.length > 0 && citations.length === 0 && rawCitations.length > 0) {
+    const reasonStr = skippedReasons.length > 0 ? ` Reasons: ${skippedReasons.join('; ')}` : ''
+    return {
+      structured: null,
+      error: `All citations were invalid.${reasonStr}`,
+      retryReason: 'invalid_citations',
+    }
+  }
+
+  return { structured: wrapLegacyAnswer(answer, citations) }
+}
+
+export function parseAnswerModelOutput(
+  text: string,
+  transcript: TranscriptSeg[],
+): ParsedAnswerOutput {
+  const jsonStr = extractJsonStr(text)
+
+  if (!jsonStr) {
+    return {
+      structured: null,
+      error: `Model output does not contain valid JSON. Output starts with: ${text.substring(0, 200)}`,
+      retryReason: 'unknown_format',
+    }
+  }
+
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(jsonStr)
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e)
+    return {
+      structured: null,
+      error: `JSON parse error: ${msg}. Output starts with: ${jsonStr.substring(0, 200)}`,
+      retryReason: 'malformed_json',
+    }
+  }
+
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    return {
+      structured: null,
+      error: 'Model output is not a JSON object (expected {"blocks": [...]}).',
+      retryReason: 'unknown_format',
+    }
+  }
+
+  const obj = parsed as Record<string, unknown>
+
+  if (Array.isArray(obj.blocks)) {
+    return parseBlocksShape(obj.blocks, transcript)
+  }
+
+  if (typeof obj.answer === 'string') {
+    return parseLegacyShape(obj, transcript)
+  }
+
+  return {
+    structured: null,
+    error: 'Model output missing "blocks" array or legacy "answer" field.',
+    retryReason: 'unknown_format',
+  }
+}
+
+function isStructuredAnswerUsable(parsed: ParsedAnswerOutput, transcript: TranscriptSeg[]): boolean {
+  if (!parsed.structured || parsed.structured.blocks.length === 0) return false
+  if (transcript.length === 0) return true
+  return parsed.structured.citations.ranges.length > 0
 }
 
 function findRelevantSegment(question: string, transcript: TranscriptSeg[]): TranscriptSeg | null {
@@ -204,21 +381,49 @@ function findRelevantSegment(question: string, transcript: TranscriptSeg[]): Tra
   return transcript[0] ?? null
 }
 
-function buildMockAnswer(question: string, transcript: TranscriptSeg[]): ProjectAnswer | null {
+function buildMockStructuredAnswer(question: string, transcript: TranscriptSeg[]): StructuredAnswer | null {
   if (transcript.length === 0) return null
 
   const relevant = findRelevantSegment(question, transcript) ?? transcript[0]
+  const second = transcript[1] ?? relevant
+  const quoteText = relevant.text.length > 120 ? `${relevant.text.substring(0, 120)}...` : relevant.text
+
+  const relevantRange: SourceRange = {
+    segmentId: relevant.id,
+    startMs: relevant.startMs,
+    endMs: relevant.endMs,
+    text: relevant.text,
+  }
+  const secondRange: SourceRange = {
+    segmentId: second.id,
+    startMs: second.startMs,
+    endMs: second.endMs,
+    text: second.text,
+  }
+
+  const blocks: QaBlock[] = [
+    {
+      kind: 'paragraph',
+      text: `Based on the transcript, this topic is discussed starting at ${formatMs(relevant.startMs)}.`,
+      citations: { ranges: [relevantRange] },
+    },
+    {
+      kind: 'quote',
+      text: quoteText,
+      ...(relevant.speaker ? { attribution: relevant.speaker } : {}),
+      citations: { ranges: [relevantRange] },
+    },
+    {
+      kind: 'list',
+      items: ['Key point from the cited segment', 'Additional context appears elsewhere in the transcript'],
+      citations: { ranges: [secondRange] },
+    },
+  ]
 
   return {
-    answer: `Based on the transcript, this topic is discussed starting at ${formatMs(relevant.startMs)}: "${relevant.text.substring(0, 120)}${relevant.text.length > 120 ? '...' : ''}"`,
-    citations: [
-      {
-        segmentId: relevant.id,
-        startMs: relevant.startMs,
-        endMs: relevant.endMs,
-        text: relevant.text,
-      },
-    ],
+    kind: 'blocks',
+    blocks,
+    citations: mergeCitationRanges([relevantRange, secondRange]),
   }
 }
 
@@ -234,6 +439,33 @@ function isRetryableEmptyContent(details: AnalysisProviderErrorDetails | undefin
   return details.emptyContent === true && details.hasReasoningContent === true
 }
 
+async function tryRepairParse(
+  question: string,
+  contextSegments: TranscriptSeg[],
+  provider: ReturnType<typeof getAnalysisProvider>,
+): Promise<AnswerProjectQuestionOutcome | null> {
+  const repairResult = await provider.generate(
+    buildRetryAnalysisInput(qaProfile, {
+      systemPrompt: SYSTEM_PROMPT,
+      userPrompt: buildRepairPrompt(question, contextSegments),
+    }),
+  )
+
+  if (!repairResult.success) {
+    return { success: false, error: `Analysis provider failed on repair attempt: ${repairResult.error}` }
+  }
+
+  const repairParsed = parseAnswerModelOutput(repairResult.text, contextSegments)
+  if (isStructuredAnswerUsable(repairParsed, contextSegments) && repairParsed.structured) {
+    return { success: true, result: repairParsed.structured }
+  }
+
+  return {
+    success: false,
+    error: repairParsed.error ?? 'Repair attempt also failed to parse model output.',
+  }
+}
+
 export async function answerProjectQuestion(
   projectId: string,
   question: string,
@@ -247,116 +479,73 @@ export async function answerProjectQuestion(
     return { success: false, error: 'Cannot answer question: project has no transcript segments' }
   }
 
-  const provider = getAnalysisProvider()
   const providerName = process.env.ANALYSIS_PROVIDER ?? 'mock'
 
-  let result: ProjectAnswer
-
   if (providerName === 'mock') {
-    const mockResult = buildMockAnswer(question, project.transcript)
+    const mockResult = buildMockStructuredAnswer(question, project.transcript)
     if (!mockResult) {
       return { success: false, error: 'No relevant transcript segments found for the question.' }
     }
-    result = mockResult
-  } else {
-    const selector = getContextSelector()
-    const contextResult = await selector.selectContext(
-      project.transcript,
-      question,
-      { projectId: project.id },
+    return { success: true, result: mockResult }
+  }
+
+  const provider = getAnalysisProvider()
+  const selector = getContextSelector()
+  const contextResult = await selector.selectContext(
+    project.transcript,
+    question,
+    { projectId: project.id },
+  )
+  const contextSegments = contextResult.segments
+
+  if (process.env.NODE_ENV !== 'production') {
+    console.log(
+      `[context-selection] strategy=${contextResult.strategy} config=${process.env.CONTEXT_STRATEGY ?? 'full'} total=${project.transcript.length} selected=${contextResult.segments.length} tokens≈${contextResult.estimatedTokens}`,
     )
-    const contextSegments = contextResult.segments
+  }
 
-    if (process.env.NODE_ENV !== 'production') {
-      console.log(
-        `[context-selection] strategy=${contextResult.strategy} config=${process.env.CONTEXT_STRATEGY ?? 'full'} total=${project.transcript.length} selected=${contextResult.segments.length} tokens≈${contextResult.estimatedTokens}`,
-      )
-    }
+  const providerResult = await provider.generate(
+    buildAnalysisInput(qaProfile, {
+      systemPrompt: SYSTEM_PROMPT,
+      userPrompt: buildLlamaPrompt(question, contextSegments),
+    }),
+  )
 
-    const providerResult = await provider.generate(
-      buildAnalysisInput(qaProfile, {
+  let finalResult = providerResult
+
+  if (!providerResult.success && isRetryableEmptyContent(providerResult.details)) {
+    console.log('[answerProjectQuestion] First attempt returned reasoning-only content. Retrying with stronger no-thinking prompt.')
+
+    const retryResult = await provider.generate(
+      buildRetryAnalysisInput(qaProfile, {
         systemPrompt: SYSTEM_PROMPT,
-        userPrompt: buildLlamaPrompt(question, contextSegments),
+        userPrompt: buildReasoningRetryPrompt(question, contextSegments),
       }),
     )
 
-    let finalResult = providerResult
-
-    if (!providerResult.success && isRetryableEmptyContent(providerResult.details)) {
-      console.log('[answerProjectQuestion] First attempt returned reasoning-only content. Retrying with stronger no-thinking prompt.')
-
-      const retryResult = await provider.generate(
-        buildRetryAnalysisInput(qaProfile, {
-          systemPrompt: SYSTEM_PROMPT,
-          userPrompt: buildReasoningRetryPrompt(question, contextSegments),
-        }),
-      )
-
-      if (retryResult.success) {
-        finalResult = retryResult
-      } else {
-        return { success: false, error: providerResult.error }
-      }
+    if (retryResult.success) {
+      finalResult = retryResult
+    } else {
+      return { success: false, error: providerResult.error }
     }
-
-    if (!finalResult.success) {
-      return { success: false, error: `Analysis provider failed: ${finalResult.error}` }
-    }
-
-    const parsed = parseAnswerModelOutput(finalResult.text, contextSegments)
-
-    if (!parsed.answer || (parsed.error && parsed.citations.length === 0)) {
-      if (parsed.retryReason) {
-        console.log(`[answerProjectQuestion] Parse error (${parsed.retryReason}): ${parsed.error}. Retrying with repair prompt.`)
-
-        const repairResult = await provider.generate(
-          buildRetryAnalysisInput(qaProfile, {
-            systemPrompt: SYSTEM_PROMPT,
-            userPrompt: buildRepairPrompt(question, contextSegments),
-          }),
-        )
-
-        if (repairResult.success) {
-          const repairParsed = parseAnswerModelOutput(repairResult.text, contextSegments)
-          if (repairParsed.answer && repairParsed.citations.length > 0) {
-            result = { answer: repairParsed.answer, citations: repairParsed.citations }
-            return { success: true, result }
-          }
-          return { success: false, error: repairParsed.error ?? 'Repair attempt also failed to parse model output.' }
-        }
-        return { success: false, error: `Analysis provider failed on repair attempt: ${repairResult.error}` }
-      }
-      return { success: false, error: parsed.error ?? 'Failed to parse model answer output.' }
-    }
-
-    if (parsed.answer && parsed.citations.length === 0 && project.transcript.length > 0) {
-      if (parsed.retryReason) {
-        console.log(`[answerProjectQuestion] No citations (${parsed.retryReason}): ${parsed.error}. Retrying with repair prompt.`)
-
-        const repairResult = await provider.generate(
-          buildRetryAnalysisInput(qaProfile, {
-            systemPrompt: SYSTEM_PROMPT,
-            userPrompt: buildRepairPrompt(question, contextSegments),
-          }),
-        )
-
-        if (repairResult.success) {
-          const repairParsed = parseAnswerModelOutput(repairResult.text, contextSegments)
-          if (repairParsed.answer && repairParsed.citations.length > 0) {
-            result = { answer: repairParsed.answer, citations: repairParsed.citations }
-            return { success: true, result }
-          }
-          return { success: false, error: repairParsed.error ?? 'Repair attempt produced no valid citations.' }
-        }
-        return { success: false, error: `Analysis provider failed on repair attempt: ${repairResult.error}` }
-      }
-      return { success: false, error: parsed.error ?? 'Answer has no citations from a transcript with content.' }
-    }
-
-    result = { answer: parsed.answer, citations: parsed.citations }
   }
 
-  return { success: true, result }
-}
+  if (!finalResult.success) {
+    return { success: false, error: `Analysis provider failed: ${finalResult.error}` }
+  }
 
-export { parseAnswerModelOutput }
+  const parsed = parseAnswerModelOutput(finalResult.text, contextSegments)
+
+  if (!isStructuredAnswerUsable(parsed, contextSegments)) {
+    if (parsed.retryReason) {
+      console.log(`[answerProjectQuestion] Parse error (${parsed.retryReason}): ${parsed.error}. Retrying with repair prompt.`)
+      return (await tryRepairParse(question, contextSegments, provider)) ?? {
+        success: false,
+        error: parsed.error ?? 'Failed to parse model answer output.',
+      }
+    }
+    return { success: false, error: parsed.error ?? 'Failed to parse model answer output.' }
+  }
+
+  return { success: true, result: parsed.structured! }
+}
