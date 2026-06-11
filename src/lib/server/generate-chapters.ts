@@ -360,7 +360,7 @@ function logChapterDiagnostics(
   console.log(`[generateChapters] stage=${stage} ${body}`)
 }
 
-function parseChaptersModelOutput(text: string, transcript: TranscriptSeg[]): ParsedOutput {
+export function parseChaptersModelOutput(text: string, transcript: TranscriptSeg[]): ParsedOutput {
   const baseDiagnostics = {
     rawParsedCount: 0,
     validChapterCount: 0,
@@ -1267,7 +1267,6 @@ export async function generateChapters(projectId: string): Promise<GenerateResul
 }
 
 export {
-  parseChaptersModelOutput,
   acceptableChapterRange,
   shouldUseRepresentativeContext,
   planCoverageChapterWindows,

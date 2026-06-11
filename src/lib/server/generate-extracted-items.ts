@@ -189,7 +189,7 @@ interface ParsedOutput {
   retryReason?: 'single_object' | 'wrong_count' | 'malformed_json' | 'unknown_format'
 }
 
-function parseExtractedItemsModelOutput(
+export function parseExtractedItemsModelOutput(
   text: string,
   transcript: TranscriptSeg[],
   expected: ItemCountRange = { min: 3, max: 3, target: 3 },
@@ -485,7 +485,6 @@ export async function generateExtractedItems(projectId: string): Promise<Generat
 export {
   extractJsonStr,
   findBalancedJson,
-  parseExtractedItemsModelOutput,
   getItemCountRange,
   shouldUseRepresentativeContext,
 }
