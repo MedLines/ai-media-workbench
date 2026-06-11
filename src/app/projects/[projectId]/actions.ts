@@ -9,6 +9,10 @@ import { answerProjectQuestion } from '@/lib/server/answer-project-question'
 import { appendProjectQaExchange } from '@/db/queries/update-qa-messages'
 import { clearProjectQaHistory } from '@/db/queries/clear-qa-messages'
 import { updateTranscriptSegment } from '@/db/queries/update-transcript-segment'
+import { updateExtractedItemReviewStatus } from '@/db/queries/update-extracted-item'
+import type { ReviewStatus } from '@/lib/workbench/types'
+
+const VALID_REVIEW_STATUSES = new Set<string>(['pending', 'useful', 'hidden'])
 
 export interface StartProcessingSuccess {
   success: true
@@ -145,6 +149,29 @@ export interface UpdateSegmentError {
 }
 
 export type UpdateSegmentResult = UpdateSegmentSuccess | UpdateSegmentError
+
+export type SetExtractedItemReviewStatusResult =
+  | { success: true }
+  | { success: false; error: string }
+
+export async function setExtractedItemReviewStatusAction(
+  projectId: string,
+  itemId: string,
+  reviewStatus: ReviewStatus,
+): Promise<SetExtractedItemReviewStatusResult> {
+  if (!VALID_REVIEW_STATUSES.has(reviewStatus)) {
+    return { success: false, error: `Invalid review status: ${reviewStatus}` }
+  }
+
+  try {
+    await updateExtractedItemReviewStatus(itemId, reviewStatus)
+    revalidatePath(`/projects/${projectId}`)
+    return { success: true }
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Failed to update review status.'
+    return { success: false, error: message }
+  }
+}
 
 export async function updateTranscriptSegmentAction(
   segmentId: string,

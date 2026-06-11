@@ -7,6 +7,7 @@ import type {
   JobState,
   MediaKind,
   QaMessage,
+  ReviewStatus,
   RuntimeMode,
   TranscriptSegment,
   WaveformData,
@@ -23,7 +24,8 @@ import { TranscriptSegmentRow } from './transcript-segment-row'
 import WavePlayer from '@/components/waves-cn/wave-player'
 import WaveVideo from '@/components/waves-cn/wave-video'
 import { usePlayerDials, type PlayerDials } from '@/components/waves-cn/player-dials'
-import { Search } from 'lucide-react'
+import { EyeOff, Search, ThumbsUp } from 'lucide-react'
+import { setExtractedItemReviewStatusAction } from './actions'
 import { useButtonDials } from './button-dials'
 import { getFadeShadowStyles, useFadeShadowDials } from './fade-shadow-dials'
 
@@ -298,7 +300,7 @@ export function ProjectWorkbench({
       {/* LEFT COLUMN: Media + Chapters */}
       <aside className="flex w-sidebar min-w-0 shrink-[1.2] flex-col overflow-hidden scrollbar-dark">
         <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-panel border border-zinc-800 bg-surface-panel">
-          <div className="max-h-[min(38vh,300px)] shrink-0 overflow-hidden">
+          <div className="shrink-0">
             <MediaDeck
               mediaKind={mediaKind}
               mediaSrc={mediaSrc}
@@ -681,6 +683,22 @@ function ChaptersPanel({
   )
 }
 
+function itemActionBase(active: boolean) {
+  return `flex items-center justify-center gap-1 rounded-control px-2 py-1 text-[10px] font-semibold border transition ${
+    active
+      ? 'bg-neutral-900 border-accent text-accent'
+      : 'bg-neutral-900 border-zinc-800 text-text-muted hover:text-white hover:border-[#333333]'
+  }`
+}
+
+function itemActionClass(active: boolean) {
+  return `${itemActionBase(active)} min-w-0 w-full`
+}
+
+function itemActionPillClass(active: boolean) {
+  return `${itemActionBase(active)} shrink-0`
+}
+
 function ItemsPanel({
   projectId,
   extractedItems,
@@ -690,6 +708,30 @@ function ItemsPanel({
   extractedItems: ExtractedItem[]
   onCitationClick: (startMs: number, endMs: number, segmentId: string) => void
 }) {
+  const [localOverrides, setLocalOverrides] = useState<Record<string, ReviewStatus>>({})
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [, startTransition] = useTransition()
+
+  const setReviewStatus = (itemId: string, nextStatus: ReviewStatus) => {
+    setErrorMessage(null)
+    setLocalOverrides((prev) => ({ ...prev, [itemId]: nextStatus }))
+    startTransition(async () => {
+      const result = await setExtractedItemReviewStatusAction(projectId, itemId, nextStatus)
+      if (!result.success) {
+        setLocalOverrides((prev) => {
+          const copy = { ...prev }
+          delete copy[itemId]
+          return copy
+        })
+        setErrorMessage(result.error)
+      }
+    })
+  }
+
+  const toggleReviewStatus = (itemId: string, current: ReviewStatus, target: 'useful' | 'hidden') => {
+    setReviewStatus(itemId, current === target ? 'pending' : target)
+  }
+
   if (extractedItems.length === 0) {
     return (
       <div className="rounded-panel border border-dashed border-border-muted bg-surface-deep px-4 py-8 text-xs text-center text-text-dim">
@@ -700,49 +742,115 @@ function ItemsPanel({
 
   return (
     <div className="space-y-3 pb-[4px]">
-      {extractedItems.map((item) => (
-        <article key={item.id} className="rounded-control border border-border-strong bg-surface-deep p-3.5">
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <span className="rounded-full border border-zinc-800 bg-neutral-900 px-2 py-0.5 text-[8px] font-semibold uppercase tracking-wide text-text-secondary">
-              {extractedItemTypeLabel[item.type]}
-            </span>
-            <span className="text-xs tabular-nums text-accent">
-              {formatTime(item.citations.ranges[0]?.startMs ?? item.timestamp)}
-            </span>
-          </div>
-          <h2 className="mb-1 text-xs font-bold text-white">{item.title}</h2>
-          <p className="text-pretty text-xs leading-relaxed text-text-secondary">{item.content}</p>
-          <div className="mt-2 text-[9px] font-bold uppercase tracking-wide text-zinc-600">
-            {item.reviewStatus}
-          </div>
-          {item.citations.ranges.length > 0 && (
-            <div className="mt-2.5 grid grid-cols-1 gap-1.5 border-t border-border-subtle pt-2.5 @sm/sidebar:grid-cols-2">
-              {item.citations.ranges.map((range, rangeIndex) => (
-                <div key={`${range.segmentId}-${rangeIndex}`} className="flex gap-1.5">
+      {errorMessage && (
+        <p className="text-xs text-red-400">{errorMessage}</p>
+      )}
+      {extractedItems.map((item) => {
+        const status = localOverrides[item.id] ?? item.reviewStatus
+        const primaryRange = item.citations.ranges[0]
+
+        if (status === 'hidden') {
+          return (
+            <article
+              key={item.id}
+              className="flex items-center justify-between gap-2 rounded-control border border-border-strong bg-surface-deep px-3 py-2"
+            >
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="shrink-0 rounded-full border border-zinc-800 bg-neutral-900 px-2 py-0.5 text-[8px] font-semibold uppercase tracking-wide text-text-secondary">
+                  {extractedItemTypeLabel[item.type]}
+                </span>
+                <span className="truncate text-xs text-text-dim line-through">{item.title}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReviewStatus(item.id, 'pending')}
+                className={itemActionPillClass(false)}
+              >
+                Unhide
+              </button>
+            </article>
+          )
+        }
+
+        return (
+          <article key={item.id} className="rounded-control border border-border-strong bg-surface-deep p-3.5">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <span className="rounded-full border border-zinc-800 bg-neutral-900 px-2 py-0.5 text-[8px] font-semibold uppercase tracking-wide text-text-secondary">
+                {extractedItemTypeLabel[item.type]}
+              </span>
+              <span className="text-xs tabular-nums text-accent">
+                {formatTime(item.citations.ranges[0]?.startMs ?? item.timestamp)}
+              </span>
+            </div>
+            <h2 className="mb-1 text-xs font-bold text-white">{item.title}</h2>
+            <p className="text-pretty text-xs leading-relaxed text-text-secondary">{item.content}</p>
+            <div className={`mt-2.5 grid gap-1.5 border-t border-border-subtle pt-2.5 ${primaryRange ? 'grid-cols-4' : 'grid-cols-2'}`}>
+              <button
+                type="button"
+                onClick={() => toggleReviewStatus(item.id, status, 'useful')}
+                className={itemActionClass(status === 'useful')}
+                aria-label="Mark useful"
+              >
+                <ThumbsUp className="h-[10px] w-[10px] shrink-0" />
+                <span className="truncate">Useful</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => toggleReviewStatus(item.id, status, 'hidden')}
+                className={itemActionClass(false)}
+                aria-label="Hide item"
+              >
+                <EyeOff className="h-[10px] w-[10px] shrink-0" />
+                <span className="truncate">Hide</span>
+              </button>
+              {primaryRange && (
+                <>
                   <button
                     type="button"
-                    onClick={() => onCitationClick(range.startMs, range.endMs, range.segmentId)}
-                    className="flex-1 flex items-center justify-center gap-1 rounded-control px-2 py-1 text-[10px] font-semibold bg-neutral-900 border border-zinc-800 text-text-muted hover:text-white hover:border-[#333333] transition"
+                    onClick={() => onCitationClick(primaryRange.startMs, primaryRange.endMs, primaryRange.segmentId)}
+                    className={itemActionClass(false)}
                     title="Play source"
                   >
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="h-[10px] w-[10px]"><path d="M8 5v14l11-7z"/></svg>
-                    {formatTime(range.startMs)}
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="h-[10px] w-[10px] shrink-0"><path d="M8 5v14l11-7z"/></svg>
+                    <span className="truncate tabular-nums">{formatTime(primaryRange.startMs)}</span>
                   </button>
                   <a
-                    href={clipHref(projectId, range.startMs, range.endMs)}
+                    href={clipHref(projectId, primaryRange.startMs, primaryRange.endMs)}
                     download
-                    className="flex-1 flex items-center justify-center gap-1 rounded-control px-2 py-1 text-[10px] font-semibold bg-neutral-900 border border-zinc-800 text-text-muted hover:text-white hover:border-[#333333] transition"
+                    className={itemActionClass(false)}
                     title="Download clip"
                   >
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-[10px] w-[10px]"><circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><path d="M14.47 14.48 20 20"/><path d="M12 12l-3.88 3.88"/></svg>
-                    Clip
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-[10px] w-[10px] shrink-0"><circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><path d="M14.47 14.48 20 20"/><path d="M12 12l-3.88 3.88"/></svg>
+                    <span className="truncate">Clip</span>
                   </a>
-                </div>
-              ))}
+                </>
+              )}
             </div>
-          )}
-        </article>
-      ))}
+            {item.citations.ranges.slice(1).map((range, rangeIndex) => (
+              <div key={`${range.segmentId}-${rangeIndex}`} className="mt-1.5 grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => onCitationClick(range.startMs, range.endMs, range.segmentId)}
+                  className={itemActionClass(false)}
+                  title="Play source"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="h-[10px] w-[10px] shrink-0"><path d="M8 5v14l11-7z"/></svg>
+                  <span className="truncate tabular-nums">{formatTime(range.startMs)}</span>
+                </button>
+                <a
+                  href={clipHref(projectId, range.startMs, range.endMs)}
+                  download
+                  className={itemActionClass(false)}
+                  title="Download clip"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-[10px] w-[10px] shrink-0"><circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><path d="M14.47 14.48 20 20"/><path d="M12 12l-3.88 3.88"/></svg>
+                  <span className="truncate">Clip</span>
+                </a>
+              </div>
+            ))}
+          </article>
+        )
+      })}
     </div>
   )
 }
