@@ -71,6 +71,7 @@ interface ProjectWorkbenchProps {
   initialLatestExtractedItemCreatedAt: string | null
   initialLatestChapterCreatedAt: string | null
   waveform?: WaveformData
+  readOnly?: boolean
 }
 
 export function ProjectWorkbench({
@@ -86,6 +87,7 @@ export function ProjectWorkbench({
   initialLatestExtractedItemCreatedAt,
   initialLatestChapterCreatedAt,
   waveform,
+  readOnly = false,
 }: ProjectWorkbenchProps) {
   const wavesurferRef = useRef<PlaybackController | null>(null)
   const rangePlaybackStartRef = useRef(false)
@@ -322,14 +324,16 @@ export function ProjectWorkbench({
            <div className="flex-1 flex flex-col min-h-0 gap-0 pt-[8px] pr-[8px] pb-[8px] pl-[8px]">
              <div className="flex items-center justify-between gap-2 px-1">
               <h2 className="text-[11px] font-semibold uppercase tracking-[0.15em] text-text-muted">Chapters</h2>
-              <div className="shrink-0">
-                <GenerateChaptersButton
-                  projectId={projectId}
-                  initialCount={chapters.length}
-                  initialLatestCreatedAt={initialLatestChapterCreatedAt}
-                  buttonDials={buttonDials.generateChapters}
-                />
-              </div>
+              {!readOnly && (
+                <div className="shrink-0">
+                  <GenerateChaptersButton
+                    projectId={projectId}
+                    initialCount={chapters.length}
+                    initialLatestCreatedAt={initialLatestChapterCreatedAt}
+                    buttonDials={buttonDials.generateChapters}
+                  />
+                </div>
+              )}
             </div>
             <div className="relative flex-1 min-h-0">
               <div
@@ -444,6 +448,7 @@ export function ProjectWorkbench({
                           searchQuery={matchSet ? normalizedQuery : ''}
                           onSegmentClick={handleSegmentClick}
                           onSegmentEdited={handleSegmentEdited}
+                          readOnly={readOnly}
                         />
                       </li>
                     )
@@ -488,9 +493,11 @@ export function ProjectWorkbench({
         <div className="flex-1 min-h-0 flex flex-col">
           {panel === 'qa' ? (
             <div className="flex-1 min-h-0 flex flex-col">
-              <div className="shrink-0">
-                <ClearQaHistoryButton projectId={projectId} buttonDials={buttonDials.clearQa} />
-              </div>
+              {!readOnly && (
+                <div className="shrink-0">
+                  <ClearQaHistoryButton projectId={projectId} buttonDials={buttonDials.clearQa} />
+                </div>
+              )}
               <AskQuestionPanel
                 projectId={projectId}
                 qaMessages={qaMessages}
@@ -499,18 +506,21 @@ export function ProjectWorkbench({
                 className="flex-1 min-h-0"
                 fadeShadowStyles={qaFadeShadowStyles}
                 citationDials={buttonDials.citation}
+                readOnly={readOnly}
               />
             </div>
           ) : (
             <>
-              <div className="shrink-0">
-                <GenerateExtractedItemsButton
-                  projectId={projectId}
-                  initialCount={extractedItems.length}
-                  initialLatestCreatedAt={initialLatestExtractedItemCreatedAt}
-                  buttonDials={buttonDials.generateExtracts}
-                />
-              </div>
+              {!readOnly && (
+                <div className="shrink-0">
+                  <GenerateExtractedItemsButton
+                    projectId={projectId}
+                    initialCount={extractedItems.length}
+                    initialLatestCreatedAt={initialLatestExtractedItemCreatedAt}
+                    buttonDials={buttonDials.generateExtracts}
+                  />
+                </div>
+              )}
               <div className="relative flex-1 min-h-0">
                 <div
                   className="h-full min-h-0 overflow-y-auto pt-[16px] pb-[0px] scrollbar-dark space-y-4 pr-[0px]"
@@ -520,6 +530,7 @@ export function ProjectWorkbench({
                     projectId={projectId}
                     extractedItems={extractedItems}
                     onCitationClick={handleCitationClick}
+                    readOnly={readOnly}
                   />
                 </div>
                 <div
@@ -703,10 +714,12 @@ function ItemsPanel({
   projectId,
   extractedItems,
   onCitationClick,
+  readOnly = false,
 }: {
   projectId: string
   extractedItems: ExtractedItem[]
   onCitationClick: (startMs: number, endMs: number, segmentId: string) => void
+  readOnly?: boolean
 }) {
   const [localOverrides, setLocalOverrides] = useState<Record<string, ReviewStatus>>({})
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
@@ -732,7 +745,11 @@ function ItemsPanel({
     setReviewStatus(itemId, current === target ? 'pending' : target)
   }
 
-  if (extractedItems.length === 0) {
+  const visibleItems = readOnly
+    ? extractedItems.filter((item) => item.reviewStatus !== 'hidden')
+    : extractedItems
+
+  if (visibleItems.length === 0) {
     return (
       <div className="rounded-panel border border-dashed border-border-muted bg-surface-deep px-4 py-8 text-xs text-center text-text-dim">
         No extracted items yet. Click generate above.
@@ -745,11 +762,11 @@ function ItemsPanel({
       {errorMessage && (
         <p className="text-xs text-red-400">{errorMessage}</p>
       )}
-      {extractedItems.map((item) => {
+      {visibleItems.map((item) => {
         const status = localOverrides[item.id] ?? item.reviewStatus
         const primaryRange = item.citations.ranges[0]
 
-        if (status === 'hidden') {
+        if (!readOnly && status === 'hidden') {
           return (
             <article
               key={item.id}
@@ -784,25 +801,29 @@ function ItemsPanel({
             </div>
             <h2 className="mb-1 text-xs font-bold text-white">{item.title}</h2>
             <p className="text-pretty text-xs leading-relaxed text-text-secondary">{item.content}</p>
-            <div className={`mt-2.5 grid gap-1.5 border-t border-border-subtle pt-2.5 ${primaryRange ? 'grid-cols-4' : 'grid-cols-2'}`}>
-              <button
-                type="button"
-                onClick={() => toggleReviewStatus(item.id, status, 'useful')}
-                className={itemActionClass(status === 'useful')}
-                aria-label="Mark useful"
-              >
-                <ThumbsUp className="h-[10px] w-[10px] shrink-0" />
-                <span className="truncate">Useful</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => toggleReviewStatus(item.id, status, 'hidden')}
-                className={itemActionClass(false)}
-                aria-label="Hide item"
-              >
-                <EyeOff className="h-[10px] w-[10px] shrink-0" />
-                <span className="truncate">Hide</span>
-              </button>
+            <div className={`mt-2.5 grid gap-1.5 border-t border-border-subtle pt-2.5 ${primaryRange ? (readOnly ? 'grid-cols-2' : 'grid-cols-4') : readOnly ? 'hidden' : 'grid-cols-2'}`}>
+              {!readOnly && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => toggleReviewStatus(item.id, status, 'useful')}
+                    className={itemActionClass(status === 'useful')}
+                    aria-label="Mark useful"
+                  >
+                    <ThumbsUp className="h-[10px] w-[10px] shrink-0" />
+                    <span className="truncate">Useful</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => toggleReviewStatus(item.id, status, 'hidden')}
+                    className={itemActionClass(false)}
+                    aria-label="Hide item"
+                  >
+                    <EyeOff className="h-[10px] w-[10px] shrink-0" />
+                    <span className="truncate">Hide</span>
+                  </button>
+                </>
+              )}
               {primaryRange && (
                 <>
                   <button

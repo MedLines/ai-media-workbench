@@ -17,6 +17,7 @@ interface AskQuestionPanelProps {
   className?: string
   fadeShadowStyles: FadeShadowStyles
   citationDials: ButtonDials['citation']
+  readOnly?: boolean
 }
 
 export function AskQuestionPanel({
@@ -27,6 +28,7 @@ export function AskQuestionPanel({
   className,
   fadeShadowStyles,
   citationDials,
+  readOnly = false,
 }: AskQuestionPanelProps) {
   const [question, setQuestion] = useState('')
   const [isPending, startTransition] = useTransition()
@@ -140,28 +142,30 @@ export function AskQuestionPanel({
         />
       </div>
 
-      <div className="shrink-0 pt-1">
-        <form onSubmit={handleSubmit} className="relative">
-          <div className="bg-surface-panel border border-border rounded-control h-11 px-2.5 flex items-center justify-between gap-2">
-            <input
-              type="text"
-              value={question}
-              onChange={(e) => setQuestion(e.target.value)}
-              placeholder="Ask a question about this transcript..."
-              className="flex-1 bg-transparent text-xs text-white placeholder:text-text-muted focus:outline-none border-none py-2"
-              disabled={isPending}
-            />
-            <button
-              type="submit"
-              disabled={isPending || !question.trim()}
-              className="h-7 w-7 rounded-full bg-orange-500 text-white flex items-center justify-center gap-4 opacity-100 hover:brightness-110 active:scale-95 transition disabled:opacity-40 shrink-0"
-            >
-              <ArrowUp className="h-3.5 w-3.5" />
-            </button>
-          </div>
-          {error && <p className="text-[10px] text-red-400 mt-1 pl-3">{error}</p>}
-        </form>
-      </div>
+      {!readOnly && (
+        <div className="shrink-0 pt-1">
+          <form onSubmit={handleSubmit} className="relative">
+            <div className="bg-surface-panel border border-border rounded-control h-11 px-2.5 flex items-center justify-between gap-2">
+              <input
+                type="text"
+                value={question}
+                onChange={(e) => setQuestion(e.target.value)}
+                placeholder="Ask a question about this transcript..."
+                className="flex-1 bg-transparent text-xs text-white placeholder:text-text-muted focus:outline-none border-none py-2"
+                disabled={isPending}
+              />
+              <button
+                type="submit"
+                disabled={isPending || !question.trim()}
+                className="h-7 w-7 rounded-full bg-orange-500 text-white flex items-center justify-center gap-4 opacity-100 hover:brightness-110 active:scale-95 transition disabled:opacity-40 shrink-0"
+              >
+                <ArrowUp className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            {error && <p className="text-[10px] text-red-400 mt-1 pl-3">{error}</p>}
+          </form>
+        </div>
+      )}
     </section>
   )
 }

@@ -42,6 +42,7 @@ interface TranscriptSegmentRowProps {
   searchQuery: string
   onSegmentClick: (seg: TranscriptSegment) => void
   onSegmentEdited: (segmentId: string, newText: string, newSpeaker: string | undefined) => void
+  readOnly?: boolean
 }
 
 export const TranscriptSegmentRow = React.memo(function TranscriptSegmentRow({
@@ -55,6 +56,7 @@ export const TranscriptSegmentRow = React.memo(function TranscriptSegmentRow({
   searchQuery,
   onSegmentClick,
   onSegmentEdited,
+  readOnly = false,
 }: TranscriptSegmentRowProps) {
   const [editing, setEditing] = useState(false)
   const [editText, setEditText] = useState(seg.text)
@@ -199,18 +201,20 @@ export const TranscriptSegmentRow = React.memo(function TranscriptSegmentRow({
           <Scissors className="h-[11px] w-[11px] text-inherit" />
           <span className="hidden @[520px]/transcript:inline">Clip</span>
         </a>
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation()
-            handleEdit()
-          }}
-          className="flex items-center gap-1 rounded-[8px] border border-neutral-900 bg-stone-950 px-2 py-1 text-[10px] font-semibold text-zinc-50 transition hover:border-transparent hover:bg-surface-panel hover:text-primary @[520px]/transcript:px-2.5"
-          aria-label="Edit segment"
-        >
-          <Pencil className="h-[11px] w-[11px] text-inherit" />
-          <span className="hidden @[520px]/transcript:inline">Edit</span>
-        </button>
+        {!readOnly && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation()
+              handleEdit()
+            }}
+            className="flex items-center gap-1 rounded-[8px] border border-neutral-900 bg-stone-950 px-2 py-1 text-[10px] font-semibold text-zinc-50 transition hover:border-transparent hover:bg-surface-panel hover:text-primary @[520px]/transcript:px-2.5"
+            aria-label="Edit segment"
+          >
+            <Pencil className="h-[11px] w-[11px] text-inherit" />
+            <span className="hidden @[520px]/transcript:inline">Edit</span>
+          </button>
+        )}
       </div>
     </div>
   )

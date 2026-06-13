@@ -602,7 +602,7 @@ export const sampleProject: MediaProject = {
   description:
     'Elena Vasquez talks with MIT researcher Marcus Chen about whether AI can truly be creative or is just remixing human work. They explore the collaboration model, attribution challenges, economic displacement, and a path forward centered on augmented creativity.',
   durationMs: 285840,
-  audioUrl: '/samples/creative-machine-ep12.mp3',
+  audioUrl: 'data/projects/proj-demo-01/source/creative-machine-ep12.mp3',
   transcript,
   jobState,
   qaMessages,

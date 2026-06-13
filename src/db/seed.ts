@@ -2,12 +2,37 @@ import { db } from './index'
 import { applyMigrations } from './migrate'
 import { mediaProjects, transcriptSegments, extractedItems, qaMessages, chapters } from './schema'
 import { eq } from 'drizzle-orm'
+import fs from 'node:fs'
+import path from 'node:path'
 import { sampleProject } from '../data/sample-project'
 
 applyMigrations()
 
+const DEMO_SAMPLE_SRC = path.join(process.cwd(), 'public/samples/creative-machine-ep12.mp3')
+
+function ensureDemoMediaFile(relativeMediaPath: string) {
+  const dest = path.join(process.cwd(), relativeMediaPath)
+  fs.mkdirSync(path.dirname(dest), { recursive: true })
+
+  if (fs.existsSync(dest)) {
+    return
+  }
+
+  if (!fs.existsSync(DEMO_SAMPLE_SRC)) {
+    throw new Error(
+      `Demo sample audio missing at ${DEMO_SAMPLE_SRC}. Add public/samples/creative-machine-ep12.mp3 before seeding.`,
+    )
+  }
+
+  fs.copyFileSync(DEMO_SAMPLE_SRC, dest)
+}
+
 async function seed() {
   const project = sampleProject
+
+  if (project.audioUrl) {
+    ensureDemoMediaFile(project.audioUrl)
+  }
 
   await db
     .delete(chapters)
