@@ -27,6 +27,7 @@
 # private planning docs
 _private/
 plans/
+advisor-plans/
 
 # debug
 npm-debug.log*

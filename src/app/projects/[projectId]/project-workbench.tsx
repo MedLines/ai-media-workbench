@@ -752,7 +752,9 @@ function ItemsPanel({
   if (visibleItems.length === 0) {
     return (
       <div className="rounded-panel border border-dashed border-border-muted bg-surface-deep px-4 py-8 text-xs text-center text-text-dim">
-        No extracted items yet. Click generate above.
+        {readOnly
+          ? 'No visible extracted items are available for this demo.'
+          : 'No extracted items yet. Click generate above.'}
       </div>
     )
   }
