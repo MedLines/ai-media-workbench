@@ -63,6 +63,9 @@ function parseEnvValue(rawValue: string): string {
 async function check() {
   console.log('Testing transcription provider\n')
 
+  const { resolveTranscriptionProvider } = await import('@/lib/server/config/provider-config')
+  const configStatus = resolveTranscriptionProvider()
+
   const providerName = process.env.TRANSCRIPTION_PROVIDER ?? 'mock'
   const whisperCommand = process.env.WHISPER_COMMAND ?? 'whisper'
   const whisperModel = process.env.WHISPER_MODEL ?? 'base'
@@ -78,6 +81,10 @@ async function check() {
   const { fasterWhisperProvider } = await import('./faster-whisper-provider')
 
   console.log('1. Configuration:')
+  console.log(`   requested=${configStatus.requested} resolved=${configStatus.resolved}`)
+  for (const warning of configStatus.warnings) {
+    console.log(`   warning: ${warning}`)
+  }
   console.log(`   TRANSCRIPTION_PROVIDER:        ${providerName}`)
   console.log(`   WHISPER_COMMAND:               ${whisperCommand}`)
   console.log(`   WHISPER_MODEL:                 ${whisperModel}`)

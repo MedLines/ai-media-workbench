@@ -2,21 +2,16 @@ import type { TranscriptionProvider } from './types'
 import { mockTranscriptionProvider } from './mock-transcription-provider'
 import { localWhisperProvider } from './local-whisper-provider'
 import { fasterWhisperProvider } from './faster-whisper-provider'
-
-type ProviderName = 'mock' | 'local-whisper' | 'faster-whisper'
-
-const VALID_PROVIDERS: ProviderName[] = ['mock', 'local-whisper', 'faster-whisper']
+import { resolveTranscriptionProvider } from '@/lib/server/config/provider-config'
 
 export function getTranscriptionProvider(): TranscriptionProvider {
-  const raw = process.env.TRANSCRIPTION_PROVIDER ?? 'mock'
+  const status = resolveTranscriptionProvider()
 
-  if (!VALID_PROVIDERS.includes(raw as ProviderName)) {
-    const message = `Unknown TRANSCRIPTION_PROVIDER "${raw}". Valid values: ${VALID_PROVIDERS.join(', ')}. Falling back to "mock".`
-    console.warn(message)
-    return mockTranscriptionProvider
+  for (const warning of status.warnings) {
+    console.warn(warning)
   }
 
-  switch (raw as ProviderName) {
+  switch (status.resolved) {
     case 'faster-whisper':
       return fasterWhisperProvider
     case 'local-whisper':

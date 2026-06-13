@@ -1,13 +1,21 @@
 import { getAnalysisProvider } from './get-analysis-provider'
 import { mockAnalysisProvider } from './mock-analysis-provider'
 import { openaiAnalysisProvider } from './openai-analysis-provider'
+import { resolveAnalysisProvider } from '@/lib/server/config/provider-config'
 
 async function check() {
   console.log('Testing analysis provider\n')
 
-  const providerName = process.env.ANALYSIS_PROVIDER ?? 'mock'
+  const status = resolveAnalysisProvider()
+
   console.log('1. Configuration:')
-  console.log(`   ANALYSIS_PROVIDER: ${providerName}`)
+  console.log(`   requested=${status.requested} resolved=${status.resolved}`)
+  if (status.resolved === 'openai' || status.requested === 'openai') {
+    console.log(`   OPENAI_API_KEY: ${process.env.OPENAI_API_KEY ? 'set' : 'not set'}`)
+  }
+  for (const warning of status.warnings) {
+    console.log(`   warning: ${warning}`)
+  }
 
   const provider = getAnalysisProvider()
   const effectiveName = provider === openaiAnalysisProvider ? 'openai'
@@ -15,7 +23,7 @@ async function check() {
     : 'llama-cpp'
   console.log(`   Effective provider: ${effectiveName}`)
 
-  if (providerName === 'openai' && !process.env.OPENAI_API_KEY) {
+  if (status.requested === 'openai' && !process.env.OPENAI_API_KEY) {
     console.log('\n2. Skipping OpenAI generation — OPENAI_API_KEY is not set.')
     console.log('   Set OPENAI_API_KEY to test the OpenAI provider.')
     console.log('\nAnalysis provider check passed (mock fallback).')
@@ -37,7 +45,7 @@ async function check() {
 
   console.log(`   Response: ${result.text}`)
 
-  if (providerName === 'mock') {
+  if (status.resolved === 'mock') {
     console.log('\nUsing mock provider (set ANALYSIS_PROVIDER=llama-cpp or openai for real generation).')
   }
 

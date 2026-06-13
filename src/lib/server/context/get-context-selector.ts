@@ -1,20 +1,18 @@
-import type { ContextSelector, ContextStrategy } from './types'
+import type { ContextSelector } from './types'
 import { FullTranscriptContextSelector } from './full-transcript-context-selector'
 import { KeywordContextSelector } from './keyword-context-selector'
-
-const VALID_STRATEGIES: ContextStrategy[] = ['full', 'keyword']
+import { resolveContextStrategy, resolveContextStrategyFromValue } from '@/lib/server/config/provider-config'
 
 export function getContextSelector(strategy?: string): ContextSelector {
-  const resolved = (strategy ?? process.env.CONTEXT_STRATEGY ?? 'full') as ContextStrategy
+  const status = strategy !== undefined
+    ? resolveContextStrategyFromValue(strategy)
+    : resolveContextStrategy()
 
-  if (!VALID_STRATEGIES.includes(resolved)) {
-    console.warn(
-      `Unknown CONTEXT_STRATEGY "${resolved}". Valid values: ${VALID_STRATEGIES.join(', ')}. Falling back to "full".`,
-    )
-    return new FullTranscriptContextSelector()
+  for (const warning of status.warnings) {
+    console.warn(warning)
   }
 
-  switch (resolved) {
+  switch (status.resolved) {
     case 'keyword':
       return new KeywordContextSelector()
     case 'full':

@@ -4,6 +4,7 @@ import { ChevronLeft } from 'lucide-react'
 import { getMediaProjectById } from '@/db/queries/media-projects'
 import { detectMediaKind } from '@/lib/workbench/detect-media-kind'
 import { ProjectProcessingPanel } from './project-processing-panel'
+import { ProviderConfigStatus } from './provider-config-status'
 import { ProjectWorkbench } from './project-workbench'
 import { DeleteProjectButton } from './delete-project-button'
 import { StaleContentBanner } from './stale-content-banner'
@@ -121,6 +122,7 @@ export default async function ProjectDetailPage({
                 <div className="flex h-full flex-col justify-between space-y-5 rounded-[14px] border border-border bg-surface p-5 shadow-panel">
                   {project.transcript.length > 0 ? (
                     <>
+                      {project.runtimeMode === 'local' && <ProviderConfigStatus />}
                       <section className="space-y-3">
                         <h2 className="text-[10px] font-bold uppercase tracking-wider text-text-dim">Generate</h2>
 <div className="space-y-2">
@@ -143,6 +145,7 @@ export default async function ProjectDetailPage({
                     <>
                       <section className="space-y-3">
                         <h2 className="text-[10px] font-bold uppercase tracking-wider text-text-dim">Processing</h2>
+                        {project.runtimeMode === 'local' && <ProviderConfigStatus />}
                         <ProjectProcessingPanel
                           projectId={project.id}
                           initialJobState={project.jobState}

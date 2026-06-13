@@ -22,6 +22,15 @@ function makeSegments(count: number): TranscriptSegment[] {
 async function check() {
   console.log('Testing context selector behavior\n')
 
+  const { resolveContextStrategy } = await import('@/lib/server/config/provider-config')
+  const configStatus = resolveContextStrategy()
+  console.log('Configuration:')
+  console.log(`   requested=${configStatus.requested} resolved=${configStatus.resolved}`)
+  for (const warning of configStatus.warnings) {
+    console.log(`   warning: ${warning}`)
+  }
+  console.log('')
+
   // ── Full transcript selector ──────────────────────────────────
 
   const selector = new FullTranscriptContextSelector()

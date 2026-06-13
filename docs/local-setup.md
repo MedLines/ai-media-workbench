@@ -16,6 +16,20 @@ pnpm dev
 
 Open [http://localhost:3000/demo](http://localhost:3000/demo). Seeded sample data and mock transcription/analysis providers require no API keys or local models.
 
+In mock mode, local project pages show **Mock transcription** and **Mock analysis** in the processing sidebar before you start work.
+
+## Provider status
+
+Local project pages show the active transcription, analysis, and context providers in the processing sidebar. If a variable is missing or invalid (for example `ANALYSIS_PROVIDER=openai` without `OPENAI_API_KEY`), the UI shows a warning and the resolved fallback.
+
+CLI checks print the same requested/resolved summary:
+
+```bash
+pnpm analysis:check
+pnpm transcription:check
+pnpm context-selector:check
+```
+
 ## Local Whisper CLI
 
 Use the Whisper command-line tool for real transcription on your machine.

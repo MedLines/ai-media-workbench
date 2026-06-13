@@ -1,9 +1,10 @@
 import Link from 'next/link'
+import { ProviderConfigGlobalBar } from '@/components/provider-config-global-bar'
 
 export function AppHeader() {
   return (
-    <header className="sticky top-0 z-50 h-12 border-b border-border bg-app-bg flex items-center justify-between pl-[32px] pr-[32px]">
-      <div className="flex items-center gap-3">
+    <header className="sticky top-0 z-50 flex h-12 items-center justify-between gap-4 border-b border-border bg-app-bg pl-[32px] pr-[32px]">
+      <div className="flex shrink-0 items-center gap-3">
         <Link href="/projects" className="flex items-center gap-2 transition-opacity hover:opacity-80">
           <div className="flex h-5 w-5 items-center justify-center rounded bg-border">
             <div className="h-2 w-2 rounded-sm bg-accent" />
@@ -23,7 +24,8 @@ export function AppHeader() {
         </nav>
       </div>
 
-      <div className="flex items-center gap-3">
+      <div className="flex shrink-0 items-center gap-2">
+        <ProviderConfigGlobalBar />
         <Link
           href="/projects/new"
           className="flex items-center justify-center rounded-control border border-border bg-surface-raised px-3 py-1.5 text-xs font-medium text-text-button transition-colors hover:border-accent hover:text-accent"
