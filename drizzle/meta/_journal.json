@@ -1,0 +1,76 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1778102213897,
+      "tag": "0000_hot_marvel_apes",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1778159955174,
+      "tag": "0001_keen_chameleon",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1778167167560,
+      "tag": "0002_vengeful_calypso",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1778169515185,
+      "tag": "0003_premium_lord_tyger",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1778169732423,
+      "tag": "0004_violet_red_ghost",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1778173218529,
+      "tag": "0005_premium_deadpool",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1778174264225,
+      "tag": "0006_wandering_mister_sinister",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1778947000000,
+      "tag": "0007_add_transcript_segment_fts",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1778964000000,
+      "tag": "0008_content_generation_jobs",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1779222347456,
+      "tag": "0009_nostalgic_kinsey_walden",
+      "breakpoints": true
+    }
+  ]
+}

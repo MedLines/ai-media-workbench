@@ -41,9 +41,6 @@ yarn-error.log*
 data/
 *.db
 
-# drizzle migrations meta
-drizzle/meta/
-
 # vercel
 .vercel
 
