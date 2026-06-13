@@ -1,36 +1,60 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# AI-Media Workbench
 
-## Getting Started
+AI-Media Workbench is a local-first audio and video analysis workbench. Upload media (or use seeded sample data), get searchable transcripts, ask source-linked questions, review chapters and extracted insights, and export clips or subtitle files—all backed by SQLite on your machine.
 
-First, run the development server:
+## Why It Exists
+
+Generated answers should link back to exact source moments in the media, not float away as unattributed text. Every Q&A response, chapter, and extracted item is tied to transcript timestamps so you can verify and jump to the evidence.
+
+## Features
+
+- Transcript viewer with media playback
+- Real or mock transcription providers (`mock`, local Whisper CLI, faster-whisper)
+- Source-linked Q&A with transcript context
+- Auto-generated chapters
+- Reviewable extracted items
+- Clip export and SRT/VTT transcript export
+- Local SQLite storage under `data/`
+
+## Quickstart
+
+No `.env` file is required for the seeded mock demo.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
+pnpm install
+pnpm db:seed
 pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000/demo](http://localhost:3000/demo) to explore the workbench with preloaded sample data.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Running Real Local Processing
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+For your own media, configure ffmpeg, a transcription provider, and an analysis provider in `.env.local`. See [docs/local-setup.md](docs/local-setup.md) for step-by-step paths (mock demo, local Whisper, faster-whisper, llama.cpp, OpenAI).
 
-## Learn More
+## Verification
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+pnpm verify
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Runs typecheck, lint, and unit tests. Targeted smoke scripts (transcription, analysis, storage, and more) are listed in `package.json` for checking external tools and local pipelines.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Documentation
 
-## Deploy on Vercel
+- [Product overview](docs/product-overview.md)
+- [Architecture](docs/architecture.md)
+- [Architecture decisions](docs/decisions.md)
+- [Local setup guide](docs/local-setup.md)
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Portfolio Notes
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+This is a local-first application. A hosted demo deployment is planned but not included in this repository yet. The `/demo` route uses seeded sample data and mock providers so the product can be explored without GPU infrastructure or API keys.
+
+## Screenshots
+
+Screenshots/GIFs to add before publishing:
+
+- Demo workbench with transcript + media player
+- Source-linked Q&A answer
+- Chapters / extracted items review panel
