@@ -1,3 +1,4 @@
+import Image from 'next/image'
 import Link from 'next/link'
 import { ProviderConfigGlobalBar } from '@/components/provider-config-global-bar'
 
@@ -6,9 +7,14 @@ export function AppHeader() {
     <header className="sticky top-0 z-50 flex h-12 items-center justify-between gap-4 border-b border-border bg-app-bg pl-[32px] pr-[32px]">
       <div className="flex shrink-0 items-center gap-3">
         <Link href="/projects" className="flex items-center gap-2 transition-opacity hover:opacity-80">
-          <div className="flex h-5 w-5 items-center justify-center rounded bg-border">
-            <div className="h-2 w-2 rounded-sm bg-accent" />
-          </div>
+          <Image
+            src="/logo.webp"
+            alt="AI-Media Workbench"
+            width={20}
+            height={20}
+            className="h-5 w-5 object-contain"
+            priority
+          />
           <span className="text-xs font-semibold text-text-primary">AI-Media Workbench</span>
         </Link>
 

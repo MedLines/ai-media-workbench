@@ -5,7 +5,7 @@ export default async function ProjectsPage() {
   const projects = await listMediaProjects()
 
   return (
-    <div className="mx-auto mt-8 max-w-5xl px-4 pb-10">
+    <div className="w-full px-8 pb-10 pt-8">
       <ProjectList initialProjects={projects.map(p => ({
         id: p.id,
         title: p.title,

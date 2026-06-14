@@ -18,6 +18,9 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: 'AI-Media Workbench',
   description: 'Local-first audio/video to searchable transcripts',
+  icons: {
+    apple: '/logo.webp',
+  },
 }
 
 export default function RootLayout({
