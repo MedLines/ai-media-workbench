@@ -23,6 +23,7 @@ export async function listMediaProjects(): Promise<ProjectSummary[]> {
   const projects = await db
     .select()
     .from(mediaProjects)
+    .where(eq(mediaProjects.runtimeMode, 'local'))
     .orderBy(desc(mediaProjects.updatedAt))
 
   const counts = await Promise.all(
