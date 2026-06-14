@@ -519,7 +519,91 @@ const qaMessages: QaMessage[] = [
     "id": "qa-02",
     "role": "assistant",
     "content": {
-      "text": "Green laser light passes through the lens and vitreous humor without being strongly absorbed, so it does not damage tissue on the way in. At the retina, the tissue absorbs the light and the high-intensity beam welds the detached area back in place. The beam is narrow enough to target regions as small as 30 microns.",
+      "kind": "blocks",
+      "blocks": [
+        {
+          "kind": "paragraph",
+          "text": "Green laser light is used because its wavelength passes through the lens and vitreous humor without being strongly absorbed, so it does not damage tissue on the way in. At the retina, the tissue absorbs the light and the high-intensity beam welds the detached area back in place.",
+          "citations": {
+            "ranges": [
+              {
+                "segmentId": "seg-08",
+                "startMs": 39940,
+                "endMs": 43980,
+                "text": "Tissues use green laser light of nearly a single wavelength because that color passes"
+              },
+              {
+                "segmentId": "seg-10",
+                "startMs": 48140,
+                "endMs": 49640,
+                "text": "causing damage."
+              },
+              {
+                "segmentId": "seg-11",
+                "startMs": 49640,
+                "endMs": 54180,
+                "text": "The laser beam then strikes the retina where the tissue strongly absorbs that light using"
+              },
+              {
+                "segmentId": "seg-12",
+                "startMs": 54180,
+                "endMs": 58300,
+                "text": "the high intensity light to weld the detached retina back into place."
+              }
+            ]
+          }
+        },
+        {
+          "kind": "quote",
+          "text": "Tissues use green laser light of nearly a single wavelength because that color passes through the eyes lens and vitreous humor without being strongly absorbed and thus without causing damage.",
+          "citations": {
+            "ranges": [
+              {
+                "segmentId": "seg-08",
+                "startMs": 39940,
+                "endMs": 43980,
+                "text": "Tissues use green laser light of nearly a single wavelength because that color passes"
+              },
+              {
+                "segmentId": "seg-10",
+                "startMs": 48140,
+                "endMs": 49640,
+                "text": "causing damage."
+              }
+            ]
+          }
+        },
+        {
+          "kind": "list",
+          "items": [
+            "Green light passes through the eye with little absorption along the path",
+            "The retina strongly absorbs the light to weld detached tissue",
+            "The beam is narrow enough to target areas as small as 30 microns"
+          ],
+          "citations": {
+            "ranges": [
+              {
+                "segmentId": "seg-11",
+                "startMs": 49640,
+                "endMs": 54180,
+                "text": "The laser beam then strikes the retina where the tissue strongly absorbs that light using"
+              },
+              {
+                "segmentId": "seg-12",
+                "startMs": 54180,
+                "endMs": 58300,
+                "text": "the high intensity light to weld the detached retina back into place."
+              },
+              {
+                "segmentId": "seg-14",
+                "startMs": 61940,
+                "endMs": 66100,
+                "text": "needs to be repaired areas as small as 30 microns."
+              }
+            ]
+          }
+        }
+      ],
       "citations": {
         "ranges": [
           {
@@ -529,10 +613,22 @@ const qaMessages: QaMessage[] = [
             "text": "Tissues use green laser light of nearly a single wavelength because that color passes"
           },
           {
+            "segmentId": "seg-10",
+            "startMs": 48140,
+            "endMs": 49640,
+            "text": "causing damage."
+          },
+          {
             "segmentId": "seg-11",
             "startMs": 49640,
             "endMs": 54180,
             "text": "The laser beam then strikes the retina where the tissue strongly absorbs that light using"
+          },
+          {
+            "segmentId": "seg-12",
+            "startMs": 54180,
+            "endMs": 58300,
+            "text": "the high intensity light to weld the detached retina back into place."
           },
           {
             "segmentId": "seg-14",
@@ -555,7 +651,79 @@ const qaMessages: QaMessage[] = [
     "id": "qa-04",
     "role": "assistant",
     "content": {
-      "text": "Repeated high-energy flashes from the pump lamp push so many electrons above the ground state that more sit in an excited level than in the ground state — a population inversion. When those electrons return to the ground state, the light they release can trigger stimulated emission, producing the coherent avalanche that defines laser action.",
+      "kind": "blocks",
+      "blocks": [
+        {
+          "kind": "paragraph",
+          "text": "Repeated high-energy flashes from the pump lamp supply enough energy that more electrons sit in an excited level than in the ground state — a population inversion. When those electrons return to the ground state, the light they release triggers stimulated emission.",
+          "citations": {
+            "ranges": [
+              {
+                "segmentId": "seg-42",
+                "startMs": 161680,
+                "endMs": 166280,
+                "text": "In the ruby laser, repeated flashes, called pumping, make something amazing happen."
+              },
+              {
+                "segmentId": "seg-43",
+                "startMs": 166280,
+                "endMs": 170080,
+                "text": "They supply so much energy that a population inversion occurs."
+              },
+              {
+                "segmentId": "seg-46",
+                "startMs": 175400,
+                "endMs": 179120,
+                "text": "Electrons from a population inversion returning to the ground state release light that"
+              }
+            ]
+          }
+        },
+        {
+          "kind": "quote",
+          "text": "They supply so much energy that a population inversion occurs.",
+          "citations": {
+            "ranges": [
+              {
+                "segmentId": "seg-43",
+                "startMs": 166280,
+                "endMs": 170080,
+                "text": "They supply so much energy that a population inversion occurs."
+              }
+            ]
+          }
+        },
+        {
+          "kind": "list",
+          "items": [
+            "Pumping pushes electrons into excited states",
+            "A population inversion means more electrons above ground state than in it",
+            "Returning electrons release light that starts an avalanche of stimulated emission"
+          ],
+          "citations": {
+            "ranges": [
+              {
+                "segmentId": "seg-42",
+                "startMs": 161680,
+                "endMs": 166280,
+                "text": "In the ruby laser, repeated flashes, called pumping, make something amazing happen."
+              },
+              {
+                "segmentId": "seg-43",
+                "startMs": 166280,
+                "endMs": 170080,
+                "text": "They supply so much energy that a population inversion occurs."
+              },
+              {
+                "segmentId": "seg-47",
+                "startMs": 179120,
+                "endMs": 181960,
+                "text": "It starts an avalanche called stimulated emission."
+              }
+            ]
+          }
+        }
+      ],
       "citations": {
         "ranges": [
           {
@@ -575,6 +743,12 @@ const qaMessages: QaMessage[] = [
             "startMs": 175400,
             "endMs": 179120,
             "text": "Electrons from a population inversion returning to the ground state release light that"
+          },
+          {
+            "segmentId": "seg-47",
+            "startMs": 179120,
+            "endMs": 181960,
+            "text": "It starts an avalanche called stimulated emission."
           }
         ]
       }
@@ -591,7 +765,79 @@ const qaMessages: QaMessage[] = [
     "id": "qa-06",
     "role": "assistant",
     "content": {
-      "text": "Silvered, nearly parallel ends form a resonant cavity. Rays misaligned with the axis exit through the sides; aligned light is amplified and narrowed in wavelength by a standing wave that selects particular wavelengths. A small hole or partially silvered mirror lets the intensified light escape as the familiar beam.",
+      "kind": "blocks",
+      "blocks": [
+        {
+          "kind": "paragraph",
+          "text": "Silvered, nearly parallel ends form a resonant cavity. Misaligned rays exit through the sides while aligned light is intensified and narrowed in wavelength. A small hole or partially silvered mirror lets the beam escape.",
+          "citations": {
+            "ranges": [
+              {
+                "segmentId": "seg-56",
+                "startMs": 208080,
+                "endMs": 212040,
+                "text": "Mayman silvered the ends to reflect the light within the ruby cylinder."
+              },
+              {
+                "segmentId": "seg-60",
+                "startMs": 224680,
+                "endMs": 228480,
+                "text": "First, any light rays that don't line up with the axis eventually just exit out"
+              },
+              {
+                "segmentId": "seg-62",
+                "startMs": 230240,
+                "endMs": 235160,
+                "text": "And the light parallel to the axis becomes intensified and narrowed in wavelength."
+              }
+            ]
+          }
+        },
+        {
+          "kind": "quote",
+          "text": "Mayman silvered the ends to reflect the light within the ruby cylinder. He made the two ends of the rod astonishingly parallel to each other.",
+          "citations": {
+            "ranges": [
+              {
+                "segmentId": "seg-56",
+                "startMs": 208080,
+                "endMs": 212040,
+                "text": "Mayman silvered the ends to reflect the light within the ruby cylinder."
+              }
+            ]
+          }
+        },
+        {
+          "kind": "list",
+          "items": [
+            "Parallel mirrors create a standing wave that selects particular wavelengths",
+            "Off-axis light exits through the sides of the rod",
+            "A partially silvered mirror or small hole releases the familiar beam"
+          ],
+          "citations": {
+            "ranges": [
+              {
+                "segmentId": "seg-62",
+                "startMs": 230240,
+                "endMs": 235160,
+                "text": "And the light parallel to the axis becomes intensified and narrowed in wavelength."
+              },
+              {
+                "segmentId": "seg-67",
+                "startMs": 247520,
+                "endMs": 252040,
+                "text": "A small hole in one of the mirrors or a partially silvered mirror allows the light to escape"
+              },
+              {
+                "segmentId": "seg-68",
+                "startMs": 252040,
+                "endMs": 254480,
+                "text": "creating the familiar beam."
+              }
+            ]
+          }
+        }
+      ],
       "citations": {
         "ranges": [
           {
@@ -605,6 +851,18 @@ const qaMessages: QaMessage[] = [
             "startMs": 224680,
             "endMs": 228480,
             "text": "First, any light rays that don't line up with the axis eventually just exit out"
+          },
+          {
+            "segmentId": "seg-62",
+            "startMs": 230240,
+            "endMs": 235160,
+            "text": "And the light parallel to the axis becomes intensified and narrowed in wavelength."
+          },
+          {
+            "segmentId": "seg-67",
+            "startMs": 247520,
+            "endMs": 252040,
+            "text": "A small hole in one of the mirrors or a partially silvered mirror allows the light to escape"
           },
           {
             "segmentId": "seg-68",
@@ -731,12 +989,11 @@ const extractedItems: ExtractedItem[] = [
 ]
 
 export const sampleProject: MediaProject = {
-  id: 'proj-demo-01',
-  title: 'How a Laser Works',
-  description:
-    'Bill Hammack explains how lasers create coherent, narrow, single-wavelength light — from retinal surgery to the first ruby laser and modern laser pointers.',
+  id: "proj-demo-01",
+  title: "How a Laser Works",
+  description: "Bill Hammack explains how lasers create coherent, narrow, single-wavelength light — from retinal surgery to the first ruby laser and modern laser pointers.",
   durationMs: 292985,
-  audioUrl: 'data/projects/proj-demo-01/source/how-a-laser-works.webm',
+  audioUrl: "data/projects/proj-demo-01/source/how-a-laser-works.webm",
   transcript,
   jobState,
   qaMessages,

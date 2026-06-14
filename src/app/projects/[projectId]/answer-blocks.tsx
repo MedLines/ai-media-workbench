@@ -1,6 +1,7 @@
 'use client'
 
 import type { AssistantQaContent, SourceCitation } from '@/lib/workbench/types'
+import { getAssistantQaCitations } from '@/lib/workbench/flatten-assistant-content'
 import { formatTime } from '@/lib/workbench/format-time'
 import { Play, Scissors } from 'lucide-react'
 import type { ButtonDials } from './button-dials'
@@ -24,16 +25,24 @@ function CitationGrid({
   projectId,
   onCitationClick,
   citationDials,
+  showDivider = true,
 }: {
   citations: SourceCitation
   projectId: string
   onCitationClick: (startMs: number, endMs: number, segmentId: string) => void
   citationDials: ButtonDials['citation']
+  showDivider?: boolean
 }) {
   if (citations.ranges.length === 0) return null
 
   return (
-    <div className="mt-1 grid grid-cols-1 gap-2 border-t border-border-subtle pt-2.5 @sm/sidebar:grid-cols-2">
+    <div
+      className={
+        showDivider
+          ? 'mt-1 grid grid-cols-1 gap-2 border-t border-border-subtle pt-2.5 @sm/sidebar:grid-cols-2'
+          : 'grid grid-cols-1 gap-2 @sm/sidebar:grid-cols-2'
+      }
+    >
       {citations.ranges.map((range, i) => (
         <div key={`${range.segmentId}-${i}`} className="flex gap-1.5">
           <button
@@ -128,41 +137,45 @@ export function AnswerBlocksRenderer({
   }
 
   if (isStructuredAnswer(content)) {
+    const citations = getAssistantQaCitations(content)
     return (
       <div className="space-y-3">
-        {content.blocks.map((block, index) => {
-          const blockCitations = block.citations ?? { ranges: [] }
-          return (
-            <div key={index}>
-              {block.kind === 'paragraph' && (
-                <p className="leading-relaxed">{block.text}</p>
-              )}
-              {block.kind === 'quote' && (
-                <blockquote className="border-l-2 border-accent pl-2.5 italic text-text-secondary">
-                  <p>{block.text}</p>
-                  {block.attribution && (
-                    <footer className="mt-1 text-[10px] not-italic text-text-muted">— {block.attribution}</footer>
-                  )}
-                </blockquote>
-              )}
-              {block.kind === 'list' && (
-                <ul className="list-disc space-y-1 pl-4">
-                  {block.items.map((item, itemIndex) => (
-                    <li key={itemIndex} className="leading-relaxed">
-                      {item}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <CitationGrid
-                citations={blockCitations}
-                projectId={projectId}
-                onCitationClick={onCitationClick}
-                citationDials={citationDials}
-              />
-            </div>
-          )
-        })}
+        {content.blocks.map((block, index) => (
+          <div key={index}>
+            {block.kind === 'paragraph' && (
+              <p className="leading-relaxed">{block.text}</p>
+            )}
+            {block.kind === 'quote' && (
+              <blockquote className="border-l-2 border-accent pl-2.5 italic text-text-secondary">
+                <p>{block.text}</p>
+                {block.attribution && (
+                  <footer className="mt-1 text-[10px] not-italic text-text-muted">— {block.attribution}</footer>
+                )}
+              </blockquote>
+            )}
+            {block.kind === 'list' && (
+              <ul className="list-disc space-y-1 pl-4">
+                {block.items.map((item, itemIndex) => (
+                  <li key={itemIndex} className="leading-relaxed">
+                    {item}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        ))}
+        {citations.ranges.length > 0 && (
+          <div>
+            <p className="mb-1.5 text-[10px] font-medium uppercase tracking-wide text-text-muted">Sources</p>
+            <CitationGrid
+              citations={citations}
+              projectId={projectId}
+              onCitationClick={onCitationClick}
+              citationDials={citationDials}
+              showDivider={false}
+            />
+          </div>
+        )}
       </div>
     )
   }

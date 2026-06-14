@@ -8,7 +8,9 @@ import type {
   ExtractedItem,
   JobState,
   MediaProject,
+  QaBlock,
   QaMessage,
+  StructuredAnswer,
   TranscriptSegment,
 } from '../src/lib/workbench/types'
 
@@ -170,8 +172,39 @@ function buildExtractedItems(transcript: TranscriptSegment[]): ExtractedItem[] {
   })
 }
 
+function structuredAnswer(blocks: QaBlock[], ranges: ReturnType<typeof segRef>[]): StructuredAnswer {
+  return {
+    kind: 'blocks',
+    blocks,
+    citations: { ranges },
+  }
+}
+
 function buildQaMessages(transcript: TranscriptSegment[]): QaMessage[] {
   const s = (index: number) => transcript[index]
+
+  const retinaRanges = [
+    segRef(s(7).id, s(7)),
+    segRef(s(9).id, s(9)),
+    segRef(s(10).id, s(10)),
+    segRef(s(11).id, s(11)),
+    segRef(s(13).id, s(13)),
+  ]
+
+  const populationRanges = [
+    segRef(s(41).id, s(41)),
+    segRef(s(42).id, s(42)),
+    segRef(s(45).id, s(45)),
+    segRef(s(46).id, s(46)),
+  ]
+
+  const mirrorRanges = [
+    segRef(s(55).id, s(55)),
+    segRef(s(59).id, s(59)),
+    segRef(s(61).id, s(61)),
+    segRef(s(66).id, s(66)),
+    segRef(s(67).id, s(67)),
+  ]
 
   return [
     {
@@ -183,12 +216,30 @@ function buildQaMessages(transcript: TranscriptSegment[]): QaMessage[] {
     {
       id: 'qa-02',
       role: 'assistant',
-      content: {
-        text: 'Green laser light passes through the lens and vitreous humor without being strongly absorbed, so it does not damage tissue on the way in. At the retina, the tissue absorbs the light and the high-intensity beam welds the detached area back in place. The beam is narrow enough to target regions as small as 30 microns.',
-        citations: {
-          ranges: [segRef(s(7).id, s(7)), segRef(s(10).id, s(10)), segRef(s(13).id, s(13))],
-        },
-      },
+      content: structuredAnswer(
+        [
+          {
+            kind: 'paragraph',
+            text: 'Green laser light is used because its wavelength passes through the lens and vitreous humor without being strongly absorbed, so it does not damage tissue on the way in. At the retina, the tissue absorbs the light and the high-intensity beam welds the detached area back in place.',
+            citations: { ranges: [retinaRanges[0], retinaRanges[1], retinaRanges[2], retinaRanges[3]] },
+          },
+          {
+            kind: 'quote',
+            text: `${s(7).text} ${s(8).text} ${s(9).text}`.trim(),
+            citations: { ranges: [retinaRanges[0], retinaRanges[1]] },
+          },
+          {
+            kind: 'list',
+            items: [
+              'Green light passes through the eye with little absorption along the path',
+              'The retina strongly absorbs the light to weld detached tissue',
+              'The beam is narrow enough to target areas as small as 30 microns',
+            ],
+            citations: { ranges: [retinaRanges[2], retinaRanges[3], retinaRanges[4]] },
+          },
+        ],
+        retinaRanges,
+      ),
       timestamp: 1700000001000,
     },
     {
@@ -200,12 +251,30 @@ function buildQaMessages(transcript: TranscriptSegment[]): QaMessage[] {
     {
       id: 'qa-04',
       role: 'assistant',
-      content: {
-        text: 'Repeated high-energy flashes from the pump lamp push so many electrons above the ground state that more sit in an excited level than in the ground state — a population inversion. When those electrons return to the ground state, the light they release can trigger stimulated emission, producing the coherent avalanche that defines laser action.',
-        citations: {
-          ranges: [segRef(s(41).id, s(41)), segRef(s(42).id, s(42)), segRef(s(45).id, s(45))],
-        },
-      },
+      content: structuredAnswer(
+        [
+          {
+            kind: 'paragraph',
+            text: 'Repeated high-energy flashes from the pump lamp supply enough energy that more electrons sit in an excited level than in the ground state — a population inversion. When those electrons return to the ground state, the light they release triggers stimulated emission.',
+            citations: { ranges: [populationRanges[0], populationRanges[1], populationRanges[2]] },
+          },
+          {
+            kind: 'quote',
+            text: s(42).text,
+            citations: { ranges: [populationRanges[1]] },
+          },
+          {
+            kind: 'list',
+            items: [
+              'Pumping pushes electrons into excited states',
+              'A population inversion means more electrons above ground state than in it',
+              'Returning electrons release light that starts an avalanche of stimulated emission',
+            ],
+            citations: { ranges: [populationRanges[0], populationRanges[1], populationRanges[3]] },
+          },
+        ],
+        populationRanges,
+      ),
       timestamp: 1700000003000,
     },
     {
@@ -217,12 +286,30 @@ function buildQaMessages(transcript: TranscriptSegment[]): QaMessage[] {
     {
       id: 'qa-06',
       role: 'assistant',
-      content: {
-        text: 'Silvered, nearly parallel ends form a resonant cavity. Rays misaligned with the axis exit through the sides; aligned light is amplified and narrowed in wavelength by a standing wave that selects particular wavelengths. A small hole or partially silvered mirror lets the intensified light escape as the familiar beam.',
-        citations: {
-          ranges: [segRef(s(55).id, s(55)), segRef(s(59).id, s(59)), segRef(s(67).id, s(67))],
-        },
-      },
+      content: structuredAnswer(
+        [
+          {
+            kind: 'paragraph',
+            text: 'Silvered, nearly parallel ends form a resonant cavity. Misaligned rays exit through the sides while aligned light is intensified and narrowed in wavelength. A small hole or partially silvered mirror lets the beam escape.',
+            citations: { ranges: [mirrorRanges[0], mirrorRanges[1], mirrorRanges[2]] },
+          },
+          {
+            kind: 'quote',
+            text: `${s(55).text} ${s(56).text}`.trim(),
+            citations: { ranges: [mirrorRanges[0]] },
+          },
+          {
+            kind: 'list',
+            items: [
+              'Parallel mirrors create a standing wave that selects particular wavelengths',
+              'Off-axis light exits through the sides of the rod',
+              'A partially silvered mirror or small hole releases the familiar beam',
+            ],
+            citations: { ranges: [mirrorRanges[2], mirrorRanges[3], mirrorRanges[4]] },
+          },
+        ],
+        mirrorRanges,
+      ),
       timestamp: 1700000005000,
     },
   ]

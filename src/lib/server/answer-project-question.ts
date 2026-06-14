@@ -39,9 +39,10 @@ CRITICAL RULES:
 - segment_id must be one of the ids from the transcript. Do NOT invent ids.
 - startMs and endMs must be numbers from the cited segment.
 - Use multiple blocks when helpful (paragraph for summary, quote for exact wording, list for takeaways).
+- Cite each segment at most once across the entire answer. Put citations on the block they best support; omit citations on other blocks.
 /no_think`
 
-const JSON_EXAMPLE = `{"blocks":[{"type":"paragraph","text":"The speaker discusses creativity in the opening segment.","citations":[{"segment_id":"seg-01","startMs":0,"endMs":5000}]},{"type":"quote","text":"Creativity is the main focus.","attribution":"Host","citations":[{"segment_id":"seg-01","startMs":0,"endMs":5000}]},{"type":"list","items":["Creativity is central","The debate continues"],"citations":[{"segment_id":"seg-02","startMs":5000,"endMs":12000}]}]}`
+const JSON_EXAMPLE = `{"blocks":[{"type":"paragraph","text":"The speaker discusses creativity in the opening segment.","citations":[{"segment_id":"seg-01","startMs":0,"endMs":5000}]},{"type":"quote","text":"Creativity is the main focus.","attribution":"Host"},{"type":"list","items":["Creativity is central","The debate continues"],"citations":[{"segment_id":"seg-02","startMs":5000,"endMs":12000}]}]}`
 
 function buildLlamaPrompt(question: string, transcript: TranscriptSeg[]): string {
   const transcriptText = formatTranscriptForPrompt(transcript)
@@ -55,6 +56,7 @@ Rules:
 - "blocks" must be a non-empty array. Each block has "type" (paragraph, quote, or list).
 - paragraph/quote: non-empty "text". list: non-empty "items" array of strings.
 - Each block may include "citations" with segment_id, startMs, endMs from the transcript.
+- Cite each segment at most once across all blocks. Attach citations to the block they best support.
 - Cite segments that support your answer. If the transcript cannot answer the question, say so in a paragraph block and cite the closest segment.
 
 Do NOT return a bare string. Do NOT return legacy {"answer":...} unless you must. Return ONLY the JSON object. No thinking. /no_think
