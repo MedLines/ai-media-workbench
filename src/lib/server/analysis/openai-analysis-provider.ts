@@ -1,14 +1,9 @@
 import type { AnalysisProvider, AnalysisInput, AnalysisOutcome } from './types'
+import { resolveOpenAIMaxCompletionTokens } from './openai-request-config'
 
 const OPENAI_API_KEY = process.env.OPENAI_API_KEY ?? ''
 const OPENAI_MODEL = process.env.OPENAI_MODEL ?? 'gpt-4o-mini'
 const OPENAI_BASE_URL = process.env.OPENAI_BASE_URL ?? 'https://api.openai.com/v1'
-const OPENAI_MAX_COMPLETION_TOKENS = process.env.OPENAI_MAX_COMPLETION_TOKENS
-  ? parseInt(process.env.OPENAI_MAX_COMPLETION_TOKENS, 10)
-  : undefined
-
-const GPT5_MIN_TOKENS_TEXT = 2048
-const GPT5_MIN_TOKENS_JSON = 4096
 
 interface OpenAIChoice {
   message?: {
@@ -27,20 +22,8 @@ async function innerGenerate(input: AnalysisInput): Promise<AnalysisOutcome> {
     { role: 'user', content: input.userPrompt },
   ]
 
+  const maxCompletionTokens = resolveOpenAIMaxCompletionTokens(input, OPENAI_MODEL)
   const isGpt5 = OPENAI_MODEL.startsWith('gpt-5')
-
-  let maxCompletionTokens: number
-  if (OPENAI_MAX_COMPLETION_TOKENS != null) {
-    maxCompletionTokens = OPENAI_MAX_COMPLETION_TOKENS
-  } else {
-    const requested = input.maxTokens ?? 512
-    if (isGpt5) {
-      const minTokens = input.responseMode === 'json' ? GPT5_MIN_TOKENS_JSON : GPT5_MIN_TOKENS_TEXT
-      maxCompletionTokens = Math.max(requested, minTokens)
-    } else {
-      maxCompletionTokens = requested
-    }
-  }
 
   const body: Record<string, unknown> = {
     model: OPENAI_MODEL,

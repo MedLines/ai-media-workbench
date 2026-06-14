@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useRef, useCallback, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { Layers } from 'lucide-react'
 import { generateExtractedItemsAction } from './actions'
@@ -15,10 +15,12 @@ interface GenerateExtractedItemsButtonProps {
   initialCount: number
   initialLatestCreatedAt: string | null
   buttonDials: ButtonDials['generateExtracts']
+  onGenerationComplete?: () => void | Promise<void>
 }
 
-export function GenerateExtractedItemsButton({ projectId, initialCount, initialLatestCreatedAt, buttonDials }: GenerateExtractedItemsButtonProps) {
+export function GenerateExtractedItemsButton({ projectId, initialCount, initialLatestCreatedAt, buttonDials, onGenerationComplete }: GenerateExtractedItemsButtonProps) {
   const router = useRouter()
+  const [, startTransition] = useTransition()
   const [isRunning, setIsRunning] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
@@ -85,9 +87,15 @@ export function GenerateExtractedItemsButton({ projectId, initialCount, initialL
         }
 
         if (countIncreased || timestampChanged) {
-          setIsRunning(false)
           stopPolling()
-          router.refresh()
+          try {
+            await onGenerationComplete?.()
+          } finally {
+            setIsRunning(false)
+            startTransition(() => {
+              router.refresh()
+            })
+          }
         }
       } catch {
         // retry on next interval
@@ -96,7 +104,7 @@ export function GenerateExtractedItemsButton({ projectId, initialCount, initialL
 
     poll()
     pollRef.current = setInterval(poll, POLL_INTERVAL_MS)
-  }, [projectId, router, stopPolling])
+  }, [projectId, router, stopPolling, onGenerationComplete, startTransition])
 
   useEffect(() => {
     return () => stopPolling()

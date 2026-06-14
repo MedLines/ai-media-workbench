@@ -106,9 +106,21 @@ export function ProjectWorkbench({
   const [playbackMs, setPlaybackMs] = useState(0)
   const [localSegments, setLocalSegments] = useState(segments)
   const [prevSegments, setPrevSegments] = useState(segments)
+  const [localChapters, setLocalChapters] = useState(chapters)
+  const [prevChapters, setPrevChapters] = useState(chapters)
+  const [localExtractedItems, setLocalExtractedItems] = useState(extractedItems)
+  const [prevExtractedItems, setPrevExtractedItems] = useState(extractedItems)
   if (segments !== prevSegments) {
     setPrevSegments(segments)
     setLocalSegments(segments)
+  }
+  if (chapters !== prevChapters) {
+    setPrevChapters(chapters)
+    setLocalChapters(chapters)
+  }
+  if (extractedItems !== prevExtractedItems) {
+    setPrevExtractedItems(extractedItems)
+    setLocalExtractedItems(extractedItems)
   }
   const buttonDials = useButtonDials()
   const playerDials = usePlayerDials()
@@ -117,6 +129,14 @@ export function ProjectWorkbench({
   const qaFadeShadowStyles = getFadeShadowStyles(fadeShadowDials.qa)
   const extractsFadeShadowStyles = getFadeShadowStyles(fadeShadowDials.extracts, { bottomFadeEnabled: false })
   const chaptersFadeShadowStyles = getFadeShadowStyles(fadeShadowDials.chapters)
+
+  const refreshContentSnapshot = useCallback(async () => {
+    const res = await fetch(`/projects/${projectId}/content-snapshot`)
+    if (!res.ok) return
+    const data = (await res.json()) as { chapters: Chapter[]; extractedItems: ExtractedItem[] }
+    setLocalChapters(data.chapters)
+    setLocalExtractedItems(data.extractedItems)
+  }, [projectId])
 
   const normalizedQuery = searchQuery.trim().toLowerCase()
 
@@ -189,9 +209,9 @@ export function ProjectWorkbench({
   }, [localSegments, playbackFocusMs, selectedSegment?.id, segmentTimeIndex, segmentById])
 
   const currentChapter = useMemo(() => {
-    if (chapters.length === 0) return null
-    return chapters.find((chapter) => playbackFocusMs >= chapter.startMs && playbackFocusMs < chapter.endMs) ?? chapters[0]
-  }, [chapters, playbackFocusMs])
+    if (localChapters.length === 0) return null
+    return localChapters.find((chapter) => playbackFocusMs >= chapter.startMs && playbackFocusMs < chapter.endMs) ?? localChapters[0]
+  }, [localChapters, playbackFocusMs])
 
   useEffect(() => {
     if (!activeSegmentId) return
@@ -330,9 +350,10 @@ export function ProjectWorkbench({
                 <div className="shrink-0">
                   <GenerateChaptersButton
                     projectId={projectId}
-                    initialCount={chapters.length}
+                    initialCount={localChapters.length}
                     initialLatestCreatedAt={initialLatestChapterCreatedAt}
                     buttonDials={buttonDials.generateChapters}
+                    onGenerationComplete={refreshContentSnapshot}
                   />
                 </div>
               )}
@@ -344,7 +365,7 @@ export function ProjectWorkbench({
               >
                 <ChaptersPanel
                   projectId={projectId}
-                  chapters={chapters}
+                  chapters={localChapters}
                   currentChapter={currentChapter}
                   onChapterClick={handleChapterClick}
                 />
@@ -491,58 +512,57 @@ export function ProjectWorkbench({
           </button>
         </div>
 
-        {/* Selected tab content area */}
+        {/* Selected tab content area — both panels stay mounted so an
+            in-flight Q&A stream survives a tab switch. */}
         <div className="flex-1 min-h-0 flex flex-col">
-          {panel === 'qa' ? (
-            <div className="flex-1 min-h-0 flex flex-col">
-              {canMutateProject && (
-                <div className="shrink-0">
-                  <ClearQaHistoryButton projectId={projectId} buttonDials={buttonDials.clearQa} />
-                </div>
-              )}
-              <AskQuestionPanel
-                projectId={projectId}
-                qaMessages={qaMessages}
-                onCitationClick={handleCitationClick}
-                showHeader={false}
-                className="flex-1 min-h-0"
-                fadeShadowStyles={qaFadeShadowStyles}
-                citationDials={buttonDials.citation}
-                readOnly={readOnly}
-                canAskQuestions={canAskQuestions}
-              />
-            </div>
-          ) : (
-            <>
-              {canMutateProject && (
-                <div className="shrink-0">
-                  <GenerateExtractedItemsButton
-                    projectId={projectId}
-                    initialCount={extractedItems.length}
-                    initialLatestCreatedAt={initialLatestExtractedItemCreatedAt}
-                    buttonDials={buttonDials.generateExtracts}
-                  />
-                </div>
-              )}
-              <div className="relative flex-1 min-h-0">
-                <div
-                  className="h-full min-h-0 overflow-y-auto pt-[16px] pb-[0px] scrollbar-dark space-y-4 pr-[0px]"
-                  style={{ WebkitMaskImage: extractsFadeShadowStyles.maskImage, maskImage: extractsFadeShadowStyles.maskImage }}
-                >
-                  <ItemsPanel
-                    projectId={projectId}
-                    extractedItems={extractedItems}
-                    onCitationClick={handleCitationClick}
-                    readOnly={readOnly}
-                  />
-                </div>
-                <div
-                  className="pointer-events-none absolute inset-0"
-                  style={{ background: extractsFadeShadowStyles.overlayBackground }}
+          <div className={`min-h-0 flex-1 flex-col ${panel === 'qa' ? 'flex' : 'hidden'}`}>
+            {canMutateProject && (
+              <div className="shrink-0">
+                <ClearQaHistoryButton projectId={projectId} buttonDials={buttonDials.clearQa} />
+              </div>
+            )}
+            <AskQuestionPanel
+              projectId={projectId}
+              qaMessages={qaMessages}
+              onCitationClick={handleCitationClick}
+              showHeader={false}
+              className="flex-1 min-h-0"
+              fadeShadowStyles={qaFadeShadowStyles}
+              citationDials={buttonDials.citation}
+              readOnly={readOnly}
+              canAskQuestions={canAskQuestions}
+            />
+          </div>
+          <div className={`min-h-0 flex-1 flex-col ${panel === 'items' ? 'flex' : 'hidden'}`}>
+            {canMutateProject && (
+              <div className="shrink-0">
+                <GenerateExtractedItemsButton
+                  projectId={projectId}
+                  initialCount={localExtractedItems.length}
+                  initialLatestCreatedAt={initialLatestExtractedItemCreatedAt}
+                  buttonDials={buttonDials.generateExtracts}
+                  onGenerationComplete={refreshContentSnapshot}
                 />
               </div>
-            </>
-          )}
+            )}
+            <div className="relative flex-1 min-h-0">
+              <div
+                className="h-full min-h-0 overflow-y-auto pt-[16px] pb-[0px] scrollbar-dark space-y-4 pr-[0px]"
+                style={{ WebkitMaskImage: extractsFadeShadowStyles.maskImage, maskImage: extractsFadeShadowStyles.maskImage }}
+              >
+                <ItemsPanel
+                  projectId={projectId}
+                  extractedItems={localExtractedItems}
+                  onCitationClick={handleCitationClick}
+                  readOnly={readOnly}
+                />
+              </div>
+              <div
+                className="pointer-events-none absolute inset-0"
+                style={{ background: extractsFadeShadowStyles.overlayBackground }}
+              />
+            </div>
+          </div>
         </div>
         </div>
       </aside>

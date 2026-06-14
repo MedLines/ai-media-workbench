@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useRef, useCallback, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { ListTodo } from 'lucide-react'
 import { generateChaptersAction } from './actions'
@@ -15,10 +15,12 @@ interface GenerateChaptersButtonProps {
   initialCount: number
   initialLatestCreatedAt: string | null
   buttonDials: ButtonDials['generateChapters']
+  onGenerationComplete?: () => void | Promise<void>
 }
 
-export function GenerateChaptersButton({ projectId, initialCount, initialLatestCreatedAt, buttonDials }: GenerateChaptersButtonProps) {
+export function GenerateChaptersButton({ projectId, initialCount, initialLatestCreatedAt, buttonDials, onGenerationComplete }: GenerateChaptersButtonProps) {
   const router = useRouter()
+  const [, startTransition] = useTransition()
   const [isRunning, setIsRunning] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
@@ -85,9 +87,15 @@ export function GenerateChaptersButton({ projectId, initialCount, initialLatestC
         }
 
         if (countIncreased || timestampChanged) {
-          setIsRunning(false)
           stopPolling()
-          router.refresh()
+          try {
+            await onGenerationComplete?.()
+          } finally {
+            setIsRunning(false)
+            startTransition(() => {
+              router.refresh()
+            })
+          }
         }
       } catch {
         // retry on next interval
@@ -96,7 +104,7 @@ export function GenerateChaptersButton({ projectId, initialCount, initialLatestC
 
     poll()
     pollRef.current = setInterval(poll, POLL_INTERVAL_MS)
-  }, [projectId, router, stopPolling])
+  }, [projectId, router, stopPolling, onGenerationComplete, startTransition])
 
   useEffect(() => {
     return () => stopPolling()

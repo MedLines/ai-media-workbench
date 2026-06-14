@@ -221,3 +221,25 @@
 .scrollbar-dark::-webkit-scrollbar-corner {
   background: transparent;
 }
+
+@keyframes qa-stream-caret-blink {
+  0%,
+  45% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0.2;
+  }
+}
+
+.qa-stream-caret {
+  animation: qa-stream-caret-blink 1s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qa-stream-caret {
+    animation: none;
+    opacity: 0.75;
+  }
+}

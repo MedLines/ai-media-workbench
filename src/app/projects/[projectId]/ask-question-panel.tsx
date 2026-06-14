@@ -1,13 +1,27 @@
 'use client'
 
 import { cn } from '@/lib/utils'
-import { useState, useTransition, useMemo } from 'react'
-import type { QaMessage } from '@/lib/workbench/types'
+import { useState, useTransition, useEffect, useRef } from 'react'
+import { useRouter } from 'next/navigation'
+import type { AssistantQaMessage, QaMessage, StructuredAnswer, UserQaMessage } from '@/lib/workbench/types'
+import { getAssistantQaCitations } from '@/lib/workbench/flatten-assistant-content'
 import { askProjectQuestionAction } from './actions'
 import { AnswerBlocksRenderer } from './answer-blocks'
-import { ArrowUp, Loader2 } from 'lucide-react'
+import { ArrowUp } from 'lucide-react'
 import type { ButtonDials } from './button-dials'
 import type { FadeShadowStyles } from './fade-shadow-dials'
+import { consumeProjectQaStream } from '@/lib/client/qa-stream'
+import { parseStreamingAnswerSnapshot, type StreamingAnswerSnapshot } from '@/lib/client/parse-streaming-answer'
+import { StreamingAnswerView } from './streaming-answer-view'
+import { useStickToBottom } from './use-stick-to-bottom'
+
+const EMPTY_SNAPSHOT: StreamingAnswerSnapshot = { blocks: [], hasStarted: false }
+
+const EMPTY_STRUCTURED_ANSWER: StructuredAnswer = {
+  kind: 'blocks',
+  blocks: [],
+  citations: { ranges: [] },
+}
 
 interface AskQuestionPanelProps {
   projectId: string
@@ -32,31 +46,170 @@ export function AskQuestionPanel({
   readOnly = false,
   canAskQuestions = !readOnly,
 }: AskQuestionPanelProps) {
+  const router = useRouter()
   const [question, setQuestion] = useState('')
   const [isPending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
-  const [pendingQuestion, setPendingQuestion] = useState<string | null>(null)
+  const [localQaMessages, setLocalQaMessages] = useState(qaMessages)
+  const [streamingAssistantId, setStreamingAssistantId] = useState<string | null>(null)
+  const [streamingSnapshot, setStreamingSnapshot] = useState<StreamingAnswerSnapshot>(EMPTY_SNAPSHOT)
+  const [streamingFinalAnswer, setStreamingFinalAnswer] = useState<StructuredAnswer | null>(null)
+  const [entrancingMessageId, setEntrancingMessageId] = useState<string | null>(null)
+  const streamingAssistantIdRef = useRef<string | null>(null)
+  const qaMessageCountRef = useRef(qaMessages.length)
+  const streamReconcilePendingRef = useRef(false)
+  const streamAbortRef = useRef<AbortController | null>(null)
 
-  const lastUserMsg = useMemo(() => {
-    return [...qaMessages].reverse().find(m => m.role === 'user')
+  useEffect(() => {
+    if (streamingAssistantIdRef.current) return
+
+    if (streamReconcilePendingRef.current) {
+      // A stream just persisted its exchange; adopt the server messages
+      // WITHOUT replaying an entrance animation on an already-visible message.
+      // Wait until the server props actually include the new exchange so we
+      // never replace a freshly-streamed answer with stale props.
+      if (qaMessages.length > qaMessageCountRef.current) {
+        streamReconcilePendingRef.current = false
+        qaMessageCountRef.current = qaMessages.length
+        setLocalQaMessages(qaMessages)
+      }
+      return
+    }
+
+    if (qaMessages.length > qaMessageCountRef.current) {
+      const newMessages = qaMessages.slice(qaMessageCountRef.current)
+      const newAssistant = [...newMessages].reverse().find((message) => message.role === 'assistant')
+      if (newAssistant) {
+        setEntrancingMessageId(newAssistant.id)
+      }
+    }
+    qaMessageCountRef.current = qaMessages.length
+    setLocalQaMessages(qaMessages)
   }, [qaMessages])
 
-  const showOptimistic = pendingQuestion !== null && lastUserMsg?.content !== pendingQuestion
+  useEffect(() => {
+    return () => {
+      streamAbortRef.current?.abort()
+    }
+  }, [])
+
+  const isStreaming = streamingAssistantId !== null
+  const { containerRef, bottomRef } = useStickToBottom(
+    [localQaMessages.length, streamingSnapshot, streamingFinalAnswer],
+    isStreaming,
+  )
+
+  function resetStreamingState() {
+    setStreamingSnapshot(EMPTY_SNAPSHOT)
+    setStreamingFinalAnswer(null)
+    setStreamingAssistantId(null)
+    streamingAssistantIdRef.current = null
+  }
+
+  function finishStreaming() {
+    resetStreamingState()
+    streamReconcilePendingRef.current = true
+    startTransition(() => {
+      router.refresh()
+    })
+  }
+
+  function clearAssistantEntrance() {
+    setEntrancingMessageId(null)
+  }
+
+  async function submitWithServerAction(text: string) {
+    const result = await askProjectQuestionAction(projectId, text)
+    if (!result.success) {
+      setError(result.error)
+      resetStreamingState()
+      return
+    }
+
+    resetStreamingState()
+    startTransition(() => {
+      router.refresh()
+    })
+  }
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    if (!question.trim()) return
+    if (!question.trim() || isPending || isStreaming) return
 
     const text = question.trim()
+    const now = Date.now()
+    const userId = `qa-local-user-${now}`
+    const assistantId = `qa-local-assistant-${now + 1}`
+
     setError(null)
-    setPendingQuestion(text)
     setQuestion('')
+    setStreamingSnapshot(EMPTY_SNAPSHOT)
+    setStreamingFinalAnswer(null)
+    setStreamingAssistantId(assistantId)
+    streamingAssistantIdRef.current = assistantId
+
+    const userMessage: UserQaMessage = {
+      id: userId,
+      role: 'user',
+      content: text,
+      timestamp: now,
+    }
+    const assistantMessage: AssistantQaMessage = {
+      id: assistantId,
+      role: 'assistant',
+      content: EMPTY_STRUCTURED_ANSWER,
+      timestamp: now + 1,
+    }
+    setLocalQaMessages((prev) => [...prev, userMessage, assistantMessage])
+
+    const abortController = new AbortController()
+    streamAbortRef.current = abortController
 
     startTransition(async () => {
-      const result = await askProjectQuestionAction(projectId, text)
-      if (!result.success) {
-        setError(result.error)
-        setPendingQuestion(null)
+      try {
+        await consumeProjectQaStream(projectId, text, {
+          onDelta: (accumulated) => {
+            setStreamingSnapshot(parseStreamingAnswerSnapshot(accumulated))
+          },
+          onDone: ({ structuredAnswer }) => {
+            const activeAssistantId = streamingAssistantIdRef.current
+            if (!activeAssistantId) return
+
+            setLocalQaMessages((prev) =>
+              prev.map((message) => {
+                if (message.id !== activeAssistantId || message.role !== 'assistant') return message
+                return { ...message, content: structuredAnswer }
+              }),
+            )
+
+            const hasCitations = getAssistantQaCitations(structuredAnswer).ranges.length > 0
+            if (hasCitations) {
+              setStreamingFinalAnswer(structuredAnswer)
+              return
+            }
+
+            finishStreaming()
+          },
+          onError: (message) => {
+            setError(message)
+            setLocalQaMessages((prev) => prev.filter((message) => message.id !== assistantId))
+            resetStreamingState()
+          },
+        }, abortController.signal)
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          return
+        }
+        if (err instanceof Error && err.message === 'STREAM_UNSUPPORTED') {
+          setLocalQaMessages((prev) => prev.filter((message) => message.id !== userId && message.id !== assistantId))
+          resetStreamingState()
+          await submitWithServerAction(text)
+          return
+        }
+        const message = err instanceof Error ? err.message : 'Failed to answer question.'
+        setError(message)
+        setLocalQaMessages((prev) => prev.filter((message) => message.id !== userId && message.id !== assistantId))
+        resetStreamingState()
       }
     })
   }
@@ -66,77 +219,71 @@ export function AskQuestionPanel({
       {showHeader && (
         <div className="flex items-center justify-between shrink-0">
           <h3 className="text-sm font-semibold text-zinc-50">Q&A</h3>
-          <span className="text-xs text-zinc-500">{qaMessages.length}</span>
+          <span className="text-xs text-zinc-500">{localQaMessages.length}</span>
         </div>
       )}
 
       <div className="relative flex-1 min-h-0">
         <div
-          className="h-full min-h-0 overflow-y-auto space-y-4 scrollbar-dark pt-[16px] pr-[8px] pb-[16px] pl-[8px]"
+          ref={containerRef}
+          className="h-full min-h-0 overflow-y-auto space-y-4 scrollbar-dark pt-[16px] pr-[8px] pb-[16px] pl-[8px] scroll-smooth"
           style={{ WebkitMaskImage: fadeShadowStyles.maskImage, maskImage: fadeShadowStyles.maskImage }}
         >
-          {qaMessages.length === 0 && !showOptimistic ? (
+          {localQaMessages.length === 0 ? (
             <div className="rounded-card border border-dashed border-border-muted bg-surface-deep px-4 py-10 text-center text-sm text-text-dim">
               Ask a question about the transcript, chapter themes, or extracted insights to start the conversation.
             </div>
           ) : (
             <div className="space-y-4">
-            {qaMessages.map((msg) => {
+              {localQaMessages.map((msg) => {
                 if (msg.role === 'user') {
                   return (
                     <div key={msg.id} className="flex items-start gap-2.5 flex-row-reverse">
                       <div className="w-7 h-7 shrink-0 rounded-full bg-[#333333] flex items-center justify-center text-[8px] font-bold text-white uppercase select-none">
                         You
                       </div>
-<div className="bg-surface-raised border border-border rounded-[14px_2px_14px_14px] p-2.5 text-xs text-white max-w-[80%] break-words">
+                      <div className="bg-surface-raised border border-border rounded-[14px_2px_14px_14px] p-2.5 text-xs text-white max-w-[80%] break-words">
                         {msg.content}
                       </div>
                     </div>
                   )
                 }
 
+                const isActiveStream = msg.id === streamingAssistantId
+                const animateEntrance = !isActiveStream && msg.id === entrancingMessageId ? 'full' as const : false
+
                 return (
                   <div key={msg.id} className="flex items-start gap-2.5">
                     <div className="w-7 h-7 shrink-0 rounded-full bg-accent flex items-center justify-center text-[8px] font-bold text-white uppercase select-none">
                       AI
                     </div>
-<div className="bg-neutral-900 border border-border-subtle rounded-[2px_14px_14px_14px] p-2.5 text-xs text-text-button max-w-[80%] break-words space-y-3">
-                      <AnswerBlocksRenderer
-                        content={msg.content}
-                        projectId={projectId}
-                        onCitationClick={onCitationClick}
-                        citationDials={citationDials}
-                      />
+                    <div className="bg-neutral-900 border border-border-subtle rounded-[2px_14px_14px_14px] p-2.5 text-xs text-text-button max-w-[80%] break-words space-y-3">
+                      {isActiveStream ? (
+                        <StreamingAnswerView
+                          snapshot={streamingSnapshot}
+                          finalAnswer={streamingFinalAnswer}
+                          projectId={projectId}
+                          onCitationClick={onCitationClick}
+                          citationDials={citationDials}
+                          onCitationsEntranceComplete={finishStreaming}
+                        />
+                      ) : (
+                        <AnswerBlocksRenderer
+                          content={msg.content}
+                          projectId={projectId}
+                          onCitationClick={onCitationClick}
+                          citationDials={citationDials}
+                          animateEntrance={animateEntrance}
+                          onEntranceComplete={animateEntrance ? clearAssistantEntrance : undefined}
+                        />
+                      )}
                     </div>
                   </div>
                 )
               })}
-
-            {showOptimistic && (
-              <>
-                <div className="flex items-start gap-2.5 flex-row-reverse">
-                  <div className="w-7 h-7 shrink-0 rounded-full bg-[#333333] flex items-center justify-center text-[8px] font-bold text-white uppercase select-none">
-                    You
-                  </div>
-                  <div className="bg-surface-raised border border-border rounded-[14px_2px_14px_14px] p-2.5 text-xs text-white max-w-[80%] break-words">
-                    {pendingQuestion}
-                  </div>
-                </div>
-                <div className="flex items-start gap-2.5">
-                  <div className="w-7 h-7 shrink-0 rounded-full bg-accent flex items-center justify-center text-[8px] font-bold text-white uppercase select-none">
-                    AI
-                  </div>
-                  <div className="bg-neutral-900 border border-border-subtle rounded-[2px_14px_14px_14px] p-2.5 text-xs text-text-button max-w-[80%] break-words space-y-3">
-                    <div className="flex items-center gap-2">
-                      <Loader2 className="h-3 w-3 animate-spin text-accent" />
-                      <span className="text-text-muted">Thinking</span>
-                    </div>
-                  </div>
-                </div>
-              </>
-            )}
             </div>
           )}
+          <div ref={bottomRef} className="h-px w-full shrink-0" aria-hidden />
         </div>
         <div
           className="pointer-events-none absolute inset-0"
@@ -154,12 +301,12 @@ export function AskQuestionPanel({
                 onChange={(e) => setQuestion(e.target.value)}
                 placeholder="Ask a question about this transcript..."
                 className="flex-1 bg-transparent text-xs text-white placeholder:text-text-muted focus:outline-none border-none py-2"
-                disabled={isPending}
+                disabled={isPending || isStreaming}
               />
               <button
                 type="submit"
-                disabled={isPending || !question.trim()}
-                className="h-7 w-7 rounded-full bg-orange-500 text-white flex items-center justify-center gap-4 opacity-100 hover:brightness-110 active:scale-95 transition disabled:opacity-40 shrink-0"
+                disabled={isPending || isStreaming || !question.trim()}
+                className="h-7 w-7 rounded-full bg-orange-500 text-white flex items-center justify-center gap-4 opacity-100 hover:brightness-110 active:scale-[0.96] transition-[filter,transform] disabled:opacity-40 shrink-0"
               >
                 <ArrowUp className="h-3.5 w-3.5" />
               </button>

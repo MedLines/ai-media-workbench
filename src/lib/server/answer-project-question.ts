@@ -22,9 +22,9 @@ type TranscriptSeg = { id: string; startMs: number; endMs: number; text: string;
 
 const qaProfile = getTaskProfile('qa')
 
-const BLOCK_TYPES = new Set(['paragraph', 'quote', 'list'])
+export const BLOCK_TYPES = new Set(['paragraph', 'quote', 'list'])
 
-const SYSTEM_PROMPT = `You are a precise Q&A assistant. You answer questions about transcripts by citing specific segments.
+export const SYSTEM_PROMPT = `You are a precise Q&A assistant. You answer questions about transcripts by citing specific segments.
 
 CRITICAL RULES:
 - Do NOT think step by step.
@@ -36,26 +36,54 @@ CRITICAL RULES:
 - paragraph and quote blocks need non-empty "text". list blocks need non-empty "items" (array of strings).
 - quote blocks may include optional "attribution" (string).
 - citations must be objects with "segment_id", "startMs", and "endMs".
-- segment_id must be one of the ids from the transcript. Do NOT invent ids.
+- segment_id must be copied exactly from the transcript id= values below. Do NOT invent ids like seg-01.
 - startMs and endMs must be numbers from the cited segment.
+- At least one block MUST include citations. The answer is invalid without them.
 - Use multiple blocks when helpful (paragraph for summary, quote for exact wording, list for takeaways).
-- Cite each segment at most once across the entire answer. Put citations on the block they best support; omit citations on other blocks.
+- Cite each segment at most once across the entire answer. Put citations on the block they best support.
 /no_think`
 
-const JSON_EXAMPLE = `{"blocks":[{"type":"paragraph","text":"The speaker discusses creativity in the opening segment.","citations":[{"segment_id":"seg-01","startMs":0,"endMs":5000}]},{"type":"quote","text":"Creativity is the main focus.","attribution":"Host"},{"type":"list","items":["Creativity is central","The debate continues"],"citations":[{"segment_id":"seg-02","startMs":5000,"endMs":12000}]}]}`
+export function buildJsonExample(transcript: TranscriptSeg[]): string {
+  const first = transcript[0]
+  const second = transcript[1] ?? first
+  if (!first) {
+    return '{"blocks":[{"type":"paragraph","text":"Answer text.","citations":[{"segment_id":"seg-example","startMs":0,"endMs":5000}]}]}'
+  }
 
-function buildLlamaPrompt(question: string, transcript: TranscriptSeg[]): string {
+  return JSON.stringify({
+    blocks: [
+      {
+        type: 'paragraph',
+        text: 'The speaker discusses the topic in an early segment.',
+        citations: [{ segment_id: first.id, startMs: first.startMs, endMs: first.endMs }],
+      },
+      {
+        type: 'quote',
+        text: 'Exact wording from the transcript.',
+      },
+      {
+        type: 'list',
+        items: ['Key point one', 'Key point two'],
+        citations: [{ segment_id: second.id, startMs: second.startMs, endMs: second.endMs }],
+      },
+    ],
+  })
+}
+
+export function buildLlamaPrompt(question: string, transcript: TranscriptSeg[]): string {
   const transcriptText = formatTranscriptForPrompt(transcript)
+  const jsonExample = buildJsonExample(transcript)
 
   return `Answer this question about the transcript. Return ONLY a valid JSON object with a "blocks" array.
 
 Required shape:
-${JSON_EXAMPLE}
+${jsonExample}
 
 Rules:
 - "blocks" must be a non-empty array. Each block has "type" (paragraph, quote, or list).
 - paragraph/quote: non-empty "text". list: non-empty "items" array of strings.
-- Each block may include "citations" with segment_id, startMs, endMs from the transcript.
+- At least one block MUST include "citations" with segment_id, startMs, endMs copied from the transcript.
+- Use the exact segment_id strings shown as id= in the transcript. Do NOT invent ids.
 - Cite each segment at most once across all blocks. Attach citations to the block they best support.
 - Cite segments that support your answer. If the transcript cannot answer the question, say so in a paragraph block and cite the closest segment.
 
@@ -69,13 +97,41 @@ ${transcriptText}`
 
 function buildRepairPrompt(question: string, transcript: TranscriptSeg[]): string {
   const transcriptText = formatTranscriptForPrompt(transcript)
+  const jsonExample = buildJsonExample(transcript)
 
-  return `[ERROR: Your previous response did not match the required format. You must return ONLY a valid JSON object with a "blocks" array. Each block needs "type" (paragraph|quote|list), "text" or "items", and optional "citations". Do NOT return a bare string. Do NOT include markdown, prose, comments, or reasoning.]
+  return `[ERROR: Your previous response did not match the required format. You must return ONLY a valid JSON object with a "blocks" array. Each block needs "type" (paragraph|quote|list), "text" or "items", and at least one block must include valid "citations". Do NOT return a bare string. Do NOT include markdown, prose, comments, or reasoning.]
 
 Return ONLY this shape:
-${JSON_EXAMPLE}
+${jsonExample}
 
 Now answer this question using the transcript. /no_think
+
+Question: ${question}
+
+Transcript:
+${transcriptText}`
+}
+
+function buildCitationRepairPrompt(question: string, transcript: TranscriptSeg[]): string {
+  const transcriptText = formatTranscriptForPrompt(transcript)
+  const jsonExample = buildJsonExample(transcript)
+  const idSamples = transcript
+    .slice(0, 8)
+    .map((seg) => `- segment_id: "${seg.id}" startMs: ${seg.startMs} endMs: ${seg.endMs}`)
+    .join('\n')
+
+  return `[ERROR: Your previous response had no valid citations. You MUST include citations copied from the transcript below.
+
+Use these exact segment_id values (examples):
+${idSamples}
+
+Return ONLY this shape:
+${jsonExample}
+
+Rules:
+- At least one block MUST include a citations array.
+- Each citation needs segment_id, startMs, and endMs from the transcript above.
+- Copy segment_id exactly as shown after id= in the transcript.
 
 Question: ${question}
 
@@ -99,7 +155,7 @@ ${transcriptText}`
 function formatTranscriptForPrompt(transcript: TranscriptSeg[]): string {
   return transcript
     .slice(0, 120)
-    .map((seg) => `[${seg.id}] ${seg.startMs}-${seg.endMs}ms${seg.speaker ? ` (${seg.speaker})` : ''}: ${seg.text}`)
+    .map((seg, index) => `[${index}] id=${seg.id} ${seg.startMs}-${seg.endMs}ms${seg.speaker ? ` (${seg.speaker})` : ''}: ${seg.text}`)
     .join('\n')
 }
 
@@ -125,6 +181,46 @@ function buildTranscriptMaps(transcript: TranscriptSeg[]) {
   }
 }
 
+function parseMs(value: unknown): number {
+  if (typeof value === 'number' && Number.isFinite(value)) return value
+  if (typeof value === 'string' && value.trim().length > 0) {
+    const parsed = Number(value)
+    if (Number.isFinite(parsed)) return parsed
+  }
+  return NaN
+}
+
+function resolveCitationSegmentId(
+  rawSegmentId: string,
+  startMs: number,
+  endMs: number,
+  transcript: TranscriptSeg[],
+  validIds: Set<string>,
+): string | null {
+  if (rawSegmentId && validIds.has(rawSegmentId)) {
+    return rawSegmentId
+  }
+
+  if (/^\d+$/.test(rawSegmentId)) {
+    const index = Number.parseInt(rawSegmentId, 10)
+    if (index >= 0 && index < transcript.length) {
+      return transcript[index].id
+    }
+  }
+
+  if (!Number.isNaN(startMs) && !Number.isNaN(endMs)) {
+    const exact = transcript.find((seg) => seg.startMs === startMs && seg.endMs === endMs)
+    if (exact) return exact.id
+  }
+
+  if (!Number.isNaN(startMs)) {
+    const containing = transcript.find((seg) => startMs >= seg.startMs && startMs < seg.endMs)
+    if (containing) return containing.id
+  }
+
+  return null
+}
+
 export function validateCitations(
   rawCitations: unknown,
   transcript: TranscriptSeg[],
@@ -144,25 +240,25 @@ export function validateCitations(
     }
     const c = cit as Record<string, unknown>
 
-    const segmentId = String(c.segment_id ?? c.segmentId ?? '')
-    const startMs = typeof c.startMs === 'number' ? c.startMs : NaN
-    const endMs = typeof c.endMs === 'number' ? c.endMs : NaN
+    const rawSegmentId = String(c.segment_id ?? c.segmentId ?? '')
+    const startMs = parseMs(c.startMs)
+    const endMs = parseMs(c.endMs)
+    const resolvedSegmentId = resolveCitationSegmentId(rawSegmentId, startMs, endMs, transcript, validIds)
 
-    if (!segmentId) {
-      skippedReasons.push('citation missing segment_id')
-      continue
-    }
-
-    if (!validIds.has(segmentId)) {
-      skippedReasons.push(`citation references unknown segment_id "${segmentId}"`)
+    if (!resolvedSegmentId) {
+      if (!rawSegmentId) {
+        skippedReasons.push('citation missing segment_id')
+      } else {
+        skippedReasons.push(`citation references unknown segment_id "${rawSegmentId}"`)
+      }
       continue
     }
 
     citations.push({
-      segmentId,
-      startMs: isNaN(startMs) ? (idToStartMs.get(segmentId) ?? 0) : startMs,
-      endMs: isNaN(endMs) ? (idToEndMs.get(segmentId) ?? 0) : endMs,
-      ...(idToText.has(segmentId) ? { text: idToText.get(segmentId) } : {}),
+      segmentId: resolvedSegmentId,
+      startMs: Number.isNaN(startMs) ? (idToStartMs.get(resolvedSegmentId) ?? 0) : startMs,
+      endMs: Number.isNaN(endMs) ? (idToEndMs.get(resolvedSegmentId) ?? 0) : endMs,
+      ...(idToText.has(resolvedSegmentId) ? { text: idToText.get(resolvedSegmentId) } : {}),
     })
   }
 
@@ -445,11 +541,16 @@ async function tryRepairParse(
   question: string,
   contextSegments: TranscriptSeg[],
   provider: ReturnType<typeof getAnalysisProvider>,
+  retryReason?: ParseAnswerRetryReason,
 ): Promise<AnswerProjectQuestionOutcome | null> {
+  const userPrompt = retryReason === 'no_citations' || retryReason === 'invalid_citations'
+    ? buildCitationRepairPrompt(question, contextSegments)
+    : buildRepairPrompt(question, contextSegments)
+
   const repairResult = await provider.generate(
     buildRetryAnalysisInput(qaProfile, {
       systemPrompt: SYSTEM_PROMPT,
-      userPrompt: buildRepairPrompt(question, contextSegments),
+      userPrompt,
     }),
   )
 
@@ -541,7 +642,7 @@ export async function answerProjectQuestion(
   if (!isStructuredAnswerUsable(parsed, contextSegments)) {
     if (parsed.retryReason) {
       console.log(`[answerProjectQuestion] Parse error (${parsed.retryReason}): ${parsed.error}. Retrying with repair prompt.`)
-      return (await tryRepairParse(question, contextSegments, provider)) ?? {
+      return (await tryRepairParse(question, contextSegments, provider, parsed.retryReason)) ?? {
         success: false,
         error: parsed.error ?? 'Failed to parse model answer output.',
       }

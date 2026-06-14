@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseAnswerModelOutput } from './answer-project-question'
+import { parseAnswerModelOutput, validateCitations } from './answer-project-question'
 
 const sampleTranscript = [
   { id: 'seg-a', startMs: 0, endMs: 5000, text: 'Hello and welcome.' },
@@ -73,5 +73,23 @@ describe('parseAnswerModelOutput', () => {
     const parsed = parseAnswerModelOutput(JSON.stringify({ blocks: [] }), sampleTranscript)
     expect(parsed.structured).toBeNull()
     expect(parsed.retryReason).toBe('empty_answer')
+  })
+
+  it('resolves citations by timestamp when segment_id is wrong', () => {
+    const { citations } = validateCitations(
+      [{ segment_id: 'seg-01', startMs: 5000, endMs: 15000 }],
+      sampleTranscript,
+    )
+    expect(citations).toHaveLength(1)
+    expect(citations[0].segmentId).toBe('seg-b')
+  })
+
+  it('resolves citations by numeric segment index', () => {
+    const { citations } = validateCitations(
+      [{ segment_id: '2', startMs: 15000, endMs: 30000 }],
+      sampleTranscript,
+    )
+    expect(citations).toHaveLength(1)
+    expect(citations[0].segmentId).toBe('seg-c')
   })
 })
