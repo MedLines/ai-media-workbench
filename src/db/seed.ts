@@ -5,22 +5,19 @@ import { eq } from 'drizzle-orm'
 import fs from 'node:fs'
 import path from 'node:path'
 import { sampleProject } from '../data/sample-project'
+import { generateWaveformPeaks } from '@/lib/server/generate-waveform-peaks'
 
 applyMigrations()
 
-const DEMO_SAMPLE_SRC = path.join(process.cwd(), 'public/samples/creative-machine-ep12.mp3')
+const DEMO_SAMPLE_SRC = path.join(process.cwd(), 'public/How_a_Laser_Works.webm')
 
 function ensureDemoMediaFile(relativeMediaPath: string) {
   const dest = path.join(process.cwd(), relativeMediaPath)
   fs.mkdirSync(path.dirname(dest), { recursive: true })
 
-  if (fs.existsSync(dest)) {
-    return
-  }
-
   if (!fs.existsSync(DEMO_SAMPLE_SRC)) {
     throw new Error(
-      `Demo sample audio missing at ${DEMO_SAMPLE_SRC}. Add public/samples/creative-machine-ep12.mp3 before seeding.`,
+      `Demo sample video missing at ${DEMO_SAMPLE_SRC}. Add public/How_a_Laser_Works.webm before seeding.`,
     )
   }
 
@@ -32,6 +29,20 @@ async function seed() {
 
   if (project.audioUrl) {
     ensureDemoMediaFile(project.audioUrl)
+  }
+
+  let waveformPeaksJson: string | null = null
+  let waveformDurationMs: number | null = null
+
+  if (project.audioUrl) {
+    const waveform = await generateWaveformPeaks(project.audioUrl)
+    if (waveform) {
+      waveformPeaksJson = JSON.stringify(waveform.peaks)
+      waveformDurationMs = waveform.durationMs
+      console.log(`Generated waveform (${waveform.peaks[0]?.length ?? 0} peaks, ${waveform.durationMs}ms)`)
+    } else {
+      console.warn('Waveform generation failed; demo will play without precomputed peaks.')
+    }
   }
 
   await db
@@ -58,6 +69,8 @@ async function seed() {
     durationMs: project.durationMs,
     runtimeMode: 'demo',
     jobState: JSON.stringify(project.jobState),
+    waveformPeaksJson,
+    waveformDurationMs,
   })
 
   await db.insert(transcriptSegments).values(

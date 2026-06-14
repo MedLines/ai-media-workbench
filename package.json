@@ -13,6 +13,7 @@
     "verify": "pnpm typecheck && pnpm lint && pnpm test",
     "db:migrate": "tsx src/db/migrate-cli.ts",
     "db:seed": "tsx src/db/seed.ts",
+    "demo:build-sample": "tsx scripts/build-laser-demo-sample.ts",
     "db:check": "tsx src/db/check-seed.ts",
     "storage:check": "tsx src/lib/server/check-local-media-storage.ts",
     "project:create-check": "tsx src/lib/server/check-create-local-media-project.ts",

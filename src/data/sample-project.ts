@@ -8,601 +8,735 @@ import type {
 
 const transcript: TranscriptSegment[] = [
   {
-    id: 'seg-01',
-    startMs: 0,
-    endMs: 13760,
-    text: 'Welcome to The Creative Machine, where we explore the intersection of artificial intelligence and human creativity.',
-    speaker: 'Elena',
+    "id": "seg-01",
+    "startMs": 2260,
+    "endMs": 13220,
+    "text": "For years, lasers have been a hallmark of science fiction, yet much of our technology"
   },
   {
-    id: 'seg-02',
-    startMs: 13760,
-    endMs: 23120,
-    text: "I'm your host, Elena Vasquez, and today we're diving into one of the most debated questions of our time.",
-    speaker: 'Elena',
+    "id": "seg-02",
+    "startMs": 13220,
+    "endMs": 15060,
+    "text": "today depends on them."
   },
   {
-    id: 'seg-03',
-    startMs: 23120,
-    endMs: 28560,
-    text: 'Can machines truly be creative, or are they just remixing what we humans have already made?',
-    speaker: 'Elena',
+    "id": "seg-03",
+    "startMs": 15060,
+    "endMs": 22780,
+    "text": "Range finding devices, optical communications, and of course, barcode scanners."
   },
   {
-    id: 'seg-04',
-    startMs: 28560,
-    endMs: 33520,
-    text: "Joining me is Marcus Chen, a researcher at the MIT Media Lab who's been studying AI-assisted creative workflows for the past six years.",
-    speaker: 'Elena',
+    "id": "seg-04",
+    "startMs": 22780,
+    "endMs": 26180,
+    "text": "The unique characteristics of laser light make all these things possible."
   },
   {
-    id: 'seg-05',
-    startMs: 33520,
-    endMs: 39360,
-    text: "Elena, thanks for having me. It's a question I think about every single day.",
-    speaker: 'Marcus',
+    "id": "seg-05",
+    "startMs": 26180,
+    "endMs": 31180,
+    "text": "However, it's used by eye surgeons to reattach retinas, highlights them all."
   },
   {
-    id: 'seg-06',
-    startMs: 39360,
-    endMs: 45040,
-    text: "And honestly, I think the question itself is a bit of a trap. When we say creative, we're loading the word with a lot of human baggage.",
-    speaker: 'Marcus',
+    "id": "seg-06",
+    "startMs": 31180,
+    "endMs": 35300,
+    "text": "Injury can cause the eyes' retina to peel away from the tissue supporting it."
   },
   {
-    id: 'seg-07',
-    startMs: 45040,
-    endMs: 49040,
-    text: "That's exactly where I wanted to start. What do you mean by a trap?",
-    speaker: 'Elena',
+    "id": "seg-07",
+    "startMs": 35300,
+    "endMs": 39940,
+    "text": "Without rapid treatment, the entire retina can become detached, causing blindness."
   },
   {
-    id: 'seg-08',
-    startMs: 49040,
-    endMs: 58080,
-    text: "Well, creativity isn't a single thing. It's a bundle of capabilities. Novelty, intention, emotional resonance, cultural context. Machines can produce novelty, sure.",
-    speaker: 'Marcus',
+    "id": "seg-08",
+    "startMs": 39940,
+    "endMs": 43980,
+    "text": "Tissues use green laser light of nearly a single wavelength because that color passes"
   },
   {
-    id: 'seg-09',
-    startMs: 58080,
-    endMs: 67120,
-    text: "But intention? That requires understanding why you're making something, and for whom. Current AI models don't have that.",
-    speaker: 'Marcus',
+    "id": "seg-09",
+    "startMs": 43980,
+    "endMs": 48140,
+    "text": "through the eyes lens and vitreous humor without being strongly absorbed and thus without"
   },
   {
-    id: 'seg-10',
-    startMs: 67120,
-    endMs: 74560,
-    text: "So you'd say the AI-generated painting that sold at Christie's for four hundred thousand dollars wasn't really creative?",
-    speaker: 'Elena',
+    "id": "seg-10",
+    "startMs": 48140,
+    "endMs": 49640,
+    "text": "causing damage."
   },
   {
-    id: 'seg-11',
-    startMs: 74560,
-    endMs: 85520,
-    text: "I'd say the training data was creative. The architecture was creative. The curation process was creative. But the model itself? It had no concept of what a portrait means to a person.",
-    speaker: 'Marcus',
+    "id": "seg-11",
+    "startMs": 49640,
+    "endMs": 54180,
+    "text": "The laser beam then strikes the retina where the tissue strongly absorbs that light using"
   },
   {
-    id: 'seg-12',
-    startMs: 85520,
-    endMs: 92720,
-    text: "That's a really important distinction. The creativity is distributed across the whole system, not just the endpoint.",
-    speaker: 'Elena',
+    "id": "seg-12",
+    "startMs": 54180,
+    "endMs": 58300,
+    "text": "the high intensity light to weld the detached retina back into place."
   },
   {
-    id: 'seg-13',
-    startMs: 92720,
-    endMs: 101120,
-    text: "Exactly. And that's why I think the more productive question isn't can machines be creative, but how should humans and machines collaborate?",
-    speaker: 'Marcus',
+    "id": "seg-13",
+    "startMs": 58300,
+    "endMs": 61940,
+    "text": "The beam's narrowness allows the surgeon to affect only the area of the retina that"
   },
   {
-    id: 'seg-14',
-    startMs: 101120,
-    endMs: 107040,
-    text: "Let's talk about that collaboration model. What does good AI-assisted creative work look like right now?",
-    speaker: 'Elena',
+    "id": "seg-14",
+    "startMs": 61940,
+    "endMs": 66100,
+    "text": "needs to be repaired areas as small as 30 microns."
   },
   {
-    id: 'seg-15',
-    startMs: 107040,
-    endMs: 114560,
-    text: "The best examples I've seen treat the AI as a creative sparring partner. Not a replacement. Not a magic button.",
-    speaker: 'Marcus',
+    "id": "seg-15",
+    "startMs": 66100,
+    "endMs": 70480,
+    "text": "How a laser creates light with these three characteristics is a tour de force of engineering."
   },
   {
-    id: 'seg-16',
-    startMs: 114560,
-    endMs: 122400,
-    text: 'One architect I work with describes her workflow as conversation. She prompts, the model surprises her, and she takes that surprise somewhere the model never could.',
-    speaker: 'Marcus',
+    "id": "seg-16",
+    "startMs": 70480,
+    "endMs": 72280,
+    "text": "Let me show you."
   },
   {
-    id: 'seg-17',
-    startMs: 122400,
-    endMs: 129840,
-    text: "It's like jazz improvisation. The AI throws out a lick and the human musician bends it into something neither would have found alone.",
-    speaker: 'Marcus',
+    "id": "seg-17",
+    "startMs": 72280,
+    "endMs": 77820,
+    "text": "Any glow in the dark toy can illustrate the basic principles of creating laser light."
   },
   {
-    id: 'seg-18',
-    startMs: 129840,
-    endMs: 138560,
-    text: "I love that jazz analogy. But not everyone is a skilled improviser. What happens when the human in the loop doesn't have that skill?",
-    speaker: 'Elena',
+    "id": "seg-18",
+    "startMs": 77820,
+    "endMs": 82440,
+    "text": "This glows because the zinc copper based compound coating the inside can absorb energy"
   },
   {
-    id: 'seg-19',
-    startMs: 138560,
-    endMs: 147040,
-    text: "That's the real risk. When the tool reduces friction to zero, you get volume without deliberation. A thousand okay images instead of one great one.",
-    speaker: 'Marcus',
+    "id": "seg-19",
+    "startMs": 82440,
+    "endMs": 85600,
+    "text": "from a light source and then later radiated as light."
   },
   {
-    id: 'seg-20',
-    startMs: 147040,
-    endMs: 155040,
-    text: "And I think that's already happening. The internet is flooding with AI-generated content that's technically proficient but emotionally hollow.",
-    speaker: 'Marcus',
+    "id": "seg-20",
+    "startMs": 85600,
+    "endMs": 89600,
+    "text": "The light provides energy to electrons in the coating, promoting them to higher energy"
   },
   {
-    id: 'seg-21',
-    startMs: 155040,
-    endMs: 162080,
-    text: "So we're back to intention. The human has to bring the why. The machine brings scale and variation.",
-    speaker: 'Elena',
+    "id": "seg-21",
+    "startMs": 89600,
+    "endMs": 90600,
+    "text": "levels."
   },
   {
-    id: 'seg-22',
-    startMs: 162080,
-    endMs: 170080,
-    text: "Right. And there are other risks too. Attribution, for one. When an AI remixes thousands of artists' work, who gets credit?",
-    speaker: 'Marcus',
+    "id": "seg-22",
+    "startMs": 90600,
+    "endMs": 94320,
+    "text": "Once the light is off, these electrons slowly lose their added energy and return"
   },
   {
-    id: 'seg-23',
-    startMs: 170080,
-    endMs: 177760,
-    text: "The current legal framework doesn't have a good answer for that. And I worry that we're treating it as a technical problem when it's really an ethical one.",
-    speaker: 'Marcus',
+    "id": "seg-23",
+    "startMs": 94320,
+    "endMs": 96540,
+    "text": "to their lower energy ground states."
   },
   {
-    id: 'seg-24',
-    startMs: 177760,
-    endMs: 185040,
-    text: 'What about the economic dimension? There are real people losing freelance work to AI-generated alternatives.',
-    speaker: 'Elena',
+    "id": "seg-24",
+    "startMs": 96540,
+    "endMs": 99040,
+    "text": "The energy lost is given off his light."
   },
   {
-    id: 'seg-25',
-    startMs: 185040,
-    endMs: 192240,
-    text: 'Absolutely. Illustrators, copywriters, stock photographers. The displacement is happening now, not in some hypothetical future.',
-    speaker: 'Marcus',
+    "id": "seg-25",
+    "startMs": 99040,
+    "endMs": 102000,
+    "text": "A close related phenomenon lies at the heart of a laser."
   },
   {
-    id: 'seg-26',
-    startMs: 192240,
-    endMs: 198960,
-    text: "And the argument that it will create new jobs doesn't hold much water for the person who just lost their rent-paying gig.",
-    speaker: 'Marcus',
+    "id": "seg-26",
+    "startMs": 102000,
+    "endMs": 106440,
+    "text": "Let me tell you about the engineering and the very first laser based on ruby."
   },
   {
-    id: 'seg-27',
-    startMs: 198960,
-    endMs: 204160,
-    text: "So what's the path forward? How do we get the benefits without the harms?",
-    speaker: 'Elena',
+    "id": "seg-27",
+    "startMs": 106440,
+    "endMs": 110560,
+    "text": "Here I have a tiny piece of ruby and some red colored glass beads."
   },
   {
-    id: 'seg-28',
-    startMs: 204160,
-    endMs: 210560,
-    text: "I think it starts with transparency. People should know when they're interacting with AI-generated content.",
-    speaker: 'Marcus',
+    "id": "seg-28",
+    "startMs": 110560,
+    "endMs": 115600,
+    "text": "When I shine the blue light on the glass beads nothing much happens but shine it on the"
   },
   {
-    id: 'seg-29',
-    startMs: 210560,
-    endMs: 216320,
-    text: 'It continues with compensation models. If your data was used to train a model, you should share in the value that model creates.',
-    speaker: 'Marcus',
+    "id": "seg-29",
+    "startMs": 115600,
+    "endMs": 118120,
+    "text": "ruby and it glows red."
   },
   {
-    id: 'seg-30',
-    startMs: 216320,
-    endMs: 221760,
-    text: 'And it ends, or at least it should end, with regulation that puts human creative work at the center, not as an afterthought.',
-    speaker: 'Marcus',
+    "id": "seg-30",
+    "startMs": 118120,
+    "endMs": 121480,
+    "text": "Unlike the glow in the dark ball the light appears immediately and when I shut off"
   },
   {
-    id: 'seg-31',
-    startMs: 221760,
-    endMs: 227280,
-    text: 'That sounds like a broad agenda. Where do you see the most promising work happening in the next year or two?',
-    speaker: 'Elena',
+    "id": "seg-31",
+    "startMs": 121480,
+    "endMs": 123520,
+    "text": "the blue light it disappears."
   },
   {
-    id: 'seg-32',
-    startMs: 227280,
-    endMs: 232880,
-    text: "I'm most excited about tools that make creativity accessible to people who were excluded before.",
-    speaker: 'Marcus',
+    "id": "seg-32",
+    "startMs": 123520,
+    "endMs": 128360,
+    "text": "In 1960, Ted and Mayman demonstrated the first laser by taking a cylinder of ruby and"
   },
   {
-    id: 'seg-33',
-    startMs: 232880,
-    endMs: 240240,
-    text: "AI-assisted music composition for people who can't play an instrument. Visual storytelling for people who can't draw. Those are the use cases that matter.",
-    speaker: 'Marcus',
+    "id": "seg-33",
+    "startMs": 128360,
+    "endMs": 132520,
+    "text": "surrounding with a xenon arc flash lamp used in aerial photography."
   },
   {
-    id: 'seg-34',
-    startMs: 240240,
-    endMs: 247120,
-    text: 'But the key word is assisted. Not replaced. The human is still the author. The AI is the instrument.',
-    speaker: 'Marcus',
+    "id": "seg-34",
+    "startMs": 132520,
+    "endMs": 135640,
+    "text": "An intense burst of light from the lamp initiates lazing."
   },
   {
-    id: 'seg-35',
-    startMs: 247120,
-    endMs: 252000,
-    text: "The AI is the instrument. That might be the best framing I've heard all year.",
-    speaker: 'Elena',
+    "id": "seg-35",
+    "startMs": 135640,
+    "endMs": 138760,
+    "text": "To see how it works, let's look at what happens with a weaker lamp."
   },
   {
-    id: 'seg-36',
-    startMs: 252000,
-    endMs: 259200,
-    text: 'One more thing. I think we need better metaphors. Calling these systems artificial intelligence sets up expectations.',
-    speaker: 'Marcus',
+    "id": "seg-36",
+    "startMs": 138760,
+    "endMs": 142600,
+    "text": "A flash would promote a few electrons from the ground state to an excited state."
   },
   {
-    id: 'seg-37',
-    startMs: 259200,
-    endMs: 266320,
-    text: "Calling them tools for augmented creativity reframes the relationship. We're not competing with them. We're composing with them.",
-    speaker: 'Marcus',
+    "id": "seg-37",
+    "startMs": 142600,
+    "endMs": 146720,
+    "text": "They'd lose a bit of energy, fall to a lower energy state without emitting light,"
   },
   {
-    id: 'seg-38',
-    startMs: 266320,
-    endMs: 272480,
-    text: 'Composing with them. Marcus, thank you so much. This has been a fantastic conversation.',
-    speaker: 'Elena',
+    "id": "seg-38",
+    "startMs": 146720,
+    "endMs": 150680,
+    "text": "and then drop from there to the ground state giving off a burst of light."
   },
   {
-    id: 'seg-39',
-    startMs: 272480,
-    endMs: 278880,
-    text: "Thank you, Elena. And to your listeners, go create something today. Not because AI can't, but because you can.",
-    speaker: 'Marcus',
+    "id": "seg-39",
+    "startMs": 150680,
+    "endMs": 155320,
+    "text": "The light produced would be incoherent light, a spectrum of colors and intensities, just"
   },
   {
-    id: 'seg-40',
-    startMs: 278880,
-    endMs: 285840,
-    text: "That's our show. The Creative Machine is produced by Studio Lambda. Subscribe wherever you get your podcasts.",
-    speaker: 'Elena',
+    "id": "seg-40",
+    "startMs": 155320,
+    "endMs": 158440,
+    "text": "as my small laser made the ruby sphere glow."
   },
+  {
+    "id": "seg-41",
+    "startMs": 158440,
+    "endMs": 161680,
+    "text": "To create a laser takes an extremely powerful lamp."
+  },
+  {
+    "id": "seg-42",
+    "startMs": 161680,
+    "endMs": 166280,
+    "text": "In the ruby laser, repeated flashes, called pumping, make something amazing happen."
+  },
+  {
+    "id": "seg-43",
+    "startMs": 166280,
+    "endMs": 170080,
+    "text": "They supply so much energy that a population inversion occurs."
+  },
+  {
+    "id": "seg-44",
+    "startMs": 170080,
+    "endMs": 173800,
+    "text": "Here, more electrons in the energy level just above the ground state than in the"
+  },
+  {
+    "id": "seg-45",
+    "startMs": 173800,
+    "endMs": 175400,
+    "text": "ground state."
+  },
+  {
+    "id": "seg-46",
+    "startMs": 175400,
+    "endMs": 179120,
+    "text": "Electrons from a population inversion returning to the ground state release light that"
+  },
+  {
+    "id": "seg-47",
+    "startMs": 179120,
+    "endMs": 181960,
+    "text": "It starts an avalanche called stimulated emission."
+  },
+  {
+    "id": "seg-48",
+    "startMs": 181960,
+    "endMs": 187080,
+    "text": "The photon produced when an electron decays induces other excited electrons to simultaneously"
+  },
+  {
+    "id": "seg-49",
+    "startMs": 187080,
+    "endMs": 190640,
+    "text": "decay and release nearly identical photons."
+  },
+  {
+    "id": "seg-50",
+    "startMs": 190640,
+    "endMs": 194320,
+    "text": "That creates coherent light, meaning that the crests and troughs of every light wave"
+  },
+  {
+    "id": "seg-51",
+    "startMs": 194320,
+    "endMs": 195960,
+    "text": "and the beam match up."
+  },
+  {
+    "id": "seg-52",
+    "startMs": 195960,
+    "endMs": 200160,
+    "text": "Now at this point we have coherent light, but not yet the other two properties of"
+  },
+  {
+    "id": "seg-53",
+    "startMs": 200160,
+    "endMs": 201320,
+    "text": "laser light."
+  },
+  {
+    "id": "seg-54",
+    "startMs": 201320,
+    "endMs": 205560,
+    "text": "To get a narrow beam with all the light rays parallel and have a nearly single wavelength"
+  },
+  {
+    "id": "seg-55",
+    "startMs": 205560,
+    "endMs": 208080,
+    "text": "requires an addition to the ruby rod."
+  },
+  {
+    "id": "seg-56",
+    "startMs": 208080,
+    "endMs": 212040,
+    "text": "Mayman silvered the ends to reflect the light within the ruby cylinder."
+  },
+  {
+    "id": "seg-57",
+    "startMs": 212040,
+    "endMs": 215960,
+    "text": "He made the two ends of the rod astonishingly parallel to each other."
+  },
+  {
+    "id": "seg-58",
+    "startMs": 215960,
+    "endMs": 222400,
+    "text": "From top to bottom, the distance between these two mirrors differs by no more than 200 nanometers."
+  },
+  {
+    "id": "seg-59",
+    "startMs": 222400,
+    "endMs": 224680,
+    "text": "Inside this resonant cavity, two things happen."
+  },
+  {
+    "id": "seg-60",
+    "startMs": 224680,
+    "endMs": 228480,
+    "text": "First, any light rays that don't line up with the axis eventually just exit out"
+  },
+  {
+    "id": "seg-61",
+    "startMs": 228480,
+    "endMs": 230240,
+    "text": "the side of the cylinder."
+  },
+  {
+    "id": "seg-62",
+    "startMs": 230240,
+    "endMs": 235160,
+    "text": "And the light parallel to the axis becomes intensified and narrowed in wavelength."
+  },
+  {
+    "id": "seg-63",
+    "startMs": 235160,
+    "endMs": 238860,
+    "text": "The mirror ends create a standing wave, which means only light of particular wavelengths"
+  },
+  {
+    "id": "seg-64",
+    "startMs": 238860,
+    "endMs": 241040,
+    "text": "can exist inside the cavity."
+  },
+  {
+    "id": "seg-65",
+    "startMs": 241040,
+    "endMs": 245600,
+    "text": "By choosing the rod length correctly, we can get the nearly single wavelength of a light"
+  },
+  {
+    "id": "seg-66",
+    "startMs": 245600,
+    "endMs": 247520,
+    "text": "characteristic of a laser."
+  },
+  {
+    "id": "seg-67",
+    "startMs": 247520,
+    "endMs": 252040,
+    "text": "A small hole in one of the mirrors or a partially silvered mirror allows the light to escape"
+  },
+  {
+    "id": "seg-68",
+    "startMs": 252040,
+    "endMs": 254480,
+    "text": "creating the familiar beam."
+  },
+  {
+    "id": "seg-69",
+    "startMs": 254480,
+    "endMs": 259440,
+    "text": "Since the first ruby laser was created, lasers have become easy and cheap to manufacture."
+  },
+  {
+    "id": "seg-70",
+    "startMs": 259440,
+    "endMs": 263920,
+    "text": "For instance, this laser pointer uses a semiconductor diode to produce light."
+  },
+  {
+    "id": "seg-71",
+    "startMs": 263920,
+    "endMs": 268400,
+    "text": "Although many innovations and improvements have occurred since 1960, the essential principles"
+  },
+  {
+    "id": "seg-72",
+    "startMs": 268400,
+    "endMs": 269400,
+    "text": "are the same."
+  },
+  {
+    "id": "seg-73",
+    "startMs": 269400,
+    "endMs": 271560,
+    "text": "I'm Bill Hammack, the Engineer Guy."
+  },
+  {
+    "id": "seg-74",
+    "startMs": 271560,
+    "endMs": 276280,
+    "text": "This video is based on a chapter in the book Eight Amazing Engineering Stories."
+  },
+  {
+    "id": "seg-75",
+    "startMs": 276280,
+    "endMs": 279040,
+    "text": "The chapter features more information about this subject."
+  },
+  {
+    "id": "seg-76",
+    "startMs": 279040,
+    "endMs": 280800,
+    "text": "Learn more about the book at the address below."
+  }
 ]
 
 const jobState: JobState = {
-  status: 'completed',
-  progress: 100,
+  "status": "completed",
+  "progress": 100
 }
 
 const chapters = [
   {
-    id: 'ch-01',
-    title: 'Opening & Introductions',
-    startMs: 0,
-    endMs: 33520,
-    summary:
-      'Elena introduces the show and guest Marcus Chen, posing the central question about machine creativity.',
+    "id": "ch-01",
+    "title": "Lasers in the Real World",
+    "startMs": 2260,
+    "endMs": 66000,
+    "summary": "From science fiction to barcode scanners and eye surgery — why laser light’s unique properties matter."
   },
   {
-    id: 'ch-02',
-    title: 'Can Machines Be Creative?',
-    startMs: 33520,
-    endMs: 101120,
-    summary:
-      'Marcus argues that creativity is a bundle of capabilities. Machines produce novelty but lack intention and cultural context.',
+    "id": "ch-02",
+    "title": "Light, Energy Levels, and Ruby",
+    "startMs": 66100,
+    "endMs": 102000,
+    "summary": "Glow-in-the-dark toys illustrate electron excitation; ruby glows red under blue light unlike ordinary glass."
   },
   {
-    id: 'ch-03',
-    title: 'The Collaboration Model',
-    startMs: 101120,
-    endMs: 155040,
-    summary:
-      'Discussion of AI as a creative sparring partner, the jazz improvisation analogy, and risks of frictionless creation.',
+    "id": "ch-03",
+    "title": "The First Ruby Laser",
+    "startMs": 102000,
+    "endMs": 175000,
+    "summary": "Ted Maiman’s 1960 ruby laser, xenon flash pumping, and how intense pumping creates a population inversion."
   },
   {
-    id: 'ch-04',
-    title: 'Risks and Concerns',
-    startMs: 155040,
-    endMs: 204160,
-    summary:
-      'Attribution problems, economic displacement, and the flood of emotionally hollow AI-generated content.',
+    "id": "ch-04",
+    "title": "Stimulated Emission and the Cavity",
+    "startMs": 175400,
+    "endMs": 248000,
+    "summary": "Coherent light from stimulated emission; parallel mirrors form a resonant cavity for a narrow, single-wavelength beam."
   },
   {
-    id: 'ch-05',
-    title: 'Where We Go From Here',
-    startMs: 204160,
-    endMs: 285840,
-    summary:
-      'Transparency, compensation models, regulation, and the promise of AI as an instrument for augmented creativity.',
-  },
+    "id": "ch-05",
+    "title": "From Ruby Rods to Laser Pointers",
+    "startMs": 252040,
+    "endMs": 280800,
+    "summary": "Modern semiconductor diode lasers and Bill Hammack’s closing note on Eight Amazing Engineering Stories."
+  }
 ]
 
 const qaMessages: QaMessage[] = [
   {
-    id: 'qa-01',
-    role: 'user',
-    content: 'What does Marcus mean by creativity being a trap of a question?',
-    timestamp: 1700000000000,
+    "id": "qa-01",
+    "role": "user",
+    "content": "Why do eye surgeons use green laser light to repair a detached retina?",
+    "timestamp": 1700000000000
   },
   {
-    id: 'qa-02',
-    role: 'assistant',
-    content: {
-      text: 'Marcus explains that the word "creative" bundles together several distinct capabilities: novelty, intention, emotional resonance, and cultural context. Machines can produce novelty, but intention requires understanding why something is being made and for whom. Calling something creative without unpacking these dimensions leads to a false equivalence between statistical pattern matching and genuine creative intent.',
-      citations: {
-        ranges: [
+    "id": "qa-02",
+    "role": "assistant",
+    "content": {
+      "text": "Green laser light passes through the lens and vitreous humor without being strongly absorbed, so it does not damage tissue on the way in. At the retina, the tissue absorbs the light and the high-intensity beam welds the detached area back in place. The beam is narrow enough to target regions as small as 30 microns.",
+      "citations": {
+        "ranges": [
           {
-            segmentId: 'seg-06',
-            startMs: 39360,
-            endMs: 45040,
-            text: "When we say creative, we're loading the word with a lot of human baggage.",
+            "segmentId": "seg-08",
+            "startMs": 39940,
+            "endMs": 43980,
+            "text": "Tissues use green laser light of nearly a single wavelength because that color passes"
           },
           {
-            segmentId: 'seg-08',
-            startMs: 49040,
-            endMs: 58080,
-            text: "Creativity isn't a single thing. It's a bundle of capabilities. Novelty, intention, emotional resonance, cultural context.",
+            "segmentId": "seg-11",
+            "startMs": 49640,
+            "endMs": 54180,
+            "text": "The laser beam then strikes the retina where the tissue strongly absorbs that light using"
           },
           {
-            segmentId: 'seg-09',
-            startMs: 58080,
-            endMs: 67120,
-            text: "Intention requires understanding why you're making something, and for whom. Current AI models don't have that.",
-          },
-        ],
-      },
+            "segmentId": "seg-14",
+            "startMs": 61940,
+            "endMs": 66100,
+            "text": "needs to be repaired areas as small as 30 microns."
+          }
+        ]
+      }
     },
-    timestamp: 1700000001000,
+    "timestamp": 1700000001000
   },
   {
-    id: 'qa-03',
-    role: 'user',
-    content: 'How does the jazz analogy describe human-AI collaboration?',
-    timestamp: 1700000002000,
+    "id": "qa-03",
+    "role": "user",
+    "content": "What is a population inversion and why does it matter for a laser?",
+    "timestamp": 1700000002000
   },
   {
-    id: 'qa-04',
-    role: 'assistant',
-    content: {
-      text: 'Marcus compares human-AI collaboration to jazz improvisation. The AI generates material that surprises the human creator, and the human takes that surprise in a direction the AI could not have found on its own. The key is that neither party works in isolation. The architect he works with describes her workflow as a conversation: she prompts, the model offers unexpected results, and she shapes those results with intention and taste.',
-      citations: {
-        ranges: [
+    "id": "qa-04",
+    "role": "assistant",
+    "content": {
+      "text": "Repeated high-energy flashes from the pump lamp push so many electrons above the ground state that more sit in an excited level than in the ground state — a population inversion. When those electrons return to the ground state, the light they release can trigger stimulated emission, producing the coherent avalanche that defines laser action.",
+      "citations": {
+        "ranges": [
           {
-            segmentId: 'seg-17',
-            startMs: 122400,
-            endMs: 129840,
-            text: "It's like jazz improvisation. The AI throws out a lick and the human musician bends it into something neither would have found alone.",
+            "segmentId": "seg-42",
+            "startMs": 161680,
+            "endMs": 166280,
+            "text": "In the ruby laser, repeated flashes, called pumping, make something amazing happen."
           },
           {
-            segmentId: 'seg-16',
-            startMs: 114560,
-            endMs: 122400,
-            text: 'She prompts, the model surprises her, and she takes that surprise somewhere the model never could.',
+            "segmentId": "seg-43",
+            "startMs": 166280,
+            "endMs": 170080,
+            "text": "They supply so much energy that a population inversion occurs."
           },
-        ],
-      },
+          {
+            "segmentId": "seg-46",
+            "startMs": 175400,
+            "endMs": 179120,
+            "text": "Electrons from a population inversion returning to the ground state release light that"
+          }
+        ]
+      }
     },
-    timestamp: 1700000003000,
+    "timestamp": 1700000003000
   },
   {
-    id: 'qa-05',
-    role: 'user',
-    content:
-      'What risks does Marcus identify with AI-generated creative content?',
-    timestamp: 1700000004000,
+    "id": "qa-05",
+    "role": "user",
+    "content": "How do the mirrors on the ruby rod create a narrow laser beam?",
+    "timestamp": 1700000004000
   },
   {
-    id: 'qa-06',
-    role: 'assistant',
-    content: {
-      text: 'Marcus highlights three main risks. First, volume without deliberation: when tools reduce friction to zero, people produce a thousand okay images instead of one great one. Second, attribution: when AI remixes thousands of artists\' work, there is no framework for crediting the original creators. Third, economic displacement: illustrators, copywriters, and stock photographers are already losing work to AI-generated alternatives, and the "new jobs" argument does not help people who have lost income today.',
-      citations: {
-        ranges: [
+    "id": "qa-06",
+    "role": "assistant",
+    "content": {
+      "text": "Silvered, nearly parallel ends form a resonant cavity. Rays misaligned with the axis exit through the sides; aligned light is amplified and narrowed in wavelength by a standing wave that selects particular wavelengths. A small hole or partially silvered mirror lets the intensified light escape as the familiar beam.",
+      "citations": {
+        "ranges": [
           {
-            segmentId: 'seg-19',
-            startMs: 138560,
-            endMs: 147040,
-            text: 'When the tool reduces friction to zero, you get volume without deliberation.',
+            "segmentId": "seg-56",
+            "startMs": 208080,
+            "endMs": 212040,
+            "text": "Mayman silvered the ends to reflect the light within the ruby cylinder."
           },
           {
-            segmentId: 'seg-22',
-            startMs: 162080,
-            endMs: 170080,
-            text: "When an AI remixes thousands of artists' work, who gets credit?",
+            "segmentId": "seg-60",
+            "startMs": 224680,
+            "endMs": 228480,
+            "text": "First, any light rays that don't line up with the axis eventually just exit out"
           },
           {
-            segmentId: 'seg-23',
-            startMs: 170080,
-            endMs: 177760,
-            text: "The current legal framework doesn't have a good answer for that. We're treating it as a technical problem when it's really an ethical one.",
-          },
-          {
-            segmentId: 'seg-25',
-            startMs: 185040,
-            endMs: 192240,
-            text: 'Illustrators, copywriters, stock photographers. The displacement is happening now, not in some hypothetical future.',
-          },
-        ],
-      },
+            "segmentId": "seg-68",
+            "startMs": 252040,
+            "endMs": 254480,
+            "text": "creating the familiar beam."
+          }
+        ]
+      }
     },
-    timestamp: 1700000005000,
-  },
+    "timestamp": 1700000005000
+  }
 ]
 
 const extractedItems: ExtractedItem[] = [
   {
-    id: 'item-01',
-    type: 'quote',
-    title: '"The AI is the instrument"',
-    content:
-      'But the key word is assisted. Not replaced. The human is still the author. The AI is the instrument.',
-    citations: {
-      ranges: [
+    "id": "item-01",
+    "type": "insight",
+    "title": "Why surgeons use green laser light",
+    "content": "Tissues use green laser light of nearly a single wavelength because that color passes",
+    "citations": {
+      "ranges": [
         {
-          segmentId: 'seg-34',
-          startMs: 240240,
-          endMs: 247120,
-          text: 'The key word is assisted. Not replaced. The human is still the author. The AI is the instrument.',
-        },
-      ],
+          "segmentId": "seg-08",
+          "startMs": 39940,
+          "endMs": 43980,
+          "text": "Tissues use green laser light of nearly a single wavelength because that color passes"
+        }
+      ]
     },
-    timestamp: 240240,
-    reviewStatus: 'pending',
+    "timestamp": 39940,
+    "reviewStatus": "pending"
   },
   {
-    id: 'item-02',
-    type: 'quote',
-    title: '"Composing with them"',
-    content:
-      "Calling them tools for augmented creativity reframes the relationship. We're not competing with them. We're composing with them.",
-    citations: {
-      ranges: [
+    "id": "item-02",
+    "type": "quote",
+    "title": "\"A tour de force of engineering\"",
+    "content": "How a laser creates light with these three characteristics is a tour de force of engineering.",
+    "citations": {
+      "ranges": [
         {
-          segmentId: 'seg-37',
-          startMs: 259200,
-          endMs: 266320,
-          text: "We're not competing with them. We're composing with them.",
-        },
-      ],
+          "segmentId": "seg-15",
+          "startMs": 66100,
+          "endMs": 70480,
+          "text": "How a laser creates light with these three characteristics is a tour de force of engineering."
+        }
+      ]
     },
-    timestamp: 259200,
-    reviewStatus: 'pending',
+    "timestamp": 66100,
+    "reviewStatus": "pending"
   },
   {
-    id: 'item-03',
-    type: 'key_moment',
-    title: 'Can Machines Be Creative?',
-    content:
-      "Creativity is not a single capability but a bundle. Machines can produce novelty but lack intention, emotional resonance, and cultural context. The Christie's AI portrait was creative in its training data and curation, not in the model itself.",
-    citations: {
-      ranges: [
+    "id": "item-03",
+    "type": "key_moment",
+    "title": "Maiman’s first ruby laser (1960)",
+    "content": "In 1960, Ted and Mayman demonstrated the first laser by taking a cylinder of ruby and",
+    "citations": {
+      "ranges": [
         {
-          segmentId: 'seg-08',
-          startMs: 49040,
-          endMs: 58080,
-          text: "Creativity isn't a single thing. It's a bundle of capabilities.",
-        },
-        {
-          segmentId: 'seg-11',
-          startMs: 74560,
-          endMs: 85520,
-          text: 'The training data was creative. The architecture was creative. The curation process was creative. But the model itself had no concept of what a portrait means to a person.',
-        },
-      ],
+          "segmentId": "seg-32",
+          "startMs": 123520,
+          "endMs": 128360,
+          "text": "In 1960, Ted and Mayman demonstrated the first laser by taking a cylinder of ruby and"
+        }
+      ]
     },
-    timestamp: 49040,
-    reviewStatus: 'pending',
+    "timestamp": 123520,
+    "reviewStatus": "pending"
   },
   {
-    id: 'item-04',
-    type: 'key_moment',
-    title: 'The Collaboration Model',
-    content:
-      'The best AI-assisted workflows treat the AI as a creative sparring partner. Like jazz improvisation, the human prompts, the AI surprises, and the human shapes the surprise with intention. The danger is frictionless creation producing volume without deliberation.',
-    citations: {
-      ranges: [
+    "id": "item-04",
+    "type": "insight",
+    "title": "Population inversion explained",
+    "content": "They supply so much energy that a population inversion occurs.",
+    "citations": {
+      "ranges": [
         {
-          segmentId: 'seg-15',
-          startMs: 107040,
-          endMs: 114560,
-          text: 'The best examples treat the AI as a creative sparring partner. Not a replacement. Not a magic button.',
-        },
-        {
-          segmentId: 'seg-17',
-          startMs: 122400,
-          endMs: 129840,
-          text: "It's like jazz improvisation. The AI throws out a lick and the human musician bends it.",
-        },
-      ],
+          "segmentId": "seg-43",
+          "startMs": 166280,
+          "endMs": 170080,
+          "text": "They supply so much energy that a population inversion occurs."
+        }
+      ]
     },
-    timestamp: 107040,
-    reviewStatus: 'pending',
+    "timestamp": 166280,
+    "reviewStatus": "pending"
   },
   {
-    id: 'item-05',
-    type: 'key_moment',
-    title: 'Risks and Concerns',
-    content:
-      'Three core risks: attribution gaps where original creators receive no credit, economic displacement of working creatives, and a flood of technically proficient but emotionally hollow content.',
-    citations: {
-      ranges: [
+    "id": "item-05",
+    "type": "quote",
+    "title": "\"Stimulated emission avalanche\"",
+    "content": "It starts an avalanche called stimulated emission.",
+    "citations": {
+      "ranges": [
         {
-          segmentId: 'seg-22',
-          startMs: 162080,
-          endMs: 170080,
-          text: "When an AI remixes thousands of artists' work, who gets credit?",
-        },
-        {
-          segmentId: 'seg-25',
-          startMs: 185040,
-          endMs: 192240,
-          text: 'The displacement is happening now, not in some hypothetical future.',
-        },
-      ],
+          "segmentId": "seg-47",
+          "startMs": 179120,
+          "endMs": 181960,
+          "text": "It starts an avalanche called stimulated emission."
+        }
+      ]
     },
-    timestamp: 162080,
-    reviewStatus: 'pending',
+    "timestamp": 179120,
+    "reviewStatus": "pending"
   },
   {
-    id: 'item-06',
-    type: 'insight',
-    title: 'The path forward',
-    content:
-      'Marcus outlines three pillars for responsible AI creativity: transparency about AI involvement, compensation models that share value with training data creators, and regulation centered on human creative work.',
-    citations: {
-      ranges: [
+    "id": "item-06",
+    "type": "insight",
+    "title": "Mirrors create the laser beam",
+    "content": "A small hole in one of the mirrors or a partially silvered mirror allows the light to escape",
+    "citations": {
+      "ranges": [
         {
-          segmentId: 'seg-28',
-          startMs: 204160,
-          endMs: 210560,
-          text: "Transparency. People should know when they're interacting with AI-generated content.",
-        },
-        {
-          segmentId: 'seg-29',
-          startMs: 210560,
-          endMs: 216320,
-          text: 'Compensation models. If your data was used to train a model, you should share in the value that model creates.',
-        },
-        {
-          segmentId: 'seg-30',
-          startMs: 216320,
-          endMs: 221760,
-          text: 'Regulation that puts human creative work at the center, not as an afterthought.',
-        },
-      ],
+          "segmentId": "seg-67",
+          "startMs": 247520,
+          "endMs": 252040,
+          "text": "A small hole in one of the mirrors or a partially silvered mirror allows the light to escape"
+        }
+      ]
     },
-    timestamp: 204160,
-    reviewStatus: 'pending',
-  },
+    "timestamp": 247520,
+    "reviewStatus": "pending"
+  }
 ]
 
 export const sampleProject: MediaProject = {
   id: 'proj-demo-01',
-  title: 'The Creative Machine — Episode 12: Can Machines Be Creative?',
+  title: 'How a Laser Works',
   description:
-    'Elena Vasquez talks with MIT researcher Marcus Chen about whether AI can truly be creative or is just remixing human work. They explore the collaboration model, attribution challenges, economic displacement, and a path forward centered on augmented creativity.',
-  durationMs: 285840,
-  audioUrl: 'data/projects/proj-demo-01/source/creative-machine-ep12.mp3',
+    'Bill Hammack explains how lasers create coherent, narrow, single-wavelength light — from retinal surgery to the first ruby laser and modern laser pointers.',
+  durationMs: 292985,
+  audioUrl: 'data/projects/proj-demo-01/source/how-a-laser-works.webm',
   transcript,
   jobState,
   qaMessages,

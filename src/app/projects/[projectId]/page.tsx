@@ -91,11 +91,11 @@ export default async function ProjectDetailPage({
               <StaleContentBanner projectId={project.id} hasMediaWithTranscript={hasMediaWithTranscript} />
             )}
 
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_340px]">
+            <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-[1fr_340px]">
               {/* Left Column: Media Player / Status */}
-              <div className="space-y-4">
+              <div className="flex h-full min-h-0 flex-col gap-4">
                 {project.audioUrl && (
-                  <section className="overflow-hidden rounded-[14px] border border-border bg-surface p-2">
+                  <section className="shrink-0 overflow-hidden rounded-[14px] border border-border bg-surface p-2">
                     {mediaKind === 'video' ? (
                       <video controls src={`/projects/${project.id}/media`} className="w-full aspect-video rounded-[12px] bg-black" />
                     ) : (
@@ -107,18 +107,18 @@ export default async function ProjectDetailPage({
                 )}
                 
                 {project.transcript.length > 0 ? (
-                  <div className="rounded-card border border-border bg-surface p-6 text-sm text-text-secondary">
+                  <div className="flex flex-1 items-center rounded-card border border-border bg-surface p-6 text-sm text-text-secondary">
                     Transcript exists but no media file is available for playback.
                   </div>
                 ) : (
-                  <div className="rounded-[14px] border border-dashed border-border bg-surface p-10 text-center text-sm text-text-dim">
+                  <div className="flex flex-1 items-center justify-center rounded-[14px] border border-dashed border-border bg-surface p-10 text-center text-sm text-text-dim">
                     No transcript yet. Start processing from the panel to generate one.
                   </div>
                 )}
               </div>
 
               {/* Right Column: Sidebar Controls */}
-              <aside>
+              <aside className="h-full min-h-0">
                 <div className="flex h-full flex-col justify-between space-y-5 rounded-[14px] border border-border bg-surface p-5 shadow-panel">
                   {project.transcript.length > 0 ? (
                     <>

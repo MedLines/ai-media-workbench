@@ -54,9 +54,9 @@ async function check() {
 
   console.log('Job state:', project.jobState.status, 'progress:', project.jobState.progress)
 
-  if (project.transcript.length !== 40) {
+  if (project.transcript.length !== sampleProject.transcript.length) {
     console.error(
-      `Expected 40 segments, got ${project.transcript.length}`,
+      `Expected ${sampleProject.transcript.length} segments, got ${project.transcript.length}`,
     )
     process.exit(1)
   }
