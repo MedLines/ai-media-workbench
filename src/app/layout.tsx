@@ -35,7 +35,7 @@ export default function RootLayout({
     >
       <body className="flex h-dvh flex-col bg-app-bg text-text-primary">
         <AppHeader />
-        <main className="flex min-h-0 flex-1 flex-col overflow-y-auto">{children}</main>
+        <main className="scrollbar-page flex min-h-0 flex-1 flex-col overflow-y-auto">{children}</main>
         {process.env.NODE_ENV === 'development' && <InterfaceKit />}
         {process.env.NODE_ENV === 'development' && <Agentation />}
       </body>
