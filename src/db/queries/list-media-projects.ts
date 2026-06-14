@@ -19,6 +19,10 @@ export interface ProjectSummary {
   updatedAt: Date | null
 }
 
+export function shouldIncludeInUserProjectList(runtimeMode: ProjectSummary['runtimeMode']): boolean {
+  return runtimeMode === 'local'
+}
+
 export async function listMediaProjects(): Promise<ProjectSummary[]> {
   const projects = await db
     .select()

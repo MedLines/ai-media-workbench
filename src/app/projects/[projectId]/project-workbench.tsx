@@ -28,6 +28,7 @@ import { EyeOff, Search, ThumbsUp } from 'lucide-react'
 import { setExtractedItemReviewStatusAction } from './actions'
 import { useButtonDials } from './button-dials'
 import { getFadeShadowStyles, useFadeShadowDials } from './fade-shadow-dials'
+import { getWorkbenchCapabilities } from './workbench-capabilities'
 
 interface PlaybackController {
   setTime: (seconds: number) => void
@@ -89,9 +90,7 @@ export function ProjectWorkbench({
   waveform,
   readOnly = false,
 }: ProjectWorkbenchProps) {
-  const isDemoMode = runtimeMode === 'demo'
-  const canAskQuestions = !readOnly || isDemoMode
-  const canMutateProject = !readOnly
+  const { canAskQuestions, canMutateProject } = getWorkbenchCapabilities({ runtimeMode, readOnly })
   const wavesurferRef = useRef<PlaybackController | null>(null)
   const rangePlaybackStartRef = useRef(false)
   const lastTickRef = useRef(0)

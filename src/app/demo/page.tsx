@@ -4,11 +4,9 @@ import { getMediaProjectById } from '@/db/queries/media-projects'
 import { detectMediaKind } from '@/lib/workbench/detect-media-kind'
 import { ProjectWorkbench } from '@/app/projects/[projectId]/project-workbench'
 import { ButtonDialsProvider } from '@/app/projects/[projectId]/button-dials'
+import { DEMO_SEED_COMMAND, demoRouteMetadata } from './demo-route-contract'
 
-export const metadata = {
-  title: 'Demo Workbench',
-  description: 'Explore AI-Media Workbench with seeded sample media and source-linked Q&A.',
-}
+export const metadata = demoRouteMetadata
 
 function DemoSetupNotice({ incomplete = false }: { incomplete?: boolean }) {
   return (
@@ -37,7 +35,7 @@ function DemoSetupNotice({ incomplete = false }: { incomplete?: boolean }) {
           </div>
 
           <div className="rounded-card border border-border bg-app-bg px-4 py-3">
-            <code className="text-sm font-mono text-text-primary">pnpm db:seed</code>
+            <code className="text-sm font-mono text-text-primary">{DEMO_SEED_COMMAND}</code>
           </div>
 
           <div className="flex flex-wrap items-center gap-4 pt-2">
