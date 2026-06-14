@@ -5,6 +5,11 @@ import { detectMediaKind } from '@/lib/workbench/detect-media-kind'
 import { ProjectWorkbench } from '@/app/projects/[projectId]/project-workbench'
 import { ButtonDialsProvider } from '@/app/projects/[projectId]/button-dials'
 
+export const metadata = {
+  title: 'Demo Workbench',
+  description: 'Explore AI-Media Workbench with seeded sample media and source-linked Q&A.',
+}
+
 function DemoSetupNotice({ incomplete = false }: { incomplete?: boolean }) {
   return (
     <div className="flex min-h-[calc(100dvh-3rem)] flex-col bg-app-bg text-text-primary font-sans antialiased">
