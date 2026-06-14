@@ -18,6 +18,7 @@ interface AskQuestionPanelProps {
   fadeShadowStyles: FadeShadowStyles
   citationDials: ButtonDials['citation']
   readOnly?: boolean
+  canAskQuestions?: boolean
 }
 
 export function AskQuestionPanel({
@@ -29,6 +30,7 @@ export function AskQuestionPanel({
   fadeShadowStyles,
   citationDials,
   readOnly = false,
+  canAskQuestions = !readOnly,
 }: AskQuestionPanelProps) {
   const [question, setQuestion] = useState('')
   const [isPending, startTransition] = useTransition()
@@ -142,7 +144,7 @@ export function AskQuestionPanel({
         />
       </div>
 
-      {!readOnly && (
+      {canAskQuestions && (
         <div className="shrink-0 pt-1">
           <form onSubmit={handleSubmit} className="relative">
             <div className="bg-surface-panel border border-border rounded-control h-11 px-2.5 flex items-center justify-between gap-2">

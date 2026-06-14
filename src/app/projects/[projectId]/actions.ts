@@ -13,6 +13,7 @@ import { updateExtractedItemReviewStatus } from '@/db/queries/update-extracted-i
 import type { ReviewStatus } from '@/lib/workbench/types'
 
 const VALID_REVIEW_STATUSES = new Set<string>(['pending', 'useful', 'hidden'])
+const DEMO_PROJECT_ID = 'proj-demo-01'
 
 export interface StartProcessingSuccess {
   success: true
@@ -100,6 +101,10 @@ export async function askProjectQuestionAction(
     })
 
     revalidatePath(`/projects/${projectId}`)
+
+    if (projectId === DEMO_PROJECT_ID) {
+      revalidatePath('/demo')
+    }
 
     const flatText = result.result.blocks
       .map((block) => {

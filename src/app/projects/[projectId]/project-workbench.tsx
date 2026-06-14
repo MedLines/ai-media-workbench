@@ -89,6 +89,9 @@ export function ProjectWorkbench({
   waveform,
   readOnly = false,
 }: ProjectWorkbenchProps) {
+  const isDemoMode = runtimeMode === 'demo'
+  const canAskQuestions = !readOnly || isDemoMode
+  const canMutateProject = !readOnly
   const wavesurferRef = useRef<PlaybackController | null>(null)
   const rangePlaybackStartRef = useRef(false)
   const lastTickRef = useRef(0)
@@ -324,7 +327,7 @@ export function ProjectWorkbench({
            <div className="flex-1 flex flex-col min-h-0 gap-0 pt-[8px] pr-[8px] pb-[8px] pl-[8px]">
              <div className="flex items-center justify-between gap-2 px-1">
               <h2 className="text-[11px] font-semibold uppercase tracking-[0.15em] text-text-muted">Chapters</h2>
-              {!readOnly && (
+              {canMutateProject && (
                 <div className="shrink-0">
                   <GenerateChaptersButton
                     projectId={projectId}
@@ -493,7 +496,7 @@ export function ProjectWorkbench({
         <div className="flex-1 min-h-0 flex flex-col">
           {panel === 'qa' ? (
             <div className="flex-1 min-h-0 flex flex-col">
-              {!readOnly && (
+              {canMutateProject && (
                 <div className="shrink-0">
                   <ClearQaHistoryButton projectId={projectId} buttonDials={buttonDials.clearQa} />
                 </div>
@@ -507,11 +510,12 @@ export function ProjectWorkbench({
                 fadeShadowStyles={qaFadeShadowStyles}
                 citationDials={buttonDials.citation}
                 readOnly={readOnly}
+                canAskQuestions={canAskQuestions}
               />
             </div>
           ) : (
             <>
-              {!readOnly && (
+              {canMutateProject && (
                 <div className="shrink-0">
                   <GenerateExtractedItemsButton
                     projectId={projectId}
