@@ -1,7 +1,10 @@
+import { connection } from 'next/server'
 import { listMediaProjects } from '@/db/queries/media-projects'
 import { ProjectList } from './project-list'
 
 export default async function ProjectsPage() {
+  // better-sqlite3 is synchronous, so without this the list is baked in at build time.
+  await connection()
   const projects = await listMediaProjects()
 
   return (

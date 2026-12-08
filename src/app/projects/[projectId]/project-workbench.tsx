@@ -16,7 +16,8 @@ import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { findSegmentIdAtMs } from '@/lib/workbench/find-segment-at-ms'
-import { AskQuestionPanel } from './ask-question-panel'
+import { AskQuestionPanel, type LocalQaSource } from './ask-question-panel'
+import { ClipExportProvider, useCanExportClips } from './clip-export-context'
 import { ClearQaHistoryButton } from './clear-qa-history-button'
 import { GenerateChaptersButton } from './generate-chapters-button'
 import { GenerateExtractedItemsButton } from './generate-extracted-items-button'
@@ -73,6 +74,10 @@ interface ProjectWorkbenchProps {
   initialLatestChapterCreatedAt: string | null
   waveform?: WaveformData
   readOnly?: boolean
+  /** Off in the hosted demo, which has no ffmpeg to cut clips. */
+  canExportClips?: boolean
+  /** Answers questions in the browser instead of the Q&A stream route (the hosted demo). */
+  localQa?: LocalQaSource
 }
 
 export function ProjectWorkbench({
@@ -89,6 +94,8 @@ export function ProjectWorkbench({
   initialLatestChapterCreatedAt,
   waveform,
   readOnly = false,
+  canExportClips = true,
+  localQa,
 }: ProjectWorkbenchProps) {
   const { canAskQuestions, canMutateProject } = getWorkbenchCapabilities({ runtimeMode, readOnly })
   const wavesurferRef = useRef<PlaybackController | null>(null)
@@ -320,9 +327,10 @@ export function ProjectWorkbench({
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-1 gap-1.5 overflow-hidden bg-app-bg px-3 pb-3 pt-3 sm:gap-2 sm:px-4 sm:pb-4 sm:pt-4 xl:gap-2 xl:px-6 xl:pb-6 xl:pt-6">
+    <ClipExportProvider value={canExportClips}>
+    <div className="flex h-full min-h-0 flex-1 gap-1.5 overflow-hidden bg-app-bg max-md:flex-col max-md:gap-3 max-md:overflow-y-auto px-3 pb-3 pt-3 sm:gap-2 sm:px-4 sm:pb-4 sm:pt-4 xl:gap-2 xl:px-6 xl:pb-6 xl:pt-6">
       {/* LEFT COLUMN: Media + Chapters */}
-      <aside className="flex w-sidebar min-w-0 shrink-[1.2] flex-col overflow-hidden scrollbar-dark">
+      <aside className="flex w-sidebar min-w-0 shrink-[1.2] flex-col overflow-hidden scrollbar-dark max-md:h-[min(80dvh,640px)] max-md:w-full max-md:shrink-0">
         <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-panel border border-zinc-800 bg-surface-panel">
           <div className="shrink-0">
             <MediaDeck
@@ -380,7 +388,7 @@ export function ProjectWorkbench({
       </aside>
 
       {/* MIDDLE COLUMN: Transcript (Flex-1) */}
-      <section className="@container/transcript flex h-full min-h-0 min-w-[280px] flex-1 flex-col gap-0 overflow-hidden" id="project-transcript-panel">
+      <section className="@container/transcript flex h-full min-h-0 min-w-[280px] flex-1 flex-col gap-0 overflow-hidden max-md:order-3 max-md:h-[75dvh] max-md:min-w-0 max-md:flex-none" id="project-transcript-panel">
         {/* Search Bar */}
         <div className="flex h-11 shrink-0 items-center justify-between gap-2 rounded-panel border border-zinc-800 bg-surface-panel px-3 sm:px-4">
           <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-2.5">
@@ -488,7 +496,7 @@ export function ProjectWorkbench({
       </section>
 
       {/* RIGHT COLUMN: Q&A / Extracts */}
-      <aside className="@container/sidebar flex h-full w-sidebar min-w-0 shrink-[1.2] flex-col justify-center bg-app-bg">
+      <aside className="@container/sidebar flex h-full w-sidebar min-w-0 shrink-[1.2] flex-col justify-center bg-app-bg max-md:order-2 max-md:h-[85dvh] max-md:w-full max-md:shrink-0">
         <div className="flex h-full flex-col gap-3 overflow-hidden rounded-panel border border-zinc-800 p-2 sm:gap-4 sm:p-2">
         {/* Tab switcher (fFcHn) */}
         <div className="grid grid-cols-2 gap-1 bg-surface-chapter border border-zinc-800 rounded-control p-1 h-11 shrink-0">
@@ -531,6 +539,7 @@ export function ProjectWorkbench({
               citationDials={buttonDials.citation}
               readOnly={readOnly}
               canAskQuestions={canAskQuestions}
+              localQa={localQa}
             />
           </div>
           <div className={`min-h-0 flex-1 flex-col ${panel === 'items' ? 'flex' : 'hidden'}`}>
@@ -567,6 +576,7 @@ export function ProjectWorkbench({
         </div>
       </aside>
     </div>
+    </ClipExportProvider>
   )
 }
 
@@ -729,6 +739,12 @@ function itemActionClass(active: boolean) {
   return `${itemActionBase(active)} min-w-0 w-full`
 }
 
+const ITEM_ACTION_GRID: Record<number, string> = { 0: 'hidden', 1: 'grid-cols-1', 2: 'grid-cols-2', 3: 'grid-cols-3', 4: 'grid-cols-4' }
+
+function itemActionGridClass(count: number) {
+  return ITEM_ACTION_GRID[count] ?? 'grid-cols-4'
+}
+
 function itemActionPillClass(active: boolean) {
   return `${itemActionBase(active)} shrink-0`
 }
@@ -744,6 +760,7 @@ function ItemsPanel({
   onCitationClick: (startMs: number, endMs: number, segmentId: string) => void
   readOnly?: boolean
 }) {
+  const canExportClips = useCanExportClips()
   const [localOverrides, setLocalOverrides] = useState<Record<string, ReviewStatus>>({})
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [, startTransition] = useTransition()
@@ -826,7 +843,7 @@ function ItemsPanel({
             </div>
             <h2 className="mb-1 text-xs font-bold text-white">{item.title}</h2>
             <p className="text-pretty text-xs leading-relaxed text-text-secondary">{item.content}</p>
-            <div className={`mt-2.5 grid gap-1.5 border-t border-border-subtle pt-2.5 ${primaryRange ? (readOnly ? 'grid-cols-2' : 'grid-cols-4') : readOnly ? 'hidden' : 'grid-cols-2'}`}>
+            <div className={`mt-2.5 grid gap-1.5 border-t border-border-subtle pt-2.5 ${itemActionGridClass((readOnly ? 0 : 2) + (primaryRange ? (canExportClips ? 2 : 1) : 0))}`}>
               {!readOnly && (
                 <>
                   <button
@@ -860,20 +877,22 @@ function ItemsPanel({
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="h-[10px] w-[10px] shrink-0"><path d="M8 5v14l11-7z"/></svg>
                     <span className="truncate tabular-nums">{formatTime(primaryRange.startMs)}</span>
                   </button>
-                  <a
-                    href={clipHref(projectId, primaryRange.startMs, primaryRange.endMs)}
-                    download
-                    className={itemActionClass(false)}
-                    title="Download clip"
-                  >
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-[10px] w-[10px] shrink-0"><circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><path d="M14.47 14.48 20 20"/><path d="M12 12l-3.88 3.88"/></svg>
-                    <span className="truncate">Clip</span>
-                  </a>
+                  {canExportClips && (
+                    <a
+                      href={clipHref(projectId, primaryRange.startMs, primaryRange.endMs)}
+                      download
+                      className={itemActionClass(false)}
+                      title="Download clip"
+                    >
+                      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-[10px] w-[10px] shrink-0"><circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><path d="M14.47 14.48 20 20"/><path d="M12 12l-3.88 3.88"/></svg>
+                      <span className="truncate">Clip</span>
+                    </a>
+                  )}
                 </>
               )}
             </div>
             {item.citations.ranges.slice(1).map((range, rangeIndex) => (
-              <div key={`${range.segmentId}-${rangeIndex}`} className="mt-1.5 grid grid-cols-2 gap-1.5">
+              <div key={`${range.segmentId}-${rangeIndex}`} className={`mt-1.5 grid gap-1.5 ${canExportClips ? 'grid-cols-2' : 'grid-cols-1'}`}>
                 <button
                   type="button"
                   onClick={() => onCitationClick(range.startMs, range.endMs, range.segmentId)}
@@ -883,15 +902,17 @@ function ItemsPanel({
                   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="h-[10px] w-[10px] shrink-0"><path d="M8 5v14l11-7z"/></svg>
                   <span className="truncate tabular-nums">{formatTime(range.startMs)}</span>
                 </button>
-                <a
-                  href={clipHref(projectId, range.startMs, range.endMs)}
-                  download
-                  className={itemActionClass(false)}
-                  title="Download clip"
-                >
-                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-[10px] w-[10px] shrink-0"><circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><path d="M14.47 14.48 20 20"/><path d="M12 12l-3.88 3.88"/></svg>
-                  <span className="truncate">Clip</span>
-                </a>
+                {canExportClips && (
+                  <a
+                    href={clipHref(projectId, range.startMs, range.endMs)}
+                    download
+                    className={itemActionClass(false)}
+                    title="Download clip"
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-[10px] w-[10px] shrink-0"><circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><path d="M14.47 14.48 20 20"/><path d="M12 12l-3.88 3.88"/></svg>
+                    <span className="truncate">Clip</span>
+                  </a>
+                )}
               </div>
             ))}
           </article>

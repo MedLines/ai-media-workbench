@@ -5,6 +5,7 @@ import type { TranscriptSegment } from '@/lib/workbench/types'
 import { formatTime } from '@/lib/workbench/format-time'
 import { updateTranscriptSegmentAction } from './actions'
 import { Scissors, Pencil, Play } from 'lucide-react'
+import { useCanExportClips } from './clip-export-context'
 
 function highlightMatches(text: string, query: string): React.ReactNode {
   if (!query) return text
@@ -58,6 +59,7 @@ export const TranscriptSegmentRow = React.memo(function TranscriptSegmentRow({
   onSegmentEdited,
   readOnly = false,
 }: TranscriptSegmentRowProps) {
+  const canExportClips = useCanExportClips()
   const [editing, setEditing] = useState(false)
   const [editText, setEditText] = useState(seg.text)
   const [editSpeaker, setEditSpeaker] = useState(seg.speaker ?? '')
@@ -191,16 +193,18 @@ export const TranscriptSegmentRow = React.memo(function TranscriptSegmentRow({
         </div>
       </div>
       <div className={`flex shrink-0 items-center gap-1 self-start transition-all duration-200 @[520px]/transcript:gap-2 @[520px]/transcript:self-center ${isRowActive ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}>
-        <a
-          href={`/projects/${projectId}/clip?startMs=${seg.startMs}&endMs=${seg.endMs}`}
-          download
-          onClick={(e) => e.stopPropagation()}
-          className="flex items-center gap-1 rounded-[8px] border border-neutral-900 bg-stone-950 px-2 py-1 text-[10px] font-semibold text-zinc-50 transition hover:border-transparent hover:bg-surface-panel hover:text-primary @[520px]/transcript:px-2.5"
-          title="Download clip"
-        >
-          <Scissors className="h-[11px] w-[11px] text-inherit" />
-          <span className="hidden @[520px]/transcript:inline">Clip</span>
-        </a>
+        {canExportClips && (
+          <a
+            href={`/projects/${projectId}/clip?startMs=${seg.startMs}&endMs=${seg.endMs}`}
+            download
+            onClick={(e) => e.stopPropagation()}
+            className="flex items-center gap-1 rounded-[8px] border border-neutral-900 bg-stone-950 px-2 py-1 text-[10px] font-semibold text-zinc-50 transition hover:border-transparent hover:bg-surface-panel hover:text-primary @[520px]/transcript:px-2.5"
+            title="Download clip"
+          >
+            <Scissors className="h-[11px] w-[11px] text-inherit" />
+            <span className="hidden @[520px]/transcript:inline">Clip</span>
+          </a>
+        )}
         {!readOnly && (
           <button
             type="button"

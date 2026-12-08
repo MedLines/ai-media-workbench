@@ -11,11 +11,31 @@ import { ArrowUp } from 'lucide-react'
 import type { ButtonDials } from './button-dials'
 import type { FadeShadowStyles } from './fade-shadow-dials'
 import { consumeProjectQaStream } from '@/lib/client/qa-stream'
+import { streamScriptedAnswer } from '@/lib/client/scripted-qa-stream'
 import { parseStreamingAnswerSnapshot, type StreamingAnswerSnapshot } from '@/lib/client/parse-streaming-answer'
 import { StreamingAnswerView } from './streaming-answer-view'
 import { useStickToBottom } from './use-stick-to-bottom'
 
 const EMPTY_SNAPSHOT: StreamingAnswerSnapshot = { blocks: [], hasStarted: false }
+
+/**
+ * Answers questions in the browser, for the hosted demo where there is no model or database.
+ * Answers are not saved, so they last until the page reloads.
+ */
+export interface LocalQaSource {
+  answer: (question: string) => StructuredAnswer
+  /** Offered as one-tap questions; each disappears once asked. */
+  suggestedQuestions: string[]
+  /** One line under the input saying where answers come from. */
+  note: string
+}
+
+const VISIBLE_SUGGESTIONS = 2
+
+/** Read in event handlers only; kept outside the component so render stays pure. */
+function currentTimestamp() {
+  return Date.now()
+}
 
 const EMPTY_STRUCTURED_ANSWER: StructuredAnswer = {
   kind: 'blocks',
@@ -33,6 +53,7 @@ interface AskQuestionPanelProps {
   citationDials: ButtonDials['citation']
   readOnly?: boolean
   canAskQuestions?: boolean
+  localQa?: LocalQaSource
 }
 
 export function AskQuestionPanel({
@@ -45,6 +66,7 @@ export function AskQuestionPanel({
   citationDials,
   readOnly = false,
   canAskQuestions = !readOnly,
+  localQa,
 }: AskQuestionPanelProps) {
   const router = useRouter()
   const [question, setQuestion] = useState('')
@@ -94,6 +116,12 @@ export function AskQuestionPanel({
   }, [])
 
   const isStreaming = streamingAssistantId !== null
+  const askedQuestions = new Set(
+    localQaMessages.flatMap((message) => (message.role === 'user' ? [message.content.trim().toLowerCase()] : [])),
+  )
+  const suggestions = (localQa?.suggestedQuestions ?? [])
+    .filter((suggestion) => !askedQuestions.has(suggestion.toLowerCase()))
+    .slice(0, VISIBLE_SUGGESTIONS)
   const { containerRef, bottomRef } = useStickToBottom(
     [localQaMessages.length, streamingSnapshot, streamingFinalAnswer],
     isStreaming,
@@ -108,6 +136,8 @@ export function AskQuestionPanel({
 
   function finishStreaming() {
     resetStreamingState()
+    // Local answers never reach the server, so there is nothing to reconcile.
+    if (localQa) return
     streamReconcilePendingRef.current = true
     startTransition(() => {
       router.refresh()
@@ -134,10 +164,14 @@ export function AskQuestionPanel({
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    if (!question.trim() || isPending || isStreaming) return
+    ask(question)
+  }
 
-    const text = question.trim()
-    const now = Date.now()
+  function ask(rawQuestion: string) {
+    if (!rawQuestion.trim() || isPending || isStreaming) return
+
+    const text = rawQuestion.trim()
+    const now = currentTimestamp()
     const userId = `qa-local-user-${now}`
     const assistantId = `qa-local-assistant-${now + 1}`
 
@@ -167,7 +201,7 @@ export function AskQuestionPanel({
 
     startTransition(async () => {
       try {
-        await consumeProjectQaStream(projectId, text, {
+        const handlers: Parameters<typeof consumeProjectQaStream>[2] = {
           onDelta: (accumulated) => {
             setStreamingSnapshot(parseStreamingAnswerSnapshot(accumulated))
           },
@@ -195,7 +229,12 @@ export function AskQuestionPanel({
             setLocalQaMessages((prev) => prev.filter((message) => message.id !== assistantId))
             resetStreamingState()
           },
-        }, abortController.signal)
+        }
+        if (localQa) {
+          await streamScriptedAnswer(localQa.answer(text), handlers, abortController.signal)
+        } else {
+          await consumeProjectQaStream(projectId, text, handlers, abortController.signal)
+        }
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') {
           return
@@ -293,6 +332,21 @@ export function AskQuestionPanel({
 
       {canAskQuestions && (
         <div className="shrink-0 pt-1">
+          {suggestions.length > 0 && (
+            <div className="flex flex-wrap gap-1.5 pb-2" role="group" aria-label="Suggested questions">
+              {suggestions.map((suggestion) => (
+                <button
+                  key={suggestion}
+                  type="button"
+                  onClick={() => ask(suggestion)}
+                  disabled={isPending || isStreaming}
+                  className="min-h-8 rounded-full border border-border bg-surface-panel px-3 py-1.5 text-left text-[11px] leading-snug text-text-secondary transition-[color,border-color,transform] hover:border-accent hover:text-text-primary active:scale-[0.97] disabled:opacity-40 pointer-coarse:min-h-10 motion-reduce:transition-none motion-reduce:active:scale-100"
+                >
+                  {suggestion}
+                </button>
+              ))}
+            </div>
+          )}
           <form onSubmit={handleSubmit} className="relative">
             <div className="bg-surface-panel border border-border rounded-control h-11 px-2.5 flex items-center justify-between gap-2">
               <input
@@ -300,18 +354,21 @@ export function AskQuestionPanel({
                 value={question}
                 onChange={(e) => setQuestion(e.target.value)}
                 placeholder="Ask a question about this transcript..."
+                aria-label="Ask a question about this transcript"
                 className="flex-1 bg-transparent text-xs text-white placeholder:text-text-muted focus:outline-none border-none py-2"
                 disabled={isPending || isStreaming}
               />
               <button
                 type="submit"
                 disabled={isPending || isStreaming || !question.trim()}
+                aria-label="Send question"
                 className="h-7 w-7 rounded-full bg-orange-500 text-white flex items-center justify-center gap-4 opacity-100 hover:brightness-110 active:scale-[0.96] transition-[filter,transform] disabled:opacity-40 shrink-0"
               >
                 <ArrowUp className="h-3.5 w-3.5" />
               </button>
             </div>
             {error && <p className="text-[10px] text-red-400 mt-1 pl-3">{error}</p>}
+            {localQa && !error && <p className="mt-1.5 pl-3 text-[10px] leading-snug text-text-dim">{localQa.note}</p>}
           </form>
         </div>
       )}
