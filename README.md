@@ -19,7 +19,7 @@ Generated answers should link back to exact source moments in the media, not flo
 
 ## Quickstart
 
-No `.env` file is required for the seeded mock demo.
+No `.env` file is required for the demo or the seeded mock projects.
 
 ```bash
 pnpm install
@@ -27,17 +27,29 @@ pnpm db:seed
 pnpm dev
 ```
 
-Open [http://localhost:3000/demo](http://localhost:3000/demo) to explore the workbench with preloaded sample data.
+Open [http://localhost:3000/demo](http://localhost:3000/demo) to explore the workbench with preloaded sample data. The demo needs no database: `pnpm dev` alone is enough for `/demo`, and `pnpm db:seed` adds the same project to `/projects`, where it uses your configured providers.
 
-The demo loads Bill Hammack’s **“How a Laser Works”** video (`public/How_a_Laser_Works.webm`), a full transcript, chapters, extracted items, and sample Q&A history.
+The demo loads Bill Hammack’s **“How a Laser Works”** video (`public/How_a_Laser_Works.webm`), a full transcript, chapters and extracted items, all bundled from `src/data/`.
 
 ### Example: source-linked Q&A
 
-On the demo workbench, open the **Q&A** tab and ask:
+On the demo workbench, open the **Q&A** tab, tap a suggested question or type one, for example:
 
-> Why do eye surgeons use green laser light to repair a detached retina?
+> Who built the first laser, and how?
 
-The answer includes bullet points and **Sources** blocks. Click a timestamp or citation to play that moment in the media player. Each transcript row also has a **Clip** link to download that segment via ffmpeg.
+The answer streams in with bullet points and **Sources**. Click a timestamp to play that moment in the media player.
+
+Demo answers are pre-written (`src/lib/demo/scripted-qa.ts`) and cite real transcript segments. Typed questions are matched to them by keyword; anything else gets the transcript moments that mention it. Open a project under `/projects` to ask a real model, and to download any segment as a **Clip** via ffmpeg.
+
+### Hosting the demo
+
+`/demo` is static, so it deploys to Vercel (or any Next.js host) with no database, ffmpeg or API key. Set one environment variable:
+
+```bash
+NEXT_PUBLIC_HOSTED_DEMO=1
+```
+
+With it set, every other route redirects to `/demo` (they need the local database and models), and the header links to the source instead of Projects and New.
 
 ## Screenshots
 

@@ -6,6 +6,7 @@ import { formatTime } from '@/lib/workbench/format-time'
 import { Play, Scissors } from 'lucide-react'
 import { motion, useReducedMotion } from 'motion/react'
 import type { ButtonDials } from './button-dials'
+import { useCanExportClips } from './clip-export-context'
 
 const EASE_OUT: [number, number, number, number] = [0.23, 1, 0.32, 1]
 const STAGGER_S = 0.11
@@ -102,6 +103,7 @@ function CitationRow({
   onCitationClick: (startMs: number, endMs: number, segmentId: string) => void
   citationDials: ButtonDials['citation']
 }) {
+  const canExportClips = useCanExportClips()
   return (
     <div className="flex gap-1.5">
       <button
@@ -130,32 +132,34 @@ function CitationRow({
         <Play className="h-[10px] w-[10px]" />
         {formatTime(range.startMs)}
       </button>
-      <a
-        href={clipHref(projectId, range.startMs, range.endMs)}
-        download
-        className="flex-1 flex items-center justify-center gap-1 px-2 py-1 font-semibold transition-[box-shadow,background-color,color]"
-        style={{
-          backgroundColor: citationDials.bgColor,
-          boxShadow: `0 0 0 ${parseFloat(citationDials.borderWidth) || 0}px ${citationDials.borderColor}`,
-          color: citationDials.textColor,
-          fontSize: citationDials.fontSize,
-          borderRadius: parseFloat(citationDials.borderRadius) || 0,
-        }}
-        onMouseEnter={(e) => {
-          e.currentTarget.style.boxShadow = `0 0 0 ${parseFloat(citationDials.borderWidth) || 0}px ${citationDials.hoverBorderColor}`
-          e.currentTarget.style.backgroundColor = citationDials.hoverBgColor
-          e.currentTarget.style.color = citationDials.hoverTextColor
-        }}
-        onMouseLeave={(e) => {
-          e.currentTarget.style.boxShadow = `0 0 0 ${parseFloat(citationDials.borderWidth) || 0}px ${citationDials.borderColor}`
-          e.currentTarget.style.backgroundColor = citationDials.bgColor
-          e.currentTarget.style.color = citationDials.textColor
-        }}
-        title="Download clip"
-      >
-        <Scissors className="h-[10px] w-[10px]" />
-        Clip
-      </a>
+      {canExportClips && (
+        <a
+          href={clipHref(projectId, range.startMs, range.endMs)}
+          download
+          className="flex-1 flex items-center justify-center gap-1 px-2 py-1 font-semibold transition-[box-shadow,background-color,color]"
+          style={{
+            backgroundColor: citationDials.bgColor,
+            boxShadow: `0 0 0 ${parseFloat(citationDials.borderWidth) || 0}px ${citationDials.borderColor}`,
+            color: citationDials.textColor,
+            fontSize: citationDials.fontSize,
+            borderRadius: parseFloat(citationDials.borderRadius) || 0,
+          }}
+          onMouseEnter={(e) => {
+            e.currentTarget.style.boxShadow = `0 0 0 ${parseFloat(citationDials.borderWidth) || 0}px ${citationDials.hoverBorderColor}`
+            e.currentTarget.style.backgroundColor = citationDials.hoverBgColor
+            e.currentTarget.style.color = citationDials.hoverTextColor
+          }}
+          onMouseLeave={(e) => {
+            e.currentTarget.style.boxShadow = `0 0 0 ${parseFloat(citationDials.borderWidth) || 0}px ${citationDials.borderColor}`
+            e.currentTarget.style.backgroundColor = citationDials.bgColor
+            e.currentTarget.style.color = citationDials.textColor
+          }}
+          title="Download clip"
+        >
+          <Scissors className="h-[10px] w-[10px]" />
+          Clip
+        </a>
+      )}
     </div>
   )
 }
